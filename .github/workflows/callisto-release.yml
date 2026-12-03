@@ -123,7 +123,7 @@ jobs:
 
       # The default version command (`callisto version`) refreshes lockfiles
       # and the action appends --emit-decision .callisto/release-decision.json.
-      - uses: orin-dx/callisto/.github/actions/callisto-action@9234c02c00f65c7b742da4f4dd8b9fdbfbb0215a # callisto@0.22.0
+      - uses: orin-dx/callisto/.github/actions/callisto-action@87e9267c54142c69905bec400ac5d16d7b09a437 # callisto@0.22.0
         with:
           mode: version-pr
           version: callisto@0.22.0
@@ -152,7 +152,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@9234c02c00f65c7b742da4f4dd8b9fdbfbb0215a # callisto@0.22.0
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@87e9267c54142c69905bec400ac5d16d7b09a437 # callisto@0.22.0
         with:
           version: callisto@0.22.0
           # Run only a Callisto binary whose attestation verifies; the default falls back to a crates.io build.
@@ -274,7 +274,7 @@ jobs:
             --hash=sha256:b7c5f02fccd40f89b999ee16a1f5ddced56e6182370f8affe494bcf8a28cf07e
           REQS
 
-      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2
         if: matrix.useCross
         with:
           tool: cargo-zigbuild
@@ -353,7 +353,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@9234c02c00f65c7b742da4f4dd8b9fdbfbb0215a # callisto@0.22.0
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@87e9267c54142c69905bec400ac5d16d7b09a437 # callisto@0.22.0
         with:
           version: callisto@0.22.0
           verification: require
@@ -389,7 +389,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@9234c02c00f65c7b742da4f4dd8b9fdbfbb0215a # callisto@0.22.0
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@87e9267c54142c69905bec400ac5d16d7b09a437 # callisto@0.22.0
         with:
           version: callisto@0.22.0
           verification: require
@@ -536,7 +536,7 @@ jobs:
           # Callisto pushes the release tags from this checkout.
           persist-credentials: true # zizmor: ignore[artipacked]
 
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@9234c02c00f65c7b742da4f4dd8b9fdbfbb0215a # callisto@0.22.0
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@87e9267c54142c69905bec400ac5d16d7b09a437 # callisto@0.22.0
         with:
           version: callisto@0.22.0
           verification: require
