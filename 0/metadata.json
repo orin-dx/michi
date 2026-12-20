@@ -1,0 +1,94 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MA8KP2JH7YD7CDNZ9FNCDABZ",
+  "session_id": "074304a7-707c-41e0-aae2-6e4e0fb42293",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-20T02:15:08.928176Z",
+  "branch": "dependabot/cargo/napi-08c2ba3506",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "Cargo.lock"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "21ddf63842c0",
+  "token_usage": {
+    "input_tokens": 509963,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 7048172,
+    "output_tokens": 29023,
+    "api_call_count": 42
+  },
+  "session_token_usage": {
+    "input_tokens": 509963,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 7048172,
+    "output_tokens": 29023,
+    "api_call_count": 42
+  },
+  "redaction": {
+    "replacements": 1,
+    "layers": {
+      "betterleaks": 1,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 1,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 2
+  },
+  "summary": {
+    "intent": "Evaluate the current state of the michi repo (architecture, semantic models, Rust practices, moka/hyper usage, dependency freshness), then get CI passing on Dependabot PR #146 by rebasing onto latest main and fixing failures before pushing.",
+    "outcome": "Delivered an assessment of michi state, a recommendation against moka/hyper, and a no-upgrade-needed dependency verdict. For PR #146, diagnosed the cargo-deny failure, rebased onto main and updated Cargo.lock so cargo deny and clippy pass; the full workspace test run was still in progress and nothing had been pushed.",
+    "learnings": {
+      "repo": [
+        "michi is a lockstep Callisto fixed group (michi-core, michi-graph, michi-pipeline, @orin-dx/michi); 0.10.0 is published and 0.11.0 is queued via Callisto release PR #131, which was draft/DIRTY.",
+        "AGENTS.md defines NAPI as a thin shim over michi-core, but ~1,900 lines of NAPI (input.rs Budget, response.rs HeldBytes/Charge, cost.rs, output_bound.rs) re-model core rendering. The proposed 0.12 fix is a core-owned footprint() beside each writer.",
+        "PRINCIPLES.md Gates 1-3 and spec docs 01/05/06 put caching and transport out of scope, so moka and hyper are rejected. A moka LRU must not back BreakerRegistry because it could evict an open breaker.",
+        "Library Cargo.toml constraints are intentionally broad (tokio=\"1\", thiserror=\"2\", miette=\"7\"). Routine bumps go through Cargo.lock via Dependabot, and cargo-deny with zero ignored advisories is the trigger for upgrades.",
+        "Dependabot PRs #146 (napi), #151 (serde/serde_json/trybuild) and #152 (github-actions) touch only Cargo.lock, so CI failures there come from locked transitive versions, not manifest changes.",
+        "Pre-1.0 debt: tokio::time::Instant exposed in StepContext deadlines, toon::Value::Str(CompactString) SemVer coupling, pub tuple fields on Hint/IdempotencyKey/Sensitive, unvalidated u16 in ExecutionError::Http, no wire versioning for RunRecord, and the idempotency module name is stale.",
+        "Workspace MSRV is 1.93 but edition is still 2021, so Edition 2024 could be adopted without an MSRV bump. clippy::indexing_slicing is enforced only in michi-graph.",
+        "Docs drift: docs/spec/05-scope-and-quality.md references the removed error::Error, and docs/spec/01-overview-and-setup.md still shows =0.9.0."
+      ],
+      "code": [
+        {
+          "path": "Cargo.lock",
+          "finding": "PR #146's Deny failure was caused by locked serde_json 1.0.154 (RUSTSEC-2026-0649/0650/0659) plus yanked serde 1.0.229 and pin-project-lite 0.2.18. Updating these in the lockfile cleared cargo deny."
+        },
+        {
+          "path": "Cargo.toml",
+          "finding": "Workspace MSRV is 1.93 with edition 2021, and dependency floors are deliberately broad for library consumers."
+        }
+      ],
+      "workflow": [
+        "Rebase a Dependabot branch onto latest main, then fix lockfile-only advisory/yank failures with targeted cargo update before pushing.",
+        "Run cargo deny, clippy and the full workspace tests locally before pushing so CI failures are caught early.",
+        "Use entire status/doctor to check outgoing checkpoints and hook health when inspecting prior Claude sessions."
+      ]
+    },
+    "friction": [
+      "Local main is 106+ commits behind origin/main, with two untracked eval files, which complicates inspecting current state.",
+      "There are 6 leftover .claude/worktrees (2 locked) and ~35 stale worktree-agent-* branches.",
+      "PR #131 was draft/DIRTY with gates running, blocking the 0.11.0 release.",
+      "Several CI jobs on the Dependabot PRs were still pending during the session.",
+      "Claude Code hooks reported out of date by entire doctor."
+    ],
+    "open_items": [
+      "Finish the workspace test run on the rebased PR #146 branch and push it (not yet pushed).",
+      "Fix and merge #131 to publish 0.11.0 and monitor the first Callisto 0.22 release run.",
+      "Decide on and implement the 0.12 core-owned footprint redesign, then delete napi/cost.rs, HeldBytes/Charge and STANDALONE_OUTPUT_MAX, and add fuzz/fuzz_targets/response_footprint.rs.",
+      "Merge Dependabot #151 and #152 once CI passes.",
+      "Migrate monokl to 0.11 after publish.",
+      "Sync local main, clean up stale worktrees and branches, and push or inspect outgoing checkpoint 01M8CZM2YA69PJT7VJCV5GM32N.",
+      "Consider pre-1.0 cleanups: split response.rs/resilience.rs/scheduler.rs, rename michi_core::idempotency, add a Deadline newtype, decide on the ToonStr/CompactString coupling, validate the HTTP status, add RunRecord schema versioning, adopt Edition 2024, extend clippy::indexing_slicing, and fix doc drift.",
+      "Validate Section, BudgetSummary and ProvenanceBlock in monokl and wisp per ADR 9/10 before removing their unstable markers."
+    ]
+  }
+}

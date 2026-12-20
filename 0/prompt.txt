@@ -1,0 +1,9 @@
+Let's evaluate the current state of michi, what claude has ongoing and what the last claude session was working on. What should we consider for our architecture, semantic models, rust best practices, etc? Should we consider moka or hyper crates as part of our usage?
+
+---
+
+Do we have to update to newwer versions of tokio, serde, etc?
+
+---
+
+We need to make sure that CI passes for: https://entire.com/gh/orin-dx/michi/-/trails/516/changes/59 update from latest main and rebase first and fix the issues before pushing
