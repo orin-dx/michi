@@ -283,34 +283,41 @@ jobs:
       - run: pnpm lint
 
   napi:
-    name: NAPI (${{ matrix.target }})
+    name: NAPI (${{ matrix.name }})
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
-      # Every target in packages/michi-node/package.json's napi.targets. `cross`
-      # links with cargo-zigbuild, as the release build does for these targets.
-      # `test` runs the Node tests only where the runner executes the binary
-      # natively: aarch64-unknown-linux-gnu builds on GitHub's arm64 runner for
-      # that (still linked with cargo-zigbuild, so it tests the release's glibc
-      # linkage), and musl or x86_64 macOS binaries can't load in the runner's Node.
+      # Every target in packages/michi-node/package.json's napi.targets. Both
+      # macOS targets build on one macos-15-intel runner (Apple's universal SDK
+      # links aarch64-apple-darwin without cargo-zigbuild, avoiding the macOS
+      # arm64 runner capacity queue while still running the Node tests natively
+      # on x86_64-apple-darwin). `cross` links with cargo-zigbuild, as the
+      # release build does for these targets. `test` runs the Node tests only
+      # where the runner executes a built binary natively:
+      # aarch64-unknown-linux-gnu builds on GitHub's arm64 runner for that
+      # (still linked with cargo-zigbuild, so it tests the release's glibc
+      # linkage), and musl binaries can't load in the runner's Node.
       matrix:
         include:
-          - target: aarch64-apple-darwin
-            runner: macos-latest
+          - name: apple-darwin
+            targets: x86_64-apple-darwin,aarch64-apple-darwin
+            runner: macos-15-intel
             test: true
-          - target: x86_64-apple-darwin
-            runner: macos-latest
-          - target: x86_64-unknown-linux-gnu
+          - name: x86_64-unknown-linux-gnu
+            targets: x86_64-unknown-linux-gnu
             runner: ubuntu-latest
             test: true
-          - target: x86_64-unknown-linux-musl
+          - name: x86_64-unknown-linux-musl
+            targets: x86_64-unknown-linux-musl
             runner: ubuntu-latest
             cross: true
-          - target: aarch64-unknown-linux-gnu
+          - name: aarch64-unknown-linux-gnu
+            targets: aarch64-unknown-linux-gnu
             runner: ubuntu-24.04-arm
             cross: true
             test: true
-          - target: aarch64-unknown-linux-musl
+          - name: aarch64-unknown-linux-musl
+            targets: aarch64-unknown-linux-musl
             runner: ubuntu-latest
             cross: true
     steps:
@@ -319,8 +326,8 @@ jobs:
           persist-credentials: false
       - uses: orin-dx/actions/setup-rust@2521888266780dabc7f5fd4c32b02d6ab82849db # v1.1
         with:
-          targets: ${{ matrix.target }}
-          cache-key: ${{ matrix.target }}
+          targets: ${{ matrix.targets }}
+          cache-key: ${{ matrix.name }}
       - uses: orin-dx/actions/setup-proto-node-pnpm@2521888266780dabc7f5fd4c32b02d6ab82849db # v1.1
         with:
           working-directory: packages/michi-node
@@ -343,12 +350,25 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cargo/bin/cargo-zigbuild
-          key: ${{ runner.os }}-${{ runner.arch }}-cargo-zigbuild-${{ matrix.target }}
+          key: ${{ runner.os }}-${{ runner.arch }}-cargo-zigbuild-${{ matrix.name }}
       - name: Install cargo-zigbuild (cross-compile targets only)
         if: matrix.cross && steps.zigbuild-cache.outputs.cache-hit != 'true'
         run: cargo install cargo-zigbuild --locked
-      - run: pnpm build --target ${{ matrix.target }} ${{ matrix.cross && '--cross-compile' || '' }}
+      - name: Build NAPI target(s)
         working-directory: packages/michi-node
+        env:
+          TARGETS: ${{ matrix.targets }}
+          CROSS: ${{ matrix.cross || false }}
+        run: |
+          set -euo pipefail
+          IFS=',' read -ra TARGET_LIST <<< "$TARGETS"
+          for target in "${TARGET_LIST[@]}"; do
+            if [ "$CROSS" = "true" ]; then
+              pnpm build --target "$target" --cross-compile
+            else
+              pnpm build --target "$target"
+            fi
+          done
       - run: node --test __test__/index.test.mjs __test__/interop.test.mjs __test__/mcp-conformance.test.mjs
         working-directory: packages/michi-node
         if: matrix.test
