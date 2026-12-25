@@ -1,0 +1,42 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MAQ7BYZNAT7C2XMZ8ATXWNC4",
+  "strategy": "manual-commit",
+  "branch": "dependabot/cargo/napi-08c2ba3506",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "crates/michi-core/src/redact.rs",
+    "crates/michi-core/tests/ui-fail/domain_error_must_use.stderr",
+    "crates/michi-core/tests/ui-fail/section_facts_are_derived.stderr",
+    "crates/michi-core/tests/ui-fail/toon_options_new_must_use.stderr"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 121669,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 8769539,
+    "output_tokens": 8627,
+    "api_call_count": 31
+  },
+  "redaction": {
+    "replacements": 1,
+    "layers": {
+      "betterleaks": 1,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 1,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
