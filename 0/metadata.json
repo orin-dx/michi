@@ -1,0 +1,97 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MAQNXK659XJJZ1581J48YFMQ",
+  "session_id": "074304a7-707c-41e0-aae2-6e4e0fb42293",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-25T22:42:47.540042Z",
+  "branch": "ci/macos-intel-single-runner",
+  "checkpoints_count": 4,
+  "files_touched": [
+    ".github/workflows/ci.yml",
+    "docs/spec/04-mcp-and-napi.md"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "c1b33cfdd5a9",
+  "checkpoint_transcript_start": 215,
+  "transcript_lines_at_start": 215,
+  "token_usage": {
+    "input_tokens": 1172844,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 22718999,
+    "output_tokens": 32278,
+    "api_call_count": 69
+  },
+  "session_token_usage": {
+    "input_tokens": 1804476,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 38536710,
+    "output_tokens": 69928,
+    "api_call_count": 142
+  },
+  "redaction": {
+    "replacements": 7,
+    "layers": {
+      "betterleaks": 1,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 1,
+      "entropy": 6,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 6
+  },
+  "summary": {
+    "intent": "Get CI green on all open Dependabot PRs (#146, #153, #154, #155, #156) in the michi repo, then avoid GitHub's macOS arm64 runner capacity cancellations by changing the macOS NAPI build setup in CI.",
+    "outcome": "Applied Cargo.lock cargo-deny fixes and Rust 1.101.0 rustdoc/trybuild fixes across all Dependabot PRs; #155, #146 and #153 reached 24/24 green, while #154 and #156 had macOS jobs rerun after capacity cancellations. Edited ci.yml and docs/spec/04-mcp-and-napi.md to build both Apple NAPI targets on a single macos-15-intel runner and cleaned up stale worktrees, but the transcript ends without confirming the PR was opened or its CI passed.",
+    "learnings": {
+      "repo": [
+        "All Dependabot PRs were failing for the same two main-level reasons: cargo-deny advisories (serde_json 1.0.154, yanked serde/serde_core/serde_derive 1.0.229, pin-project-lite 0.2.18) and Rust 1.101.0 changes to rustdoc intra-doc links and trybuild .stderr snapshots.",
+        "Rust 1.101.0 fixes live in crates/michi-core/src/redact.rs (redundant explicit intra-doc link targets) and three trybuild snapshots under crates/michi-core/tests/ui-fail/ (domain_error_must_use, section_facts_are_derived, toon_options_new_must_use).",
+        "michi CI is gated by 'Entire Gates', which fails whenever any NAPI target job is cancelled, so macOS runner capacity cancellations turn the whole PR red.",
+        "michi's ci.yml (around line 296-300) used two separate macos-latest runners per PR for the aarch64 and x86_64 Apple NAPI targets, so 5 PRs requested 10 macOS runners.",
+        "The sibling callisto repo does not use macos-intel; it uses macos-latest and builds both Apple targets on one runner (callisto-release.yml:304-312), and gates macOS jobs to relevant file changes.",
+        "Stale merged .claude/worktrees/* worktrees (6, locked) existed and had to be unlocked before removal."
+      ],
+      "code": [
+        {
+          "path": ".github/workflows/ci.yml",
+          "line": 296,
+          "end_line": 300,
+          "finding": "NAPI macOS matrix entries use macos-latest for aarch64-apple-darwin plus a second macos-latest cross-compiling x86_64-apple-darwin; this was the target of the consolidation onto one macos-15-intel runner."
+        },
+        {
+          "path": "callisto/.github/workflows/callisto-release.yml",
+          "line": 304,
+          "end_line": 312,
+          "finding": "Reference pattern: build both aarch64 and x86_64 Apple targets on one macos-latest runner."
+        }
+      ],
+      "workflow": [
+        "Verify a user's assumption against the reference repo before acting; the user believed callisto used macos-intel, but it actually uses macos-latest with consolidated targets.",
+        "Cherry-picking a shared CI fix onto each Dependabot branch and verifying locally (trybuild, package tests, cargo deny) before pushing avoids repeated CI round-trips.",
+        "Prefer not to keep background CI watchers running; check status on demand instead, as the user requested.",
+        "GPG-signed commits were verified as 'valid' on GitHub after each push."
+      ]
+    },
+    "friction": [
+      "GitHub hosted macOS arm64 runner capacity repeatedly cancelled NAPI jobs ('The job was not acquired by Runner of type hosted even after multiple attempts'), forcing reruns on #146, #154 and #156.",
+      "The assistant initially assumed callisto used macos-intel and had to correct itself after reading its workflows.",
+      "The user was irritated by time spent watching CI and asked to stop the watchers.",
+      "The assistant had to re-answer status questions because the session was interrupted and resumed."
+    ],
+    "open_items": [
+      "Confirm the macos-15-intel CI PR was opened and its checks pass; the transcript ends after edits without a visible PR or result.",
+      "aarch64-apple-darwin is only compile-verified on PRs under the new setup; revisit switching back to macos-latest once arm64 capacity improves or before macos-15-intel support ends (Nov 2027).",
+      "Consider gating macOS jobs to PRs touching Rust or packages/michi-node (e.g. #153 oxfmt touches neither) and skipping macOS on pushes to main, as callisto does.",
+      "Merge or approve the green Dependabot PRs (#155 approved/clean; #146 and #153 need review) and confirm #154 and #156 reruns pass.",
+      "Delete stale merged branches after worktree cleanup.",
+      "The 0.12 footprint redesign was mentioned as a possible next task and not started."
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+Where are we in this work?
+
+---
+
+Where are we in this work?
+
+---
+
+Can we fix CI for all the dependabot PRs?
+
+---
+
+We should do what we did for callisto and switch to building the arm macos on mac-intel right? More capacity
+
+---
+
+Let's not waste time watching
+
+---
+
+Are all findings green and addressed? All CI green?
+
+---
+
+We should build macos-arm on intel to avoid capacity issues right?
+
+---
+
+pickup where you got interrupted please
+
+---
+
+Yes please go ahead with all work you think is necessary

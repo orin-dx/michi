@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MAQNXK659XJJZ1581J48YFMQ",
+  "strategy": "manual-commit",
+  "branch": "ci/macos-intel-single-runner",
+  "checkpoints_count": 4,
+  "files_touched": [
+    ".github/workflows/ci.yml",
+    "docs/spec/04-mcp-and-napi.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 1172844,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 22718999,
+    "output_tokens": 32278,
+    "api_call_count": 69
+  },
+  "redaction": {
+    "replacements": 7,
+    "layers": {
+      "betterleaks": 1,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 1,
+      "entropy": 6,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
