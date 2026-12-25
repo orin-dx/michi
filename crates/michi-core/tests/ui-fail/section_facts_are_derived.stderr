@@ -33,6 +33,8 @@ error[E0061]: this method takes 0 arguments but 1 argument was supplied
 note: method defined here
   --> src/section.rs
    |
+   | impl Section {
+...
    |     pub fn truncated(&self) -> bool {
    |            ^^^^^^^^^
 help: remove the extra argument
