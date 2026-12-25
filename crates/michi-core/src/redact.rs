@@ -2,11 +2,11 @@
 //!
 //! Three helpers, all pure and dependency-free:
 //!
-//! - [`redact_secrets`](crate::redact::redact_secrets) replaces values you already know are secret (a token you
+//! - [`redact_secrets`] replaces values you already know are secret (a token you
 //!   loaded, a password you were given). It is exact and reliable for those values.
-//! - [`redact_url_userinfo`](crate::redact::redact_url_userinfo) removes the `user:password@` part of any URL in a
+//! - [`redact_url_userinfo`] removes the `user:password@` part of any URL in a
 //!   text, including JSON-escaped (`https:\/\/`) and percent-encoded (`https%3A%2F%2F`) URLs.
-//! - [`redact_common_shapes`](crate::redact::redact_common_shapes) is the safety net
+//! - [`redact_common_shapes`] is the safety net
 //!   [`DomainError::from_error`](crate::DomainError::from_error) applies: URL userinfo, the values of query-string and
 //!   `key=value` pairs and `Key: value` headers whose key names a secret (`token`, `api_key`, `password`,
 //!   `Authorization`, `Cookie`, ...), quoted or not, and a few well-known token shapes (`ghp_`, `github_pat_`, `npm_`,
