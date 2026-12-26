@@ -121,6 +121,11 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # `callisto version` refreshes pnpm-lock.yaml, and ubuntu-26.04 does not pre-install pnpm.
+      - uses: orin-dx/actions/setup-proto-node-pnpm@2521888266780dabc7f5fd4c32b02d6ab82849db # v1.1
+        with:
+          cache: 'false'
+
       # The default version command (`callisto version`) refreshes lockfiles
       # and the action appends --emit-decision .callisto/release-decision.json.
       - uses: orin-dx/callisto/.github/actions/callisto-action@4c566deff512b46b5492fd82dcac6930547f96ea # callisto@0.22.0
