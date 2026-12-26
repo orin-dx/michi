@@ -1,0 +1,86 @@
+{
+  "cli_version": "0.14.2-nightly.202612170614.f54ca9c53",
+  "checkpoint_id": "01MAREBBBXKEP15SW52SFGJ993",
+  "session_id": "074304a7-707c-41e0-aae2-6e4e0fb42293",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-26T05:49:41.091728Z",
+  "branch": "ci/macos-intel-single-runner",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".github/workflows/callisto-release.yml"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "f178d77df242",
+  "checkpoint_transcript_start": 431,
+  "transcript_lines_at_start": 431,
+  "token_usage": {
+    "input_tokens": 474291,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 9335233,
+    "output_tokens": 9207,
+    "api_call_count": 24
+  },
+  "session_token_usage": {
+    "input_tokens": 2278767,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 47871943,
+    "output_tokens": 79135,
+    "api_call_count": 166
+  },
+  "redaction": {
+    "replacements": 8,
+    "layers": {
+      "betterleaks": 2,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 1,
+      "entropy": 6,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 8
+  },
+  "summary": {
+    "intent": "Figure out the next steps on the michi repo (PRs, release blockers) and continue the work, which led to fixing the broken release workflow that blocks release PR #131 (0.11.0).",
+    "outcome": "Reviewed PR state (#154 and #157 green and mergeable, #131 conflicting due to a release workflow failure) and edited .github/workflows/callisto-release.yml to address the missing pnpm in the version-pr job. The transcript does not show whether the change was committed, pushed, or verified in CI.",
+    "learnings": {
+      "repo": [
+        "Callisto release workflow (callisto-release.yml) rebuilds the release PR #131 on pushes to main; if the workflow fails, #131 shows as CONFLICTING.",
+        "`callisto version` refreshes pnpm-lock.yaml and requires pnpm on PATH; the version-pr job did not install it.",
+        "ubuntu-latest rolled over to ubuntu-26.04, which does not pre-install pnpm, so workflows that relied on it being preinstalled break.",
+        "The repo has a reusable action orin-dx/actions/setup-proto-node-pnpm that installs proto, node and pnpm and should run before callisto-action.",
+        "PR #157 (ci/macos-intel-single-runner, Trail #573) consolidates NAPI apple-darwin builds into a single job on macos-15-intel; 22/22 checks green.",
+        "PR #154 is a dependabot cargo bump (serde, serde_json, tokio 1.55.0, trybuild 1.0.128) with 24/24 checks green.",
+        "Planned 0.12 work: move size/output-bound accounting into michi-core next to each writer, delete napi/cost.rs and HeldBytes/Charge, add fuzz/fuzz_targets/response_footprint.rs."
+      ],
+      "code": [
+        {
+          "path": ".github/workflows/callisto-release.yml",
+          "line": 108,
+          "end_line": 135,
+          "finding": "The version-pr job runs callisto-action (callisto version) without installing pnpm first; needs the setup-proto-node-pnpm step added before it."
+        }
+      ],
+      "workflow": [
+        "When a release PR shows CONFLICTING, check the release bot's workflow run on main for failures before assuming a real merge conflict.",
+        "Runner image rollovers (ubuntu-latest) can silently remove preinstalled tools; explicitly install required toolchains in CI."
+      ]
+    },
+    "friction": [
+      "Release PR #131 was blocked by a CI failure from the ubuntu-latest image change rather than a real code conflict, which made the CONFLICTING status misleading.",
+      "The root cause was found only after inspecting the failed workflow run log."
+    ],
+    "open_items": [
+      "Confirm the callisto-release.yml fix is committed, pushed (on PR #157 or a separate PR), and that the release workflow passes.",
+      "Mark PR #157 ready for review, then approve and merge it, along with PR #154.",
+      "After the workflow is fixed, verify Callisto rebuilds #131 cleanly and merge it to ship 0.11.0.",
+      "Implement the core-owned footprint redesign for 0.12 (remove napi/cost.rs, HeldBytes/Charge; add response_footprint fuzz target).",
+      "Migrate monokl to 0.11.0 in a separate session, validating unstable envelope types (Section, BudgetSummary, ProvenanceBlock) ahead of 1.0."
+    ]
+  }
+}
