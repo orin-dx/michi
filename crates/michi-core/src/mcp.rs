@@ -535,7 +535,7 @@ mod tests {
     }
 
     #[test]
-    fn ac027_new_preserves_text_and_audience_order() {
+    fn new_preserves_text_and_audience_order() {
         let block = ContentBlock::new("body", vec![Audience::User, Audience::Assistant]);
         assert_eq!(block.text, "body");
         assert_eq!(block.audience, vec![Audience::User, Audience::Assistant]);
@@ -643,7 +643,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac028_type_field_is_always_the_literal_text_with_audience_nested() {
+    fn type_field_is_always_the_literal_text_with_audience_nested() {
         let block = ContentBlock::new("body", vec![Audience::Assistant]);
         let json = serde_json::to_value(&block).unwrap();
         assert_eq!(json["type"], "text");
@@ -653,7 +653,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac028a_type_field_must_be_text() {
+    fn type_field_must_be_text() {
         let image = r#"{"type":"image","text":"t","annotations":{"audience":["user"]}}"#;
         assert!(serde_json::from_str::<ContentBlock>(image).is_err(), "a non-text block must not be coerced to text");
         let text = r#"{"type":"text","text":"t","annotations":{"audience":["user"]}}"#;
@@ -663,7 +663,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac028b_missing_text_key_is_a_deserialization_error() {
+    fn missing_text_key_is_a_deserialization_error() {
         let missing_text = r#"{"type":"text","annotations":{"audience":[]}}"#;
         assert!(serde_json::from_str::<ContentBlock>(missing_text).is_err());
         let missing_type = r#"{"text":"t"}"#;
@@ -673,7 +673,7 @@ mod tests {
     // MCP marks `annotations` and `annotations.audience` optional: a block without them targets no specific audience.
     #[test]
     #[cfg(feature = "serde")]
-    fn ac028c_annotations_and_audience_are_optional_on_input() {
+    fn annotations_and_audience_are_optional_on_input() {
         let expected = ContentBlock { text: "t".to_string(), audience: vec![] };
         for json in [
             r#"{"type":"text","text":"t"}"#,
@@ -686,7 +686,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac030_well_formed_json_structured_content_becomes_a_parsed_value() {
+    fn well_formed_json_structured_content_becomes_a_parsed_value() {
         let result = CallToolResult::new(vec![], false, obj(r#"{"a":1}"#));
         let wire = serde_json::to_value(&result).unwrap();
         assert_eq!(wire["structuredContent"], serde_json::json!({"a": 1}));
@@ -694,7 +694,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac031a_absent_structured_content_is_omitted() {
+    fn absent_structured_content_is_omitted() {
         let result = CallToolResult::new(vec![], false, None);
         let wire = serde_json::to_value(&result).unwrap();
         assert_eq!(wire, serde_json::json!({"content": [], "isError": false}));
@@ -702,7 +702,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac032_round_trip_preserves_structured_content_modulo_formatting() {
+    fn round_trip_preserves_structured_content_modulo_formatting() {
         let original = CallToolResult::new(vec![], false, obj(r#"{"a":1, "b":[1,2,3]}"#));
         let wire_json = serde_json::to_string(&original).unwrap();
         let round_tripped: CallToolResult = serde_json::from_str(&wire_json).unwrap();
@@ -714,7 +714,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac032a_absent_structured_content_round_trips_as_absent() {
+    fn absent_structured_content_round_trips_as_absent() {
         let empty = CallToolResult::new(vec![], false, None);
         let wire = serde_json::to_string(&empty).unwrap();
         let round_tripped: CallToolResult = serde_json::from_str(&wire).unwrap();
@@ -723,7 +723,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac030a_wire_keys_are_exactly_camel_case_content_iserror_structuredcontent() {
+    fn wire_keys_are_exactly_camel_case_content_iserror_structuredcontent() {
         let result = CallToolResult::new(vec![], true, obj("{}"));
         let json = serde_json::to_value(&result).unwrap();
         let obj = json.as_object().unwrap();
@@ -736,7 +736,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac032b_only_content_is_required_on_input() {
+    fn only_content_is_required_on_input() {
         // MCP: `isError` defaults to false and `structuredContent` is optional.
         let r: CallToolResult = serde_json::from_str(r#"{"content":[{"type":"text","text":"hi"}]}"#).unwrap();
         assert_eq!(r, CallToolResult::new(vec![ContentBlock::new("hi", vec![])], false, None));
@@ -754,7 +754,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac032c_non_object_structured_content_is_rejected_on_input() {
+    fn non_object_structured_content_is_rejected_on_input() {
         for payload in [
             r#"{"content":[],"isError":false,"structuredContent":42}"#,
             r#"{"content":[],"isError":false,"structuredContent":"s"}"#,

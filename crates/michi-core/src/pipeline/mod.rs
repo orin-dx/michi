@@ -463,12 +463,12 @@ mod tests {
         assert!(!out.contains("a,b,A,B"), "raw commas must not appear unescaped, got: {out}");
     }
 
-    // AC-001: an exhaustive match with exactly these 9 arms and no wildcard
+    // An exhaustive match with exactly these 9 arms and no wildcard
     // compiles today; adding a variant would break this (non_exhaustive
-    // only blocks exhaustive matching from OUTSIDE the crate — see AC-003's
-    // trybuild fixture for that half).
+    // only blocks exhaustive matching from OUTSIDE the crate — see the
+    // step_status_exhaustive_match trybuild fixture for that half).
     #[test]
-    fn ac001_step_status_has_exactly_nine_variants() {
+    fn step_status_has_exactly_nine_variants() {
         fn all_variants(s: StepStatus) -> &'static str {
             match s {
                 StepStatus::Pending => "pending",
@@ -487,7 +487,7 @@ mod tests {
     }
 
     #[test]
-    fn ac002_step_status_is_copy_and_comparable() {
+    fn step_status_is_copy_and_comparable() {
         let a = StepStatus::Completed;
         let b = a;
         assert_eq!(a, b, "must still be usable after copy");
@@ -496,35 +496,35 @@ mod tests {
     }
 
     #[test]
-    fn ac004_completed_label_is_exact() {
+    fn completed_label_is_exact() {
         assert_eq!(StepStatus::Completed.label(), "completed");
     }
 
     #[test]
-    fn ac005_skipped_label_is_exact() {
+    fn skipped_label_is_exact() {
         assert_eq!(StepStatus::Skipped(SkipReason::Cancelled).label(), "skipped");
     }
 
     #[test]
-    fn ac006_failed_label_is_exact() {
+    fn failed_label_is_exact() {
         assert_eq!(StepStatus::Failed.label(), "failed");
     }
 
     #[test]
-    fn ac007_pending_label_is_exact() {
+    fn pending_label_is_exact() {
         assert_eq!(StepStatus::Pending.label(), "pending");
     }
 
     #[test]
-    fn ac010_pipeline_default_has_no_steps() {
+    fn pipeline_default_has_no_steps() {
         let p = Pipeline::default();
         assert_eq!(p.steps.len(), 0);
     }
 
-    // AC-014: the existing step_id_with_comma_is_toon_escaped test above only
+    // The existing step_id_with_comma_is_toon_escaped test above only
     // checks a negative substring, not the exact quoted output.
     #[test]
-    fn ac014_comma_in_id_and_name_renders_exact_quoted_literal() {
+    fn comma_in_id_and_name_renders_exact_quoted_literal() {
         let p = Pipeline {
             steps: vec![PipelineStep { id: "a,b".into(), name: "A,B Step".into(), status: StepStatus::Pending }],
         };
@@ -532,7 +532,7 @@ mod tests {
     }
 
     #[test]
-    fn ac017_render_is_idempotent_and_does_not_mutate() {
+    fn render_is_idempotent_and_does_not_mutate() {
         let p =
             Pipeline { steps: vec![PipelineStep { id: "s".into(), name: "n".into(), status: StepStatus::Completed }] };
         let first = p.render();
@@ -544,7 +544,7 @@ mod tests {
     }
 
     #[test]
-    fn ac018_step_order_is_preserved_not_reordered() {
+    fn step_order_is_preserved_not_reordered() {
         let p = Pipeline {
             steps: vec![
                 PipelineStep { id: "C".into(), name: "c".into(), status: StepStatus::Completed },
@@ -559,7 +559,7 @@ mod tests {
     }
 
     #[test]
-    fn ac019_duplicate_ids_render_without_error_or_dedup() {
+    fn duplicate_ids_render_without_error_or_dedup() {
         let p = Pipeline {
             steps: vec![
                 PipelineStep { id: "dup".into(), name: "first".into(), status: StepStatus::Completed },
@@ -573,7 +573,7 @@ mod tests {
     }
 
     #[test]
-    fn ac020_empty_id_and_name_render_without_panic() {
+    fn empty_id_and_name_render_without_panic() {
         let p = Pipeline {
             steps: vec![PipelineStep { id: String::new(), name: String::new(), status: StepStatus::Pending }],
         };
@@ -581,33 +581,31 @@ mod tests {
     }
 
     #[test]
-    fn ac025_embedded_newline_in_id_is_quoted_and_escaped() {
+    fn embedded_newline_in_id_is_quoted_and_escaped() {
         let id: String = ['l', 'i', 'n', 'e', '1', '\n', 'l', 'i', 'n', 'e', '2'].into_iter().collect();
         let p = Pipeline { steps: vec![PipelineStep { id, name: "ok".into(), status: StepStatus::Pending }] };
         assert_eq!(p.render(), "step[1]{id,name,status,reason}:\n  \"line1\\nline2\",ok,pending,null");
     }
 
-    // AC-025's own text says "id or name" interchangeably, but every fixture
-    // in this spec's evidence only ever put a newline/CR/quote into id --
-    // name only ever appears with a comma (AC-014). escape_value() is called
-    // identically on both fields in render(), so this closes that
-    // family-sibling gap without a new criterion ID.
+    // The newline/CR/quote tests above only ever put those characters into
+    // id; name only ever appears with a comma. escape_value() is called
+    // identically on both fields in render(), so this covers name too.
     #[test]
-    fn ac025_embedded_newline_in_name_is_also_quoted_and_escaped() {
+    fn embedded_newline_in_name_is_also_quoted_and_escaped() {
         let name: String = ['l', 'i', 'n', 'e', '1', '\n', 'l', 'i', 'n', 'e', '2'].into_iter().collect();
         let p = Pipeline { steps: vec![PipelineStep { id: "ok".into(), name, status: StepStatus::Pending }] };
         assert_eq!(p.render(), "step[1]{id,name,status,reason}:\n  ok,\"line1\\nline2\",pending,null");
     }
 
     #[test]
-    fn ac026_embedded_quote_in_id_is_escaped_within_quoted_field() {
+    fn embedded_quote_in_id_is_escaped_within_quoted_field() {
         let id: String = ['a', '"', 'b'].into_iter().collect();
         let p = Pipeline { steps: vec![PipelineStep { id, name: "c".into(), status: StepStatus::Pending }] };
         assert_eq!(p.render(), "step[1]{id,name,status,reason}:\n  \"a\\\"b\",c,pending,null");
     }
 
     #[test]
-    fn ac027_clone_is_deep_and_independent() {
+    fn clone_is_deep_and_independent() {
         let p =
             Pipeline { steps: vec![PipelineStep { id: "s".into(), name: "n".into(), status: StepStatus::Completed }] };
         let mut q = p.clone();
@@ -621,7 +619,7 @@ mod tests {
     }
 
     #[test]
-    fn ac028_debug_output_is_exact() {
+    fn debug_output_is_exact() {
         assert_eq!(format!("{:?}", StepStatus::Completed), "Completed");
         assert_eq!(
             format!("{:?}", PipelineStep { id: "s".into(), name: "n".into(), status: StepStatus::Failed }),
@@ -631,13 +629,13 @@ mod tests {
     }
 
     #[test]
-    fn ac029_step_status_satisfies_eq_bound() {
+    fn step_status_satisfies_eq_bound() {
         fn requires_eq<T: Eq>() {}
         requires_eq::<StepStatus>();
     }
 
     #[test]
-    fn ac030_embedded_carriage_return_in_id_is_quoted_and_escaped() {
+    fn embedded_carriage_return_in_id_is_quoted_and_escaped() {
         let id: String = ['l', 'i', 'n', 'e', '1', '\r', 'l', 'i', 'n', 'e', '2'].into_iter().collect();
         let p = Pipeline { steps: vec![PipelineStep { id, name: "ok".into(), status: StepStatus::Pending }] };
         assert_eq!(p.render(), "step[1]{id,name,status,reason}:\n  \"line1\\rline2\",ok,pending,null");

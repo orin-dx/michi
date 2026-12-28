@@ -291,15 +291,15 @@ mod tests {
         );
     }
 
-    // AC-032 (superseded): a report with no operation is the definitive empty list.
+    // A report with no operation is the definitive empty list.
     #[test]
-    fn ac032_fully_empty_partial_success_is_the_empty_list() {
+    fn fully_empty_partial_success_is_the_empty_list() {
         assert_eq!(ps(vec![], vec![], vec![]).render(), "partial_success: []\ntotalCount: 0");
     }
 
-    // AC-033 (superseded): two completed, nothing else.
+    // Two completed, nothing else.
     #[test]
-    fn ac033_two_completed_only_is_two_rows() {
+    fn two_completed_only_is_two_rows() {
         let ps = ps(vec![CompletedOp::new(0, "a"), CompletedOp::new(1, "b")], vec![], vec![]);
         assert_eq!(ps.render(), format!("partial_success[2]{HEAD}\n  0,a,completed,null\n  1,b,completed,null"));
     }
@@ -400,10 +400,10 @@ mod tests {
         assert_eq!(ps.exit_code(), 0);
     }
 
-    // AC-036: exit_code()==0 holds for the fully-empty combination too, not
+    // Exit_code()==0 holds for the fully-empty combination too, not
     // just the completed+skipped-both-nonempty combination above.
     #[test]
-    fn ac036_exit_code_zero_holds_when_completed_and_skipped_are_also_empty() {
+    fn exit_code_zero_holds_when_completed_and_skipped_are_also_empty() {
         let ps = ps(vec![], vec![], vec![]);
         assert_eq!(ps.exit_code(), 0);
     }
@@ -414,10 +414,10 @@ mod tests {
         assert_eq!(ps.exit_code(), 1);
     }
 
-    // AC-037: exit_code()==1 regardless of how many entries failed contains
+    // Exit_code()==1 regardless of how many entries failed contains
     // — the existing test above only proves the 1-entry case.
     #[test]
-    fn ac037_exit_code_one_holds_for_five_failed_entries() {
+    fn exit_code_one_holds_for_five_failed_entries() {
         let ps = ps(vec![], (0..5).map(|i| fail(i, &format!("op{i}"), "y")).collect(), vec![]);
         assert_eq!(ps.exit_code(), 1);
     }
@@ -436,20 +436,20 @@ mod tests {
         assert!(out.contains(r#""create_issue, retry 2""#), "operation must be quoted, got: {out}");
     }
 
-    // AC-034: a newline/CR in operation, even with no comma or quote present,
+    // A newline/CR in operation, even with no comma or quote present,
     // triggers quoting and renders as the \n / \r escapes inside the quotes.
     #[test]
-    fn ac034_newline_and_cr_in_operation_are_quoted_and_escaped() {
+    fn newline_and_cr_in_operation_are_quoted_and_escaped() {
         let ps = ps(vec![], vec![fail(3, "step\none\rtwo", "y")], vec![]);
         let out = ps.render();
         assert!(out.ends_with("\n  3,\"step\\none\\rtwo\",failed,y"), "got: {out:?}");
         assert!(!out.contains('\r'), "no raw CR may survive, got: {out:?}");
     }
 
-    // AC-035 (superseded): recovery from a failed op appends one trailing recovery table — the same block as
+    // Recovery from a failed op appends one trailing recovery table — the same block as
     // render_recovery, not a help[] block, since help is the inline array of strings.
     #[test]
-    fn ac035_recovery_hints_render_as_one_recovery_table() {
+    fn recovery_hints_render_as_one_recovery_table() {
         let ps = ps(vec![], vec![fail(0, "x", "y").recovery(RecoveryHint::new("retry_x"))], vec![]);
         let out = ps.render();
         let recovery = crate::recovery::render_recovery(&[RecoveryHint::new("retry_x")]);

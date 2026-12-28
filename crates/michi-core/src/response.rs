@@ -1436,27 +1436,27 @@ mod tests {
         assert!(out.starts_with("issues[1]{id,state}:\n  1,open"), "got: {out}");
     }
 
-    // AC-001: Unset target (no .items()/.kv_items() call) routes to TOON
+    // Unset target (no .items()/.kv_items() call) routes to TOON
     // rendering with zero rows/fields, not KV or an empty string.
     #[test]
-    fn ac001_unset_target_renders_empty_toon_exactly() {
+    fn unset_target_renders_empty_toon_exactly() {
         let r = AgentResponse::new("widget");
         assert_eq!(r.render(OutputFormat::Text), "widget: []\ntotalCount: 0");
     }
 
-    // AC-002: the test above (items_path_renders_toon) only checks
+    // The test above (items_path_renders_toon) only checks
     // starts_with, which would still pass if extra bytes followed the row.
     // Pin the exact full output for a builder with no hints/recovery set.
     #[test]
-    fn ac002_items_path_renders_exact_toon_literal() {
+    fn items_path_renders_exact_toon_literal() {
         let r = AgentResponse::new("issues").items(vec![vec![Value::Int(1), Value::from("open")]], &["id", "state"]);
         assert_eq!(r.render(OutputFormat::Text), "issues[1]{id,state}:\n  1,open");
     }
 
-    // AC-003: render(Text) via kv_items() matches the direct render_kv() call
+    // Render(Text) via kv_items() matches the direct render_kv() call
     // for the same items, not TOON list structure.
     #[test]
-    fn ac003_kv_items_path_matches_direct_render_kv_call() {
+    fn kv_items_path_matches_direct_render_kv_call() {
         use crate::kv::{KvItem, KvValue};
         let items = vec![KvItem { key: "id".into(), value: KvValue::Int(1) }];
         let r = AgentResponse::new("t").kv_items(items.clone());
@@ -1494,12 +1494,12 @@ mod tests {
         assert!(json.contains("\"isError\":true"), "got: {json}");
     }
 
-    // AC-004: render(Json) parses as an object with exactly the 4 named top-level keys plus the envelope keys
+    // Render(Json) parses as an object with exactly the 4 named top-level keys plus the envelope keys
     // (`sections`, `budget`, `provenance`) that were set, for every construction path. `items()` and `kv_items()`
     // add a section, so they add `sections`; a response with no body at all keeps exactly the four.
     #[test]
     #[cfg(feature = "serde")]
-    fn ac004_render_json_top_level_keys_are_the_four_plus_the_envelope_keys_that_were_set() {
+    fn render_json_top_level_keys_are_the_four_plus_the_envelope_keys_that_were_set() {
         use crate::{BudgetSummary, ProvenanceBlock, Section};
         let kv_item = || crate::kv::KvItem { key: "k".into(), value: crate::kv::KvValue::Int(1) };
         let section = || Section::text("note", "x");
@@ -1536,11 +1536,11 @@ mod tests {
         }
     }
 
-    // AC-006: recovery array entries carry tool/params always, and reason
+    // Recovery array entries carry tool/params always, and reason
     // only when Some — key absent (not null) when None.
     #[test]
     #[cfg(feature = "serde")]
-    fn ac006_recovery_json_entry_shape_and_reason_presence() {
+    fn recovery_json_entry_shape_and_reason_presence() {
         use crate::kv::KvValue;
         use crate::recovery::RecoveryHint;
         let with_reason = RecoveryHint::new("retry").param("n", KvValue::Int(1)).reason("why");
@@ -1575,11 +1575,11 @@ mod tests {
         assert!(json.contains("\\\"get_item\\\""), "quotes in hints must be escaped, got: {json}");
     }
 
-    // AC-038: the test above only exercises the quote-escaping half; the
+    // The test above only exercises the quote-escaping half; the
     // embedded-newline half and the body-value escaping half were untested.
     #[test]
     #[cfg(feature = "serde")]
-    fn ac038_hint_and_body_with_quote_backslash_newline_produce_valid_json() {
+    fn hint_and_body_with_quote_backslash_newline_produce_valid_json() {
         let r = AgentResponse::new("items").hint("has \"quotes\" and \\backslash\nand newline").kv_items(vec![
             crate::kv::KvItem { key: "k".into(), value: crate::kv::KvValue::Text("body \"quoted\" \\slash".into()) },
         ]);
@@ -1590,31 +1590,31 @@ mod tests {
         assert_eq!(parsed["body"].as_str().unwrap(), "k: \"body \\\"quoted\\\" \\\\slash\"");
     }
 
-    // AC-010: render(Text) for a lone kv_items() section is exactly the kv document.
+    // Render(Text) for a lone kv_items() section is exactly the kv document.
     #[test]
-    fn ac010_render_text_for_kv_items_is_the_kv_document() {
+    fn render_text_for_kv_items_is_the_kv_document() {
         use crate::kv::{KvItem, KvValue};
         let items = vec![KvItem { key: "id".into(), value: KvValue::Int(1) }];
         let r = AgentResponse::new("t").kv_items(items.clone());
         assert_eq!(Ok(r.render(OutputFormat::Text)), crate::kv::render_kv(&items));
     }
 
-    // AC-012: Missing rendered via the AgentResponse Json body is the TOON
+    // Missing rendered via the AgentResponse Json body is the TOON
     // `null` literal embedded in the body string, not a nested JSON null.
     #[test]
     #[cfg(feature = "serde")]
-    fn ac012_missing_in_kv_items_json_body_is_embedded_null_literal() {
+    fn missing_in_kv_items_json_body_is_embedded_null_literal() {
         use crate::kv::{KvItem, KvValue};
         let r = AgentResponse::new("t").kv_items(vec![KvItem { key: "k".into(), value: KvValue::Missing }]);
         let parsed: serde_json::Value = serde_json::from_str(&r.render_json()).expect("valid JSON");
         assert_eq!(parsed["body"].as_str().unwrap(), "k: null");
     }
 
-    // AC-014: NaN/Inf/-Inf via the AgentResponse Json body are the TOON
+    // NaN/Inf/-Inf via the AgentResponse Json body are the TOON
     // `null` literal (§3) embedded in body text, not standalone JSON values.
     #[test]
     #[cfg(feature = "serde")]
-    fn ac014_float_special_values_in_kv_items_json_body_are_embedded_null() {
+    fn float_special_values_in_kv_items_json_body_are_embedded_null() {
         use crate::kv::{KvItem, KvValue};
         for (value, token) in [
             (KvValue::Float(f64::NAN, 2), "null"),
@@ -1627,11 +1627,11 @@ mod tests {
         }
     }
 
-    // AC-016: Duration via the AgentResponse Json body is the literal '1.5s'
+    // Duration via the AgentResponse Json body is the literal '1.5s'
     // token embedded in body text.
     #[test]
     #[cfg(feature = "serde")]
-    fn ac016_duration_in_kv_items_json_body_is_embedded_token() {
+    fn duration_in_kv_items_json_body_is_embedded_token() {
         use crate::kv::{KvItem, KvValue};
         let r = AgentResponse::new("t").kv_items(vec![KvItem {
             key: "k".into(),
@@ -1641,12 +1641,12 @@ mod tests {
         assert_eq!(parsed["body"].as_str().unwrap(), "k: 1.5s");
     }
 
-    // AC-041 through AC-045: RecoveryHint params through AgentResponse's Json
+    // RecoveryHint params through AgentResponse's Json
     // path use json::push_kv_value (bare null for missing and non-finite floats, bare bool), in
     // contrast to kv_items' plain-text body rendering above.
     #[test]
     #[cfg(feature = "serde")]
-    fn ac041_to_ac045_recovery_params_use_json_kv_value_typing() {
+    fn to_ac045_recovery_params_use_json_kv_value_typing() {
         use crate::kv::KvValue;
         use crate::recovery::RecoveryHint;
         let cases: Vec<(KvValue, serde_json::Value)> = vec![
@@ -1679,10 +1679,10 @@ mod tests {
         );
     }
 
-    // AC-023: the test above only checks !content.is_empty(), which would
+    // The test above only checks !content.is_empty(), which would
     // still pass with 2+ blocks or a wrong audience/text. Pin the exact shape.
     #[test]
-    fn ac023_call_tool_result_has_exactly_one_assistant_block_matching_render_text() {
+    fn call_tool_result_has_exactly_one_assistant_block_matching_render_text() {
         let r = AgentResponse::new("items").items(vec![vec![Value::from("ok")]], &["name"]);
         let result = r.to_call_tool_result();
         assert_eq!(result.content.len(), 1);
@@ -1690,10 +1690,10 @@ mod tests {
         assert_eq!(result.content[0].text, r.render(OutputFormat::Text));
     }
 
-    // AC-024: human_content set adds a second, User-tagged block whose text
+    // Human_content set adds a second, User-tagged block whose text
     // equals the human_content value exactly.
     #[test]
-    fn ac024_call_tool_result_adds_user_block_when_human_content_set() {
+    fn call_tool_result_adds_user_block_when_human_content_set() {
         let r = AgentResponse::new("items").human_content("For humans");
         let result = r.to_call_tool_result();
         assert_eq!(result.content.len(), 2);
@@ -1701,20 +1701,20 @@ mod tests {
         assert_eq!(result.content[1].text, "For humans");
     }
 
-    // AC-025: without human_content, to_call_tool_result() does NOT fall
+    // Without human_content, to_call_tool_result() does NOT fall
     // back to a text-output User block (unlike render_for, which does).
     #[test]
-    fn ac025_call_tool_result_has_no_user_block_without_human_content() {
+    fn call_tool_result_has_no_user_block_without_human_content() {
         let r = AgentResponse::new("items").items(vec![vec![Value::from("x")]], &["name"]);
         let result = r.to_call_tool_result();
         assert_eq!(result.content.len(), 1);
         assert!(!result.content.iter().any(|c| c.audience == vec![crate::audience::Audience::User]));
     }
 
-    // AC-026: structured_content equals render(Json) exactly, and is_error
+    // Structured_content equals render(Json) exactly, and is_error
     // mirrors is_error() in both directions.
     #[test]
-    fn ac026_call_tool_result_structured_content_and_is_error_match_exactly() {
+    fn call_tool_result_structured_content_and_is_error_match_exactly() {
         let r = AgentResponse::new("items").items(vec![vec![Value::from("ok")]], &["name"]);
         let result = r.to_call_tool_result();
         assert_eq!(result.structured_content.map(String::from).unwrap_or_default(), r.render(OutputFormat::Json));
@@ -1733,20 +1733,20 @@ mod tests {
         assert!(out.contains("error:"), "expected error output for invalid type_name, got: {out}");
     }
 
-    // AC-031: the test above only checks the generic substring "error:",
+    // The test above only checks the generic substring "error:",
     // which many unrelated messages could also contain. Pin the exact
     // required prefix.
     #[test]
-    fn ac031_invalid_type_name_produces_the_exact_error_prefix() {
+    fn invalid_type_name_produces_the_exact_error_prefix() {
         let r = AgentResponse::new("totalCount");
         let out = r.render(OutputFormat::Text);
         assert!(out.starts_with("error: toon_validation_failed\nmessage: "), "got: {out}");
     }
 
-    // AC-039: a row whose length differs from fields.len() surfaces
+    // A row whose length differs from fields.len() surfaces
     // RowLengthMismatch with row index, expected, and actual counts.
     #[test]
-    fn ac039_row_length_mismatch_names_indices_and_counts() {
+    fn row_length_mismatch_names_indices_and_counts() {
         let r = AgentResponse::new("t").items(vec![vec![Value::Int(1)]], &["a", "b"]);
         let out = r.render(OutputFormat::Text);
         assert_eq!(
@@ -1755,10 +1755,10 @@ mod tests {
         );
     }
 
-    // AC-040: a repeated field name surfaces InvalidFieldName naming the offending field; the message is quoted
+    // A repeated field name surfaces InvalidFieldName naming the offending field; the message is quoted
     // because it contains `"` (TOON 4.4 §7.2).
     #[test]
-    fn ac040_invalid_field_name_names_the_offending_field() {
+    fn invalid_field_name_names_the_offending_field() {
         let r = AgentResponse::new("t").items(vec![], &["a", "a"]);
         let out = r.render(OutputFormat::Text);
         assert_eq!(
@@ -1804,20 +1804,20 @@ mod tests {
         assert_eq!(assistant_out, user_out, "user render must match assistant render when no human_content set");
     }
 
-    // AC-021: the test above only proves assistant_out == user_out; the
+    // The test above only proves assistant_out == user_out; the
     // criterion also requires both equal render(Text) — untested until now.
     #[test]
-    fn ac021_render_for_fallback_matches_render_text_directly() {
+    fn render_for_fallback_matches_render_text_directly() {
         let r = AgentResponse::new("items").items(vec![vec![Value::from("x")]], &["name"]);
         let text_out = r.render(OutputFormat::Text);
         assert_eq!(r.render_for(crate::audience::Audience::Assistant), text_out);
         assert_eq!(r.render_for(crate::audience::Audience::User), text_out);
     }
 
-    // AC-029: a truncated cell's total char count (including any marker)
+    // A truncated cell's total char count (including any marker)
     // never exceeds the configured limit.
     #[test]
-    fn ac029_truncate_cells_at_bounds_total_cell_length() {
+    fn truncate_cells_at_bounds_total_cell_length() {
         let r = AgentResponse::new("t").truncate_cells_at(5).items(vec![vec![Value::from("abcdefghij")]], &["name"]);
         let out = r.render(OutputFormat::Text);
         let row_line = out.lines().nth(1).expect("row line present");
@@ -1839,9 +1839,9 @@ mod tests {
         assert!(with.render(OutputFormat::Json).contains("use detail=full"));
     }
 
-    // AC-030: truncate_cells_at has no observable effect on the KV path.
+    // Truncate_cells_at has no observable effect on the KV path.
     #[test]
-    fn ac030_truncate_cells_at_does_not_affect_kv_path() {
+    fn truncate_cells_at_does_not_affect_kv_path() {
         use crate::kv::{KvItem, KvValue};
         let long_value = "x".repeat(50);
         let r = AgentResponse::new("t")
@@ -1851,10 +1851,10 @@ mod tests {
         assert!(out.contains(&long_value), "value must be untruncated, got: {out}");
     }
 
-    // AC-051/052: a section's total count reaches the text on both the KV and the TOON path, and only when it exceeds
+    // A section's total count reaches the text on both the KV and the TOON path, and only when it exceeds
     // the rows returned.
     #[test]
-    fn ac051_ac052_section_total_count_is_rendered_on_both_paths_only_when_larger() {
+    fn section_total_count_is_rendered_on_both_paths_only_when_larger() {
         use crate::kv::{KvItem, KvValue};
         let kv = |total| Section::kv("k", vec![KvItem { key: "k".into(), value: KvValue::Int(1) }]).total_count(total);
         let toon = |total| Section::toon("t", vec!["c".into()], vec![vec![Value::from("x")]]).total_count(total);
@@ -1865,22 +1865,22 @@ mod tests {
         assert_eq!(text(toon(None)), "t[1]{c}:\n  x");
     }
 
-    // AC-053: .hints() replaces the full hint list rather than appending to
+    // .hints() replaces the full hint list rather than appending to
     // hints previously added via .hint() — contrast with .recovery_hint()'s
-    // append semantics (AC-006).
+    // append semantics.
     #[test]
-    fn ac053_hints_replaces_rather_than_appends() {
+    fn hints_replaces_rather_than_appends() {
         let r = AgentResponse::new("t").hint("a").hints(vec![Hint::from("b")]);
         let out = r.render_hints_only();
         assert!(out.contains('b'), "got: {out}");
         assert!(!out.contains('a'), "got: {out}");
     }
 
-    // AC-038 (extended): json::push_str's generic below-0x20 control-
+    // Json::push_str's generic below-0x20 control-
     // character branch (\u00XX), distinct from the dedicated \n/\r/\t arms.
     #[test]
     #[cfg(feature = "serde")]
-    fn ac038_control_character_below_0x20_is_escaped_and_json_stays_valid() {
+    fn control_character_below_0x20_is_escaped_and_json_stays_valid() {
         let r = AgentResponse::new("t").hint("before\u{1}after");
         let raw = r.render_json();
         assert!(raw.contains(r"\u0001"), "got: {raw}");
@@ -1888,16 +1888,16 @@ mod tests {
         assert_eq!(parsed["hints"][0].as_str().unwrap(), "before\u{1}after");
     }
 
-    // AC-049: DEFAULT_TRUNCATE_CELLS is a public constant equal to 200.
+    // DEFAULT_TRUNCATE_CELLS is a public constant equal to 200.
     #[test]
-    fn ac049_default_truncate_cells_is_200() {
+    fn default_truncate_cells_is_200() {
         assert_eq!(DEFAULT_TRUNCATE_CELLS, 200);
     }
 
-    // AC-050: without an explicit .truncate_cells_at() call, the default
+    // Without an explicit .truncate_cells_at() call, the default
     // (200) boundary holds: 199 chars untruncated, 250 chars truncated.
     #[test]
-    fn ac050_default_truncate_boundary_holds_without_explicit_call() {
+    fn default_truncate_boundary_holds_without_explicit_call() {
         let untruncated = AgentResponse::new("t").items(vec![vec![Value::from("x".repeat(199))]], &["c"]);
         let out = untruncated.render(OutputFormat::Text);
         let cell_line = out.lines().nth(1).expect("row line present");

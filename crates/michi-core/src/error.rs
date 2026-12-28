@@ -727,12 +727,12 @@ mod tests {
         assert!(out.contains("%0D"), "CR must be encoded as %0D");
     }
 
-    // AC-017: the mixed-character test above only proves %0A and %0D are both
+    // The mixed-character test above only proves %0A and %0D are both
     // present, not which source character maps to which -- a swapped mapping
     // would pass it too. Isolate each character singly (where the other
     // encoding cannot legally appear) to pin the exact direction.
     #[test]
-    fn ac017_lf_maps_to_pct0a_and_cr_maps_to_pct0d_specifically() {
+    fn lf_maps_to_pct0a_and_cr_maps_to_pct0d_specifically() {
         assert_eq!(
             DomainError::new(ErrorCode::InvalidInput, "a\nb").render_github_annotation(),
             "::error title=invalid_input::a%0Ab"
@@ -776,12 +776,12 @@ mod tests {
         );
     }
 
-    // AC-016: every prior exact-literal witness for render_github_annotation()
+    // Every prior exact-literal witness for render_github_annotation()
     // uses a DomainError with no hints and no recovery, leaving the universal
     // "exactly {label}::{message}" claim unproven against those fields --
-    // unlike AC-012a, which does prove retry_after contributes nothing here.
+    // unlike retry_after_contributes_no_bytes_to_any_render_output, which does for retry_after.
     #[test]
-    fn ac016_render_github_annotation_ignores_hints_and_recovery() {
+    fn render_github_annotation_ignores_hints_and_recovery() {
         let e = DomainError::new(ErrorCode::InvalidInput, "m").hint("h").recovery(RecoveryHint::new("t"));
         assert_eq!(e.render_github_annotation(), "::error title=invalid_input::m");
     }
@@ -861,20 +861,20 @@ mod tests {
         assert!(!err.is_retryable(), "Internal-classified error must not be retryable");
     }
 
-    // AC-001/AC-002: a compile-time bound proof that ErrorClass/ErrorCode are
+    // A compile-time bound proof that ErrorClass/ErrorCode are
     // Copy, distinct from the trybuild exhaustive-match fixtures (which prove
     // #[non_exhaustive], not Copy). Removing `Copy` from either derive still
     // leaves every other test in this module compiling and passing, since
     // Clone alone satisfies every existing use site -- only a bound assertion
     // like this one fails to compile without Copy.
     #[test]
-    fn ac001_error_class_is_copy() {
+    fn error_class_is_copy() {
         fn assert_copy<T: Copy>() {}
         assert_copy::<ErrorClass>();
     }
 
     #[test]
-    fn ac002_error_code_is_copy() {
+    fn error_code_is_copy() {
         fn assert_copy<T: Copy>() {}
         assert_copy::<ErrorCode>();
     }
@@ -932,7 +932,7 @@ mod tests {
     }
 
     #[test]
-    fn ac005_label_is_exact_snake_case_for_every_code() {
+    fn label_is_exact_snake_case_for_every_code() {
         use ErrorCode::*;
         assert_eq!(InvalidInput.label(), "invalid_input");
         assert_eq!(NotFound.label(), "not_found");
@@ -973,7 +973,7 @@ mod tests {
     }
 
     #[test]
-    fn ac006_is_retryable_by_default_matches_the_not_processed_codes() {
+    fn is_retryable_by_default_matches_the_not_processed_codes() {
         use ErrorCode::*;
         assert!(RateLimited.is_retryable_by_default());
         assert!(Unavailable.is_retryable_by_default());
@@ -987,7 +987,7 @@ mod tests {
     }
 
     #[test]
-    fn ac008_new_defaults_hold_for_a_default_true_and_a_default_false_code() {
+    fn new_defaults_hold_for_a_default_true_and_a_default_false_code() {
         let e = DomainError::new(ErrorCode::InvalidInput, "bad");
         assert_eq!(e.message, "bad");
         assert!(e.hints.is_empty());
@@ -1006,14 +1006,14 @@ mod tests {
     }
 
     #[test]
-    fn ac009_hint_calls_are_stored_in_call_order() {
+    fn hint_calls_are_stored_in_call_order() {
         let e = DomainError::new(ErrorCode::NotFound, "m").hint("a").hint("b");
         let as_strs: Vec<&str> = e.hints.iter().map(Hint::as_str).collect();
         assert_eq!(as_strs, vec!["a", "b"]);
     }
 
     #[test]
-    fn ac010_recovery_overwrites_not_accumulates() {
+    fn recovery_overwrites_not_accumulates() {
         let r1 = RecoveryHint::new("first_tool");
         let r2 = RecoveryHint::new("second_tool");
         let e = DomainError::new(ErrorCode::NotFound, "m").recovery(r1).recovery(r2.clone());
@@ -1021,7 +1021,7 @@ mod tests {
     }
 
     #[test]
-    fn ac011_retryable_flips_in_both_directions() {
+    fn retryable_flips_in_both_directions() {
         // RateLimited defaults retryable=true; force it false.
         let e = DomainError::new(ErrorCode::RateLimited, "m").retryable(false);
         assert!(!e.retryable);
@@ -1032,14 +1032,14 @@ mod tests {
     }
 
     #[test]
-    fn ac012_retry_after_sets_the_exact_duration() {
+    fn retry_after_sets_the_exact_duration() {
         let d = Duration::from_millis(1234);
         let e = DomainError::new(ErrorCode::Unavailable, "m").retry_after(d);
         assert_eq!(e.retry_after, Some(d));
     }
 
     #[test]
-    fn ac012a_retry_after_contributes_no_bytes_to_any_render_output() {
+    fn retry_after_contributes_no_bytes_to_any_render_output() {
         let base = DomainError::new(ErrorCode::NotFound, "m").hint("h").recovery(RecoveryHint::new("t"));
         let with_retry_after = base.clone().retry_after(Duration::from_secs(30));
         assert_eq!(base.render(OutputFormat::Text), with_retry_after.render(OutputFormat::Text));
@@ -1048,7 +1048,7 @@ mod tests {
     }
 
     #[test]
-    fn ac013_exit_code_is_always_one() {
+    fn exit_code_is_always_one() {
         assert_eq!(DomainError::new(ErrorCode::InvalidInput, "m").exit_code(), 1);
         assert_eq!(
             DomainError::new(ErrorCode::Unavailable, "m")
@@ -1062,7 +1062,7 @@ mod tests {
     }
 
     #[test]
-    fn ac014_render_with_hints_and_recovery_is_exact_literal() {
+    fn render_with_hints_and_recovery_is_exact_literal() {
         let e = DomainError::new(ErrorCode::NotFound, "m").hint("h").recovery(RecoveryHint::new("t"));
         assert_eq!(
             e.render(OutputFormat::Text),
@@ -1071,7 +1071,7 @@ mod tests {
     }
 
     #[test]
-    fn ac014b_render_with_recovery_and_no_hints_has_no_help_block() {
+    fn render_with_recovery_and_no_hints_has_no_help_block() {
         let e = DomainError::new(ErrorCode::NotFound, "m").recovery(RecoveryHint::new("t"));
         assert_eq!(
             e.render(OutputFormat::Text),
@@ -1081,7 +1081,7 @@ mod tests {
     }
 
     #[test]
-    fn ac015_render_with_no_hints_no_recovery_is_exact_prefix_regardless_of_retry_after() {
+    fn render_with_no_hints_no_recovery_is_exact_prefix_regardless_of_retry_after() {
         let e = DomainError::new(ErrorCode::NotFound, "m");
         assert_eq!(e.render(OutputFormat::Text), "error: not_found\nmessage: m\nexit_code: 1");
 
@@ -1089,27 +1089,27 @@ mod tests {
         assert_eq!(e_with_retry_after.render(OutputFormat::Text), "error: not_found\nmessage: m\nexit_code: 1");
     }
 
-    // AC-014/AC-014a/AC-014b/AC-015: every prior exact-literal render()
+    // Every prior exact-literal render()
     // witness uses a code whose retryable defaults to false (NotFound,
     // Conflict). The `.retryable` field is never rendered by render() at
     // all, so this closes the untested retryable==true half of the input
     // space for both the bare-prefix and hints+recovery shapes.
     #[test]
-    fn ac015_render_with_no_hints_no_recovery_ignores_retryable_true() {
+    fn render_with_no_hints_no_recovery_ignores_retryable_true() {
         let e = DomainError::new(ErrorCode::RateLimited, "m");
         assert!(e.retryable, "RateLimited defaults retryable=true");
         assert_eq!(e.render(OutputFormat::Text), "error: rate_limited\nmessage: m\nexit_code: 1");
     }
 
     #[test]
-    fn ac014_render_with_hints_and_recovery_ignores_retryable_true() {
+    fn render_with_hints_and_recovery_ignores_retryable_true() {
         let e = DomainError::new(ErrorCode::RateLimited, "m").hint("h").recovery(RecoveryHint::new("t"));
         assert_eq!(e.render(OutputFormat::Text), "error: rate_limited\nmessage: m\nexit_code: 1\nhelp[1]: h\nrecovery[1]{tool,params,reason}:\n  t,\"{}\",null");
     }
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac018_render_json_top_level_keys_are_exactly_the_specified_set() {
+    fn render_json_top_level_keys_are_exactly_the_specified_set() {
         let with_recovery = DomainError::new(ErrorCode::NotFound, "m").recovery(RecoveryHint::new("t"));
         let without_recovery = DomainError::new(ErrorCode::NotFound, "m");
         for err in [with_recovery, without_recovery] {
@@ -1126,7 +1126,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac018_render_json_field_values_match_the_source_fields() {
+    fn render_json_field_values_match_the_source_fields() {
         let err = DomainError::new(ErrorCode::Unauthorized, "nope").hint("h1").retryable(true);
         let parsed: serde_json::Value = serde_json::from_str(&err.render(OutputFormat::Json)).unwrap();
         assert_eq!(parsed["isError"], serde_json::json!(true));
@@ -1141,7 +1141,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac020_reason_key_is_absent_when_none_and_present_when_some() {
+    fn reason_key_is_absent_when_none_and_present_when_some() {
         let no_reason = DomainError::new(ErrorCode::NotFound, "m").recovery(RecoveryHint::new("t"));
         let parsed: serde_json::Value = serde_json::from_str(&no_reason.render(OutputFormat::Json)).unwrap();
         assert!(parsed["recovery"][0].as_object().unwrap().get("reason").is_none(), "got: {parsed}");
@@ -1153,7 +1153,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac021_quote_and_backslash_round_trip_exactly() {
+    fn quote_and_backslash_round_trip_exactly() {
         let original = r#"has "quotes" and \backslash"#;
         let err = DomainError::new(ErrorCode::NotFound, original);
         let parsed: serde_json::Value = serde_json::from_str(&err.render(OutputFormat::Json)).unwrap();
@@ -1162,7 +1162,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac021a_newline_cr_and_tab_round_trip_exactly_in_message_and_hint() {
+    fn newline_cr_and_tab_round_trip_exactly_in_message_and_hint() {
         let original_message = "line1\nline2\rline3\ttabbed";
         let original_hint = "hint\nwith\rcontrol\tchars";
         let err = DomainError::new(ErrorCode::NotFound, original_message).hint(original_hint);
@@ -1173,12 +1173,12 @@ mod tests {
         assert_eq!(parsed["hints"][0].as_str().unwrap(), original_hint);
     }
 
-    // AC-018/AC-021a: \n, \r, \t each have their own dedicated escape arm in
+    // \n, \r, \t each have their own dedicated escape arm in
     // json::push_str; this proves the generic below-0x20 control-character
     // arm (\u00XX) that every OTHER control character falls through to.
     #[test]
     #[cfg(feature = "serde")]
-    fn ac021a_generic_control_characters_below_0x20_round_trip_exactly() {
+    fn generic_control_characters_below_0x20_round_trip_exactly() {
         let original = "before\u{1}mid\u{1f}end";
         let err = DomainError::new(ErrorCode::NotFound, original);
         let raw = err.render(OutputFormat::Json);
@@ -1188,7 +1188,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac021b_recovery_tool_param_key_and_reason_round_trip_exactly() {
+    fn recovery_tool_param_key_and_reason_round_trip_exactly() {
         let original_tool = r#"tool "name" with \backslash"#;
         let original_key = r#"key "with" \quotes"#;
         let original_reason = r#"reason "text" with \backslash"#;
@@ -1204,7 +1204,7 @@ mod tests {
     }
 
     #[test]
-    fn ac022_to_call_tool_result_matches_render_outputs_exactly() {
+    fn to_call_tool_result_matches_render_outputs_exactly() {
         let err = DomainError::new(ErrorCode::Unavailable, "down").hint("h");
         let result = err.to_call_tool_result();
         assert!(result.is_error);
@@ -1218,13 +1218,13 @@ mod tests {
     }
 
     #[test]
-    fn ac031_is_retryable_true_direction() {
+    fn is_retryable_true_direction() {
         let err = DomainError::new(ErrorCode::Unavailable, "down").retryable(true);
         assert!(err.is_retryable(), "Transient-classified error must be retryable");
     }
 
     #[test]
-    fn ac032_all_transient_default_codes_are_transient_and_retryable() {
+    fn all_transient_default_codes_are_transient_and_retryable() {
         use ErrorCode::*;
         for code in [RateLimited, Unavailable] {
             let err = DomainError::new(code, "m");
@@ -1266,7 +1266,7 @@ mod tests {
     }
 
     #[test]
-    fn ac033_all_user_default_codes_are_user_and_not_retryable() {
+    fn all_user_default_codes_are_user_and_not_retryable() {
         use ErrorCode::*;
         for code in [InvalidInput, NotFound, Unauthorized, Forbidden, Conflict] {
             let err = DomainError::new(code, "m");
@@ -1276,7 +1276,7 @@ mod tests {
     }
 
     #[test]
-    fn ac034_display_impls_agree_on_the_exact_format() {
+    fn display_impls_agree_on_the_exact_format() {
         let d = DomainError::new(ErrorCode::RateLimited, "slow down");
         assert_eq!(format!("{d}"), "rate_limited: slow down");
         assert_eq!(format!("{}", ErrorCode::RateLimited), "rate_limited");
@@ -1291,7 +1291,7 @@ mod tests {
     }
 
     #[test]
-    fn ac035_render_json_recovery_params_preserve_insertion_order() {
+    fn render_json_recovery_params_preserve_insertion_order() {
         let r = RecoveryHint::new("t")
             .param("zebra", crate::kv::KvValue::Int(1))
             .param("alpha", crate::kv::KvValue::Int(2));
@@ -1302,13 +1302,13 @@ mod tests {
         assert!(zebra_pos < alpha_pos, "zebra (added first) must appear before alpha, got: {json}");
     }
 
-    // AC-018: the existing multi-element witnesses above only byte-scan for
+    // The existing multi-element witnesses above only byte-scan for
     // substrings/relative offsets, which a missing comma separator (in either
     // the hints loop or the params loop) does not perturb. Actually parse the
     // output to prove both element-separator call sites are present.
     #[test]
     #[cfg(feature = "serde")]
-    fn ac018_render_json_is_valid_with_multiple_hints_and_multiple_params() {
+    fn render_json_is_valid_with_multiple_hints_and_multiple_params() {
         let r = RecoveryHint::new("t")
             .param("zebra", crate::kv::KvValue::Int(1))
             .param("alpha", crate::kv::KvValue::Int(2));

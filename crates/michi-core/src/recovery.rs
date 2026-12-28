@@ -288,14 +288,14 @@ mod tests {
     }
 
     #[test]
-    fn ac018_append_recovery_on_empty_slice_leaves_initially_empty_string_empty() {
+    fn append_recovery_on_empty_slice_leaves_initially_empty_string_empty() {
         let mut buf = String::new();
         append_recovery(&mut buf, &[]);
         assert_eq!(buf, "");
     }
 
     #[test]
-    fn ac012_builder_methods_produce_expected_fields() {
+    fn builder_methods_produce_expected_fields() {
         let hint = RecoveryHint::new("tool_name").param("a", KvValue::Int(1)).param("b", KvValue::Int(2)).reason("why");
         assert_eq!(hint.tool, "tool_name");
         assert_eq!(hint.params, vec![("a".to_string(), KvValue::Int(1)), ("b".to_string(), KvValue::Int(2))]);
@@ -308,7 +308,7 @@ mod tests {
     }
 
     #[test]
-    fn ac015_multiple_params_keep_insertion_order() {
+    fn multiple_params_keep_insertion_order() {
         let hints = [RecoveryHint::new("assign_user")
             .param("user", KvValue::Text("alice".to_string()))
             .param("team", KvValue::Text("backend".to_string()))];
@@ -319,13 +319,13 @@ mod tests {
     }
 
     #[test]
-    fn ac017_params_and_reason_appear_together_params_first() {
+    fn params_and_reason_appear_together_params_first() {
         let hints = [RecoveryHint::new("retry").param("attempt", KvValue::Int(2)).reason("transient network error")];
         assert_eq!(render_recovery(&hints), format!("{HEADER}retry,\"{{\\\"attempt\\\":2}}\",transient network error"));
     }
 
     #[test]
-    fn ac018a_append_recovery_starts_a_new_line_after_a_finished_document() {
+    fn append_recovery_starts_a_new_line_after_a_finished_document() {
         let hints = [RecoveryHint::new("step_a"), RecoveryHint::new("step_b")];
         let mut out = "t: []".to_string();
         append_recovery(&mut out, &hints);
@@ -336,7 +336,7 @@ mod tests {
     }
 
     #[test]
-    fn ac018b_newline_in_tool_or_reason_is_quoted_and_escaped() {
+    fn newline_in_tool_or_reason_is_quoted_and_escaped() {
         let hints = [RecoveryHint::new("a\nb").reason("c\nd")];
         let out = render_recovery(&hints);
         assert_eq!(out, format!("{HEADER}\"a\\nb\",\"{{}}\",\"c\\nd\""));
@@ -352,7 +352,7 @@ mod tests {
     }
 
     #[test]
-    fn ac004b_render_recovery_capacity_is_at_least_40_plus_len_times_60() {
+    fn render_recovery_capacity_is_at_least_40_plus_len_times_60() {
         let hints = [RecoveryHint::new("a"), RecoveryHint::new("b")];
         let out = render_recovery(&hints);
         assert!(out.capacity() >= 40 + hints.len() * 60, "capacity {} too small", out.capacity());
@@ -360,7 +360,7 @@ mod tests {
 
     // A line break in a param key is escaped twice: once by JSON (`\n`), then that backslash by TOON (`\\n`).
     #[test]
-    fn ac018c_newline_in_param_key_is_escaped() {
+    fn newline_in_param_key_is_escaped() {
         let hints = [RecoveryHint::new("t").param("k\nz", KvValue::Text("v".to_string()))];
         let out = render_recovery(&hints);
         assert_eq!(out, format!("{HEADER}t,\"{{\\\"k\\\\nz\\\":\\\"v\\\"}}\",null"));
@@ -368,7 +368,7 @@ mod tests {
     }
 
     #[test]
-    fn ac018c_carriage_return_in_param_key_is_escaped() {
+    fn carriage_return_in_param_key_is_escaped() {
         let hints = [RecoveryHint::new("t").param("k\rz", KvValue::Text("v".to_string()))];
         let out = render_recovery(&hints);
         assert_eq!(out, format!("{HEADER}t,\"{{\\\"k\\\\rz\\\":\\\"v\\\"}}\",null"));
@@ -407,7 +407,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac037b_serializes_params_as_an_object_and_omits_an_unset_reason() {
+    fn serializes_params_as_an_object_and_omits_an_unset_reason() {
         assert_eq!(serde_json::to_string(&RecoveryHint::new("t")).unwrap(), "{\"tool\":\"t\",\"params\":{}}");
     }
 }

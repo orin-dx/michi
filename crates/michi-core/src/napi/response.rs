@@ -816,12 +816,12 @@ mod tests {
         assert_eq!(r.render_for_str("user").unwrap(), r.render_text());
     }
 
-    // --- AC-017: with items() populated (not kv_items()) and human_content
+    // --- With items() populated (not kv_items()) and human_content
     // never called, render_for('user') matches render_for('assistant') and
     // is non-empty. Neither clause was previously asserted at the NAPI layer. ---
 
     #[test]
-    fn ac017_render_for_user_with_items_populated_matches_assistant_and_is_nonempty() {
+    fn render_for_user_with_items_populated_matches_assistant_and_is_nonempty() {
         let mut r = new_response("issue".to_string());
         r.add_items(
             vec![vec![JsToonValue { str_val: Some("a".to_string()), ..value("str") }]],
@@ -1023,11 +1023,11 @@ mod tests {
         assert!((2..10).contains(&accepted), "{accepted} calls of 300,000 non-string cells accepted");
     }
 
-    // --- AC-026: hint() and recovery_hint() are independently capped;
+    // --- Hint() and recovery_hint() are independently capped;
     // exhausting hint_count must not affect recovery_count. ---
 
     #[test]
-    fn ac026_hint_and_recovery_hint_are_independently_capped() {
+    fn hint_and_recovery_hint_are_independently_capped() {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
         for i in 0..MAX_HINTS {
@@ -1097,11 +1097,11 @@ mod tests {
         assert_eq!(result.content[1].annotations.audience, vec!["user".to_string()]);
     }
 
-    // --- AC-044: render_json() on the spec's example builder state produces
+    // --- Render_json() on the spec's example builder state produces
     // real, parseable, distinguishable JSON. ---
 
     #[test]
-    fn ac044_render_json_is_valid_json_distinct_from_render_text() {
+    fn render_json_is_valid_json_distinct_from_render_text() {
         let mut r = new_response("issue".to_string());
         r.add_items(
             vec![vec![JsToonValue { str_val: Some("a".to_string()), ..value("str") }]],
@@ -1120,12 +1120,12 @@ mod tests {
         assert_ne!(json, toon, "render_json output must not be byte-identical to render_toon output");
     }
 
-    // --- AC-050: a recovery_hint added via the builder appears in
+    // --- A recovery_hint added via the builder appears in
     // render_text() output, and presence vs. absence of a reason changes the
     // rendered output. ---
 
     #[test]
-    fn ac050_builder_recovery_hint_appears_in_render_toon_output() {
+    fn builder_recovery_hint_appears_in_render_toon_output() {
         let mut r_no_reason = new_response("issue".to_string());
         r_no_reason
             .add_items(
@@ -1157,12 +1157,12 @@ mod tests {
         );
     }
 
-    // --- AC-040: to_call_tool_result() succeeds for the fresh-builder and
+    // --- To_call_tool_result() succeeds for the fresh-builder and
     // items()-populated states (kv_items-populated and as_error states are
     // already covered by existing tests above). ---
 
     #[test]
-    fn ac040_to_call_tool_result_ok_for_fresh_and_items_populated_states() {
+    fn to_call_tool_result_ok_for_fresh_and_items_populated_states() {
         let r_fresh = new_response("issue".to_string());
         let result_fresh = r_fresh.to_call_tool_result().expect("fresh builder must produce Ok");
         assert!(result_fresh.structured_content.is_object(), "got: {:?}", result_fresh.structured_content);

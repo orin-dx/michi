@@ -605,7 +605,7 @@ mod tests {
     }
 
     #[test]
-    fn ac016_retry_after_strictly_exceeding_backoff_wins_exactly() {
+    fn retry_after_strictly_exceeding_backoff_wins_exactly() {
         let config = RetryConfig::new(3, Duration::from_secs(1), Duration::from_secs(30), 0.0);
         // backoff at attempt=0 is 1000ms; retry_after=2000ms is strictly greater.
         let delay =
@@ -990,12 +990,6 @@ mod tests {
         assert_eq!(IdempotencyKey::from(String::from("bar")).as_str(), "bar");
         assert_eq!(IdempotencyKey::from("baz").as_str(), "baz");
     }
-
-    // AC-048 (IdempotencyKey's field is publicly constructible/mutable) is
-    // NOT tested here: this module is inside the crate, where field privacy
-    // is invisible -- a regression removing `pub` would still compile and
-    // pass every test in this file. See tests/public_field_access.rs for the
-    // real, external-crate proof.
 
     fn assert_send_sync_static<T: Send + Sync + 'static>() {}
 

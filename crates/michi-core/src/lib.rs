@@ -140,7 +140,7 @@ mod tests {
     fn assert_send_sync_static<T: Send + Sync + 'static>() {}
 
     #[test]
-    fn ac033_crate_root_carries_deny_unsafe_and_warn_missing_docs() {
+    fn crate_root_carries_deny_unsafe_and_warn_missing_docs() {
         // Scoped to the crate-attribute prologue (lines before the first `//!`
         // doc comment) -- a bare `contains` over the whole file is vacuous,
         // since include_str! also pulls in this very test module, whose own
@@ -172,7 +172,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac036_positive_half_types_round_trip_under_serde_feature() {
+    fn positive_half_types_round_trip_under_serde_feature() {
         let audience = Audience::Assistant;
         let json = serde_json::to_string(&audience).expect("Audience serializes");
         assert_eq!(serde_json::from_str::<Audience>(&json).expect("Audience deserializes"), audience);

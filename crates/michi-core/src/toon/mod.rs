@@ -388,7 +388,7 @@ pub fn list<T: serde::Serialize>(type_name: impl Into<String>, items: &[T]) -> R
 }
 
 #[cfg(test)]
-mod ac032_public_surface_tests {
+mod public_surface_tests {
     // Checks the compiled API, not source text: these imports fail to build if an item is missing or renamed, and
     // `list` only exists with the `serde` feature (tests/ui-fail/serde_gate_toon_list.rs proves it is absent
     // without it).
@@ -460,7 +460,7 @@ mod validate_tests {
     }
 
     #[test]
-    fn ac002_invalid_type_name_error_carries_exact_offending_name() {
+    fn invalid_type_name_error_carries_exact_offending_name() {
         assert_eq!(
             opts("help", &[], vec![]).validate().unwrap_err(),
             ToonError::InvalidTypeName { name: "help".to_string() }
@@ -473,7 +473,7 @@ mod validate_tests {
     }
 
     #[test]
-    fn ac003_type_name_violation_takes_precedence_over_field_name_violation() {
+    fn type_name_violation_takes_precedence_over_field_name_violation() {
         assert_eq!(
             opts("help", &["x", "x"], vec![]).validate().unwrap_err(),
             ToonError::InvalidTypeName { name: "help".to_string() }
@@ -481,7 +481,7 @@ mod validate_tests {
     }
 
     #[test]
-    fn ac003_invalid_field_name_error_carries_exact_offending_name() {
+    fn invalid_field_name_error_carries_exact_offending_name() {
         assert_eq!(
             opts("t", &["a", "b", "a"], vec![]).validate().unwrap_err(),
             ToonError::InvalidFieldName { name: "a".to_string() }
@@ -489,7 +489,7 @@ mod validate_tests {
     }
 
     #[test]
-    fn ac003_multiple_duplicates_report_the_first_repeat_in_list_order() {
+    fn multiple_duplicates_report_the_first_repeat_in_list_order() {
         assert_eq!(
             opts("t", &["c", "d", "d", "c"], vec![]).validate().unwrap_err(),
             ToonError::InvalidFieldName { name: "d".to_string() }
@@ -497,13 +497,13 @@ mod validate_tests {
     }
 
     #[test]
-    fn ac004b_multiple_violations_return_only_the_first_in_fixed_order() {
+    fn multiple_violations_return_only_the_first_in_fixed_order() {
         let o = opts("totalCount", &["a", "a"], vec![vec![Value::from("x")]]);
         assert_eq!(o.validate().unwrap_err(), ToonError::InvalidTypeName { name: "totalCount".to_string() });
     }
 
     #[test]
-    fn ac004b_field_name_violation_takes_precedence_over_row_length_violation() {
+    fn field_name_violation_takes_precedence_over_row_length_violation() {
         let o = opts("t", &["a", "a"], vec![vec![Value::from("x")]]);
         assert_eq!(o.validate().unwrap_err(), ToonError::InvalidFieldName { name: "a".to_string() });
     }
@@ -519,7 +519,7 @@ mod validate_tests {
     }
 
     #[test]
-    fn ac035_default_renders_exact_empty_document() {
+    fn default_renders_exact_empty_document() {
         let opts = ToonOptions::default();
         // The empty type name is the empty key, which TOON 4.4 §7.3 quotes; an empty list is `key: []` (§9.1).
         assert_eq!(render_toon(&opts).unwrap(), "\"\": []");
@@ -528,7 +528,7 @@ mod validate_tests {
     }
 
     #[test]
-    fn ac035b_default_fields_match_new_field_by_field() {
+    fn default_fields_match_new_field_by_field() {
         // Asserted field-by-field, not just via the empty-document render, since
         // the empty render is invariant under max_cell_len and cannot catch a
         // Default-only regression (Default is a separate struct literal, not a
@@ -541,7 +541,7 @@ mod validate_tests {
     }
 
     #[test]
-    fn ac037_direct_field_mutation_affects_render_toon_output() {
+    fn direct_field_mutation_affects_render_toon_output() {
         let mut opts = ToonOptions::new("t", vec!["a".to_string()], vec![vec![Value::from("x".repeat(50))]]);
         opts.max_cell_len = 10;
         let via_mutation = render_toon(&opts).unwrap();
@@ -559,7 +559,7 @@ mod validate_tests {
     }
 
     #[test]
-    fn ac004_type_name_violation_takes_precedence_over_row_length_violation() {
+    fn type_name_violation_takes_precedence_over_row_length_violation() {
         let o = opts("help", &["a"], vec![vec![Value::from("x"), Value::from("y")]]);
         assert_eq!(o.validate().unwrap_err(), ToonError::InvalidTypeName { name: "help".to_string() });
     }
@@ -677,7 +677,7 @@ mod list_tests {
     }
 
     #[test]
-    fn ac025a_builder_chain_exact_output() {
+    fn builder_chain_exact_output() {
         let opts =
             ToonOptions::new("t", vec!["a".to_string()], vec![vec![Value::from("a".repeat(50))]]).max_cell_len(10);
         // 9 kept chars and an ellipsis fill the cap; the cut is reported in the `truncated` block.
@@ -685,7 +685,7 @@ mod list_tests {
     }
 
     #[test]
-    fn ac027_invalid_item_reports_index_of_first_non_object_item() {
+    fn invalid_item_reports_index_of_first_non_object_item() {
         let result = list("t", &[serde_json::json!({"a": 1}), serde_json::json!(7)]);
         assert!(
             matches!(result, Err(ToonError::InvalidItem { row_index: 1, .. })),
@@ -694,19 +694,19 @@ mod list_tests {
     }
 
     #[test]
-    fn ac028_missing_key_renders_as_null_cell() {
+    fn missing_key_renders_as_null_cell() {
         let result = list("t", &[serde_json::json!({"a": 1, "b": 2}), serde_json::json!({"a": 3})]);
         assert_eq!(result, Ok("t[2]{a,b}:\n  1,2\n  3,null".to_string()));
     }
 
     #[test]
-    fn ac029_structural_char_in_key_is_quoted() {
+    fn structural_char_in_key_is_quoted() {
         let result = list("t", &[serde_json::json!({"a,b": 1})]);
         assert_eq!(result, Ok("t[1]{\"a,b\"}:\n  1".to_string()));
     }
 
     #[test]
-    fn ac029_reserved_type_name_is_rejected() {
+    fn reserved_type_name_is_rejected() {
         let result = list("help", &[serde_json::json!({"a": 1})]);
         assert_eq!(result, Err(ToonError::InvalidTypeName { name: "help".to_string() }));
     }
@@ -726,7 +726,7 @@ mod list_tests {
     }
 
     #[test]
-    fn ac027b_serialization_error_reports_reason_and_first_failing_index() {
+    fn serialization_error_reports_reason_and_first_failing_index() {
         let result = list("t", &[FailsToSerialize]);
         assert_eq!(result, Err(ToonError::InvalidItem { row_index: 0, reason: "boom".to_string() }));
     }
@@ -746,13 +746,13 @@ mod list_tests {
     }
 
     #[test]
-    fn ac027_serialization_failure_at_lower_index_wins_over_non_object_at_higher_index() {
+    fn serialization_failure_at_lower_index_wins_over_non_object_at_higher_index() {
         let result = list("t", &[MixedItem::Fails, MixedItem::Num(7)]);
         assert_eq!(result, Err(ToonError::InvalidItem { row_index: 0, reason: "boom".to_string() }));
     }
 
     #[test]
-    fn ac027b_non_object_at_lower_index_wins_over_serialization_failure_at_higher_index() {
+    fn non_object_at_lower_index_wins_over_serialization_failure_at_higher_index() {
         let result = list("t", &[MixedItem::Num(7), MixedItem::Fails]);
         assert_eq!(
             result,
@@ -764,13 +764,13 @@ mod list_tests {
     }
 
     #[test]
-    fn ac038_first_item_empty_later_item_nonempty_fills_a_null_cell() {
+    fn first_item_empty_later_item_nonempty_fills_a_null_cell() {
         let result = list("t", &[serde_json::json!({}), serde_json::json!({"k": 1})]);
         assert_eq!(result, Ok("t[2]{k}:\n  null\n  1".to_string()));
     }
 
     #[test]
-    fn ac038_header_is_the_union_of_every_items_keys_in_first_seen_order() {
+    fn header_is_the_union_of_every_items_keys_in_first_seen_order() {
         let result =
             list("t", &[serde_json::json!({}), serde_json::json!({"k": 1}), serde_json::json!({"a": 1, "b": 2})]);
         assert_eq!(result, Ok("t[3]{k,a,b}:\n  null,null,null\n  1,null,null\n  null,1,2".to_string()));
@@ -836,26 +836,26 @@ mod list_tests {
     }
 
     #[test]
-    fn ac039_empty_items_slice_renders_exact_empty_document() {
+    fn empty_items_slice_renders_exact_empty_document() {
         let result = list("t", &([] as [serde_json::Value; 0]));
         assert_eq!(result, Ok("t: []".to_string()));
     }
 
     #[test]
-    fn ac039_reserved_type_name_rejected_even_with_empty_items_slice() {
+    fn reserved_type_name_rejected_even_with_empty_items_slice() {
         let result = list("totalCount", &([] as [serde_json::Value; 0]));
         assert_eq!(result, Err(ToonError::InvalidTypeName { name: "totalCount".to_string() }));
     }
 
     #[test]
-    fn ac040_all_empty_object_items_render_as_bare_list_items() {
+    fn all_empty_object_items_render_as_bare_list_items() {
         // TOON 4.4 §9.3/§9.4/§10: empty objects may not be tabular; each is a bare `-` list item.
         let result = list("t", &[serde_json::json!({}), serde_json::json!({})]);
         assert_eq!(result, Ok("t[2]:\n  -\n  -".to_string()));
     }
 
     #[test]
-    fn ac040_reserved_type_name_rejected_even_with_all_empty_object_items() {
+    fn reserved_type_name_rejected_even_with_all_empty_object_items() {
         let result = list("help", &[serde_json::json!({}), serde_json::json!({})]);
         assert_eq!(result, Err(ToonError::InvalidTypeName { name: "help".to_string() }));
     }

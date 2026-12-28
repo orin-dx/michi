@@ -205,7 +205,7 @@ mod tests {
     }
 
     #[test]
-    fn ac031_escape_value_quoted_always_wraps_in_quotes() {
+    fn escape_value_quoted_always_wraps_in_quotes() {
         for s in ["", "plain", "a,b", "line1\nline2"] {
             let out = escape_value_quoted(s);
             assert!(out.starts_with('"') && out.ends_with('"'), "input {s:?} -> {out:?}");
@@ -213,12 +213,12 @@ mod tests {
     }
 
     #[test]
-    fn ac033_escape_value_quoted_escapes_embedded_quotes() {
+    fn escape_value_quoted_escapes_embedded_quotes() {
         assert_eq!(escape_value_quoted(r#"say "hi""#), r#""say \"hi\"""#);
     }
 
     #[test]
-    fn ac034_escape_value_quoted_escapes_newlines_and_carriage_returns() {
+    fn escape_value_quoted_escapes_newlines_and_carriage_returns() {
         let out = escape_value_quoted("a\nb\rc");
         assert!(!out.contains('\n') && !out.contains('\r'), "got: {out:?}");
         assert_eq!(out, "\"a\\nb\\rc\"");
@@ -230,7 +230,7 @@ mod tests {
     }
 
     #[test]
-    fn ac042_escape_value_cow_variant_matches_whether_quoting_happened() {
+    fn escape_value_cow_variant_matches_whether_quoting_happened() {
         assert!(matches!(escape_value("plain"), Cow::Borrowed(_)));
         assert!(matches!(escape_value("a,b"), Cow::Owned(_)));
         assert!(matches!(escape_value("a\"b"), Cow::Owned(_)));

@@ -3,7 +3,7 @@
 //! each has a public constructor that builds it from outside the crate. The plain records keep public fields, readable
 //! and writable after construction; `PartialSuccess` keeps its fields private and is read through getters, so one
 //! index cannot get two outcomes.
-//! pipeline AC-008/AC-009: `PipelineStep`/`Pipeline` fields are directly readable and writable from outside the
+//! `PipelineStep`/`Pipeline` fields are directly readable and writable from outside the
 //! module.
 
 use michi_core::pipeline::{Pipeline, PipelineStep, StepStatus};
@@ -53,7 +53,7 @@ fn failed_op_and_partial_success_constructors_build_them_from_outside_the_crate(
 }
 
 #[test]
-fn ac008_ac009_pipeline_and_pipeline_step_fields_are_readable_and_writable_from_outside() {
+fn pipeline_and_pipeline_step_fields_are_readable_and_writable_from_outside() {
     let mut step = PipelineStep::new("s", "n", StepStatus::Pending);
     step.status = StepStatus::Completed;
     assert_eq!(step.id, "s");
