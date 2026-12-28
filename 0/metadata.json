@@ -1,0 +1,119 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ28GCFJQV1QRZS1H0P12KQ",
+  "session_id": "074304a7-707c-41e0-aae2-6e4e0fb42293",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T19:33:09.582174Z",
+  "branch": "fix/core-redact-security-and-perf",
+  "checkpoints_count": 4,
+  "files_touched": [
+    ".changeset/core-redact-security-and-perf.md",
+    "crates/michi-core/src/redact.rs",
+    "crates/michi-core/tests/domain_error_causes.rs",
+    "crates/michi-core/tests/redact.rs",
+    "crates/michi-core/tests/redact_differential.rs",
+    "crates/michi-core/tests/redact_shapes.rs"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "7d24369abcf7",
+  "previous_checkpoint_id": "01MAYWX747YV4T7JB27YR4YPFM",
+  "checkpoint_transcript_start": 925,
+  "transcript_lines_at_start": 925,
+  "token_usage": {
+    "input_tokens": 439429,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 10364472,
+    "output_tokens": 70529,
+    "api_call_count": 64
+  },
+  "session_token_usage": {
+    "input_tokens": 5213788,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 107442414,
+    "output_tokens": 350889,
+    "api_call_count": 380
+  },
+  "redaction": {
+    "replacements": 30,
+    "layers": {
+      "betterleaks": 7,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 22,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 17
+  },
+  "summary": {
+    "intent": "Run a thorough review of the codebase, architecture and semantic models (gaps, missed issues, test quality, user-focused docs, plus performance and security for a library), then execute the resulting improvements quickly and in parallel without human ceremony.",
+    "outcome": "Produced a five-track audit report, unblocked and rebased Trail #73 (PR #160) and Trail #74 (PR #161) onto the new main, and launched five parallel Wave 1 worktree tracks (pipeline, graph, redact, core wire/perf+NAPI, docs). Redact-track changes were just starting to land locally and nothing from Wave 1 has been integrated, pushed or PR'd yet.",
+    "learnings": {
+      "repo": [
+        "Workspace crates: michi-core, michi-graph, michi-pipeline, michi-node (NAPI package @orin-dx/michi); specs and ADRs live in docs/spec/ (e.g. 06-decisions.md is append-heavy and conflicts on rebase).",
+        "CI job 'NAPI (apple-darwin)' intentionally runs on macos-15-intel to avoid the macos-arm64 capacity queue; one runner builds both x86_64 and aarch64 darwin targets. Release workflow uses macos-latest (arm64) via `callisto matrix`.",
+        "The Node `largest()` binary-search stress loop in packages/michi-node/__test__/index.test.mjs hits V8 memory limits and timeouts on macos-15-intel and caused the PR #158 failure.",
+        "Pre-push verification routine: cargo +1.101.0 fmt --check, clippy --workspace --all-features --all-targets -D warnings, nextest, michi-core and michi-pipeline doctests, rustdoc -D warnings, oxfmt --check, scripts/check-api-docs.py.",
+        "Commits are GPG-signed, and each PR is paired with an Entire trail (#73 -> PR #160, #74 -> PR #161).",
+        "PR #158 changed `Hint` so `Hint.0` direct field access had to become `into_inner()` in dependent code."
+      ],
+      "code": [
+        {
+          "path": "crates/michi-core/src/napi/response.rs",
+          "line": 443,
+          "finding": "Hint.0 field access must be replaced with into_inner() after PR #158 merged."
+        },
+        {
+          "path": "crates/michi-core/src/footprint/tests.rs",
+          "line": 410,
+          "finding": "Hint.0 field access must be replaced with into_inner() after PR #158 merged."
+        },
+        {
+          "path": "docs/spec/06-decisions.md",
+          "line": 902,
+          "end_line": 924,
+          "finding": "Append-style decision log region where rebase conflicts occurred between trail branches."
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "line": 285,
+          "end_line": 310,
+          "finding": "NAPI apple-darwin job on macos-15-intel builds both darwin targets."
+        },
+        {
+          "path": ".github/workflows/callisto-release.yml",
+          "line": 195,
+          "end_line": 243,
+          "finding": "Release build matrix uses hostRunner from `callisto matrix`, dispatching macOS targets to macos-latest."
+        }
+      ],
+      "workflow": [
+        "Running independent audit tracks as parallel subagents, then cross-verifying their findings in source before reporting, worked well.",
+        "Parallel isolated git worktrees with zero file overlap avoid a shared Cargo build lock and let one PR per track land independently.",
+        "Locking judgment calls (breaking changes, API deletions, doc deletion) up front lets agentic execution run without mid-flight questions.",
+        "Stacked trail branches conflict repeatedly as main moves; rebase them sequentially and re-run the full local verification before force-pushing."
+      ]
+    },
+    "friction": [
+      "Trail #73 and #74 both conflicted with fast-moving main, requiring two separate rebases plus API-adaptation fixes.",
+      "PR #158 hit the 15-minute macOS timeout on NAPI (apple-darwin), and Entire Gates failed on PRs #158, #159 and #160.",
+      "The user had to flag the Trail #74 conflict even though the rebase was already underway.",
+      "The adversarial bug-hunt subagent took noticeably longer than the other three audit tracks, delaying the report."
+    ],
+    "open_items": [
+      "Integrate each Wave 1 track's patch onto a clean branch, GPG-sign, push, and create its Entire trail and PR.",
+      "Wave 2: unify KvValue into toon::Value (breaking change for v0.12).",
+      "Delete Sensitive<T> and AgentResponse::as_error(), and drop thiserror from michi-core, before 1.0.",
+      "Decide and implement NAPI exposure of Section/BudgetSummary/ProvenanceBlock/RecoveryHint.params, or scope @orin-dx/michi to the single-section API until ADR 10 stabilizes.",
+      "Delete docs/superpowers/ and docs/projects/01-mvp.md, and add crates/michi-core/README.md plus four docs/guides/.",
+      "Investigate the Entire Gates failures on PRs #158-#160 and confirm #160 and #161 merge cleanly.",
+      "Verify the redact-track edits (redact.rs, tests, changeset) before they are merged."
+    ]
+  }
+}

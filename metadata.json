@@ -1,0 +1,47 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ28GCFJQV1QRZS1H0P12KQ",
+  "strategy": "manual-commit",
+  "branch": "fix/core-redact-security-and-perf",
+  "checkpoints_count": 4,
+  "files_touched": [
+    ".changeset/core-redact-security-and-perf.md",
+    "crates/michi-core/src/redact.rs",
+    "crates/michi-core/tests/domain_error_causes.rs",
+    "crates/michi-core/tests/redact.rs",
+    "crates/michi-core/tests/redact_differential.rs",
+    "crates/michi-core/tests/redact_shapes.rs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 439429,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 10364472,
+    "output_tokens": 70529,
+    "api_call_count": 64
+  },
+  "redaction": {
+    "replacements": 30,
+    "layers": {
+      "betterleaks": 7,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 22,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "2cfad64b7d94a4d1bdb2c65bcd7e05779e782d4d"
+  ]
+}

@@ -1,0 +1,24 @@
+We need to do a thorough review and analysis of our codebase, our architecutre and our semantic models. We want to understand where we missed issues, where there are gaps based on
+  our planned functionality, where testing is innapropriate or insufficient and where documentation is not user-focused. Let's be very thorough, not rushing or chasing number. We
+  want high-quality, simple and elegant without over-engineering.
+
+---
+
+Can we also consider performance and security since we're a library? With all of this in mind how do we move quickly agentically and wihout human ceremony. In parallel as much as
+  possible.
+
+---
+
+Are we using mac-intel to avoid limited availability of macox-arm?
+
+---
+
+trail #73 has a conflict, blocking merge.
+
+---
+
+Let's go with your recommendations and then start working on the waves of improvements
+
+---
+
+Trail #74 also has conflicts with latest main
