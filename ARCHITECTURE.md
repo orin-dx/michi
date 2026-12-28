@@ -90,7 +90,7 @@ flowchart TB
 The Node.js native addon lives in `packages/michi-node` because Cargo requires a separate `cdylib` target definition:
 
 - Public FFI exports, input validation, and bounds checking live in `crates/michi-core/src/napi/` (module root `napi.rs`; numeric newtypes in `napi/num.rs`), compiled only with `michi-core`'s `napi` feature.
-- `packages/michi-node/src/lib.rs` re-exports those functions across the crate boundary via `pub use michi_core::napi::*;`.
+- `packages/michi-node/src/lib.rs` links those exports across the crate boundary via `use michi_core as _;`; they register themselves with the addon.
 - `napi-derive` uses linker sections (`ctor`) to register native functions across crate boundaries without manual wrapper boilerplates.
 
 ## NAPI Boundary Contract

@@ -131,9 +131,10 @@ impl AgentResponse {
     /// `.section(Section::toon(distinct_name, ..))`. To report a total, build the section yourself and set
     /// [`Section::total_count`].
     #[must_use]
-    pub fn items(self, rows: Vec<Vec<Value>>, fields: &[&str]) -> Self {
+    pub fn items(mut self, rows: Vec<Vec<Value>>, fields: &[&str]) -> Self {
         let name = self.name.clone();
-        self.commit_items_section(Section::toon(name, fields.iter().map(|s| (*s).to_string()).collect(), rows))
+        self.commit_items_section(Section::toon(name, fields.iter().map(|s| (*s).to_string()).collect(), rows));
+        self
     }
 
     /// Append a TOON list section for a cut list, in one call. The rows are `outcome.kept()`, each turned into a row by
@@ -182,9 +183,10 @@ impl AgentResponse {
     /// key render the `toon_validation_failed` error naming it. See [`items`](Self::items); for several KV sections
     /// use `.section(Section::kv(name, ..))` and keep the keys distinct.
     #[must_use]
-    pub fn kv_items(self, items: Vec<KvItem>) -> Self {
+    pub fn kv_items(mut self, items: Vec<KvItem>) -> Self {
         let (section, next_seq) = self.next_kv_sugar_section(items, None);
-        self.commit_kv_sugar_section(section, next_seq)
+        self.commit_kv_sugar_section(section, next_seq);
+        self
     }
 
     /// True when a section already holds `candidate`.
@@ -193,7 +195,7 @@ impl AgentResponse {
     }
 
     /// Append `section`, counting its name.
-    fn push_section(&mut self, section: Section) {
+    pub(crate) fn push_section(&mut self, section: Section) {
         *self.section_names.entry(section.name().to_string()).or_insert(0) += 1;
         self.sections.push(section);
     }
@@ -244,30 +246,55 @@ impl AgentResponse {
     }
 
     /// Commit a section previously constructed by [`Self::next_kv_sugar_section`].
-    pub(crate) fn commit_kv_sugar_section(mut self, section: Section, next_seq: usize) -> Self {
+    pub(crate) fn commit_kv_sugar_section(&mut self, section: Section, next_seq: usize) {
         self.kv_seq = next_seq;
         if section.name() == self.name {
             self.name_holder = Some(self.sections.len());
         }
         self.push_section(section);
-        self
     }
 
     /// Append a `Toon` section from `items()` sugar, renaming the earlier `kv_items()` section that holds `self.name`.
-    pub(crate) fn commit_items_section(mut self, section: Section) -> Self {
+    pub(crate) fn commit_items_section(&mut self, section: Section) {
         self.release_type_name();
         self.push_section(section);
-        self
     }
 
     /// Append a section of a composed report (`status()`, `already_done()`), renaming the earlier `kv_items()`
     /// section that holds `self.name` when this one is named the same.
-    pub(crate) fn commit_report_section(mut self, section: Section) -> Self {
+    pub(crate) fn commit_report_section(&mut self, section: Section) {
         if section.name() == self.name {
             self.release_type_name();
         }
         self.push_section(section);
-        self
+    }
+
+    // In-place mutators: the consuming builders are these plus `self`, and the NAPI class, which holds the response
+    // behind `&mut self`, calls them directly.
+
+    /// Append a caller hint in place; see [`hint`](Self::hint).
+    pub(crate) fn push_hint(&mut self, hint: Hint) {
+        self.hints.push((hint, HintSource::Caller));
+    }
+
+    /// Append a recovery hint in place; see [`recovery_hint`](Self::recovery_hint).
+    pub(crate) fn push_recovery(&mut self, r: RecoveryHint) {
+        self.recovery.push(r);
+    }
+
+    /// Set the error in place; see [`error`](Self::error).
+    pub(crate) fn set_error(&mut self, error: DomainError) {
+        self.error = Some(error);
+    }
+
+    /// Set the truncation hint in place; see [`truncation_hint`](Self::truncation_hint).
+    pub(crate) fn set_truncation_hint(&mut self, hint: String) {
+        self.truncation_hint = Some(hint);
+    }
+
+    /// Set the human-facing block in place; see [`human_content`](Self::human_content).
+    pub(crate) fn set_human_content(&mut self, text: String) {
+        self.human_content = Some(text);
     }
 
     /// Append a section. Sections render in call order, the one place a response keeps its body: the caller owns
@@ -328,7 +355,7 @@ impl AgentResponse {
     /// ```
     #[must_use]
     pub fn error(mut self, error: DomainError) -> Self {
-        self.error = Some(error);
+        self.set_error(error);
         self
     }
 
@@ -363,9 +390,11 @@ impl AgentResponse {
     /// Append a status report as two sections: `tool` and `description` as a KV section named `status`, then the
     /// `items[N]{key,value,health,reason}:` list. Add hints for the agent with [`hint`](Self::hint).
     #[must_use]
-    pub fn status(self, status: StatusResponse) -> Self {
+    pub fn status(mut self, status: StatusResponse) -> Self {
         let [head, items] = status.sections();
-        self.commit_report_section(head).commit_report_section(items)
+        self.commit_report_section(head);
+        self.commit_report_section(items);
+        self
     }
 
     /// Append a pipeline's state as a TOON list section named `name`: `{id,name,status,reason}`, one row per step in
@@ -380,14 +409,15 @@ impl AgentResponse {
     /// Append an already-done report as a KV section named `already_done`: `operation: …`, `status: already_done`,
     /// `summary: …`. Use it when an idempotency check found the operation completed in an earlier call.
     #[must_use]
-    pub fn already_done(self, operation: impl Into<String>, summary: impl Into<String>) -> Self {
-        self.commit_report_section(crate::resilience::already_done_section(operation.into(), summary.into()))
+    pub fn already_done(mut self, operation: impl Into<String>, summary: impl Into<String>) -> Self {
+        self.commit_report_section(crate::resilience::already_done_section(operation.into(), summary.into()));
+        self
     }
 
     /// Append a contextual hint.
     #[must_use]
     pub fn hint(mut self, hint: impl Into<String>) -> Self {
-        self.hints.push((Hint::new(hint), HintSource::Caller));
+        self.push_hint(Hint::new(hint));
         self
     }
 
@@ -415,7 +445,7 @@ impl AgentResponse {
     /// Append a recovery hint.
     #[must_use]
     pub fn recovery_hint(mut self, r: RecoveryHint) -> Self {
-        self.recovery.push(r);
+        self.push_recovery(r);
         self
     }
 
@@ -440,14 +470,14 @@ impl AgentResponse {
     /// reports each cut. Pass tool-author text, never data.
     #[must_use]
     pub fn truncation_hint(mut self, hint: impl Into<String>) -> Self {
-        self.truncation_hint = Some(hint.into());
+        self.set_truncation_hint(hint.into());
         self
     }
 
     /// Attach a human-facing companion block (`audience: user`).
     #[must_use]
     pub fn human_content(mut self, text: impl Into<String>) -> Self {
-        self.human_content = Some(text.into());
+        self.set_human_content(text.into());
         self
     }
 

@@ -5,4 +5,5 @@
 //! `crate-type = ["cdylib"]` cannot coexist with a regular `[lib]` in the same `Cargo.toml` — see "NAPI npm package"
 //! in `docs/spec/04-mcp-and-napi.md`.
 
-pub use michi_core::napi::*;
+// The `#[napi]` exports register themselves with the addon when michi-core is linked; none is a public Rust item.
+use michi_core as _;

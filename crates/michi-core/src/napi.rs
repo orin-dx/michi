@@ -1,12 +1,12 @@
 //! NAPI export surface for the `@orin-dx/michi` npm package (`packages/michi-node`).
 //!
-//! `packages/michi-node/src/lib.rs` re-exports this module (`pub use michi_core::napi::*;`) rather than defining
+//! `packages/michi-node/src/lib.rs` links this crate (`use michi_core as _;`) rather than defining
 //! `#[napi]` items directly, so the export logic can be unit-tested here alongside the rest of the crate.
 //! `packages/michi-node` remains a separate Cargo crate only because `crate-type = ["cdylib"]` cannot coexist with a
 //! regular `[lib]` in one `Cargo.toml` (see "NAPI" in `docs/spec/04-mcp-and-napi.md`).
 //!
-//! The exports live in submodules by concern, and nothing but `num` is public: the `#[napi]` items register
-//! themselves with the addon, and no Rust caller needs them by name. Each export converts its untyped JS arguments
+//! The exports live in submodules by concern, and none is public: the `#[napi]` items register themselves with the
+//! addon, and no Rust caller needs them by name. Each export converts its untyped JS arguments
 //! through `input` (which bounds them) and then calls a private function that renders; the limits live in `input`
 //! only.
 //!
@@ -45,7 +45,7 @@
 
 /// Validating newtypes for the NAPI numeric boundary (shared kernel for
 /// both the rendering and resilience domains).
-pub mod num;
+pub(crate) mod num;
 
 /// Bounded, incremental conversion of the exports' collection and string arguments.
 mod input;

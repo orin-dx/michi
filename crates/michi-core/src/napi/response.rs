@@ -90,7 +90,7 @@ fn check_footprint(fp: Footprint) -> napi::Result<()> {
 #[napi(js_name = "AgentResponse")]
 #[derive(Debug)]
 pub struct JsAgentResponse {
-    inner: Option<crate::response::AgentResponse>,
+    inner: crate::response::AgentResponse,
     /// Cumulative count of [`Self::hint`] calls, capped at [`MAX_HINTS`].
     hint_count: usize,
     /// Cumulative count of [`Self::recovery_hint`] calls, capped at [`MAX_HINTS`].
@@ -103,16 +103,8 @@ impl JsAgentResponse {
     fn from_name(type_name: String) -> napi::Result<Self> {
         input::check_bytes("typeName", &type_name, MAX_NAME_BYTES)?;
         let tracker = FootprintTracker::new(&type_name, crate::response::DEFAULT_TRUNCATE_CELLS);
-        let inner = Some(crate::response::AgentResponse::new(type_name));
+        let inner = crate::response::AgentResponse::new(type_name);
         Ok(Self { inner, hint_count: 0, recovery_count: 0, tracker })
-    }
-
-    fn take(&mut self) -> napi::Result<crate::response::AgentResponse> {
-        self.inner.take().ok_or_else(consumed)
-    }
-
-    fn built(&self) -> napi::Result<&crate::response::AgentResponse> {
-        self.inner.as_ref().ok_or_else(consumed)
     }
 
     /// Append a TOON list section. The caller has bounded `rows`, `fields` and every row's length (see
@@ -127,24 +119,24 @@ impl JsAgentResponse {
             .into_iter()
             .map(|row| row.into_iter().map(|v| Ok(v.into_cell()?.into())).collect::<napi::Result<Vec<_>>>())
             .collect::<napi::Result<Vec<_>>>()?;
-        let built = self.built()?;
+        let built = &self.inner;
         let name = built.name_str().to_string();
         let section = crate::section::Section::toon(name, fields, converted).total_count(total_count.map(JsCount::get));
         if built.would_rename_for(section.name()) {
             // Rare path (`kvItems` called before `items`): simulate disambiguating the earlier KV label before
             // committing so the builder stays unchanged on footprint rejection and `tracker` stays exact.
-            let candidate = built.clone().commit_items_section(section);
+            let mut candidate = built.clone();
+            candidate.commit_items_section(section);
             let next = FootprintTracker::from_response(&candidate);
             check_footprint(next.footprint())?;
-            self.inner = Some(candidate);
+            self.inner = candidate;
             self.tracker = next;
             return Ok(());
         }
         let mut next = self.tracker;
         next.add_section(&section);
         check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.commit_items_section(section));
+        self.inner.commit_items_section(section);
         self.tracker = next;
         Ok(())
     }
@@ -155,12 +147,11 @@ impl JsAgentResponse {
             .into_iter()
             .map(|i| Ok(crate::kv::KvItem::new(i.key, i.value.into_cell()?.into())))
             .collect::<napi::Result<Vec<_>>>()?;
-        let (section, next_seq) = self.built()?.next_kv_sugar_section(converted, total_count.map(JsCount::get));
+        let (section, next_seq) = self.inner.next_kv_sugar_section(converted, total_count.map(JsCount::get));
         let mut next = self.tracker;
         next.add_section(&section);
         check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.commit_kv_sugar_section(section, next_seq));
+        self.inner.commit_kv_sugar_section(section, next_seq);
         self.tracker = next;
         Ok(())
     }
@@ -174,8 +165,7 @@ impl JsAgentResponse {
         let mut next = self.tracker;
         next.add_hint(&h);
         check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.hint(h.into_inner()));
+        self.inner.push_hint(h);
         self.hint_count += 1;
         self.tracker = next;
         Ok(())
@@ -198,8 +188,7 @@ impl JsAgentResponse {
         let mut next = self.tracker;
         next.add_recovery(&hint);
         check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.recovery_hint(hint));
+        self.inner.push_recovery(hint);
         self.recovery_count += 1;
         self.tracker = next;
         Ok(())
@@ -210,8 +199,7 @@ impl JsAgentResponse {
         let mut next = self.tracker;
         next.set_truncation_hint(&hint);
         check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.truncation_hint(hint));
+        self.inner.set_truncation_hint(hint);
         self.tracker = next;
         Ok(())
     }
@@ -221,8 +209,7 @@ impl JsAgentResponse {
         let mut next = self.tracker;
         next.set_human_content(&text);
         check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.human_content(text));
+        self.inner.set_human_content(text);
         self.tracker = next;
         Ok(())
     }
@@ -237,7 +224,7 @@ impl JsAgentResponse {
                 )))
             }
         };
-        Ok(self.built()?.render_for(audience))
+        Ok(self.inner.render_for(audience))
     }
 
     /// Set the error block; see [`Self::error`].
@@ -255,8 +242,7 @@ impl JsAgentResponse {
         let mut next = self.tracker;
         next.set_error(&err);
         check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.error(err));
+        self.inner.set_error(err);
         self.tracker = next;
         Ok(())
     }
@@ -279,11 +265,10 @@ impl JsAgentResponse {
             next.add_recovery(r);
         }
         check_footprint(next.footprint())?;
-        let mut b = self.take()?;
         for r in recoveries {
-            b = b.recovery_hint(r);
+            self.inner.push_recovery(r);
         }
-        self.inner = Some(b.section(section));
+        self.inner.push_section(section);
         self.tracker = next;
         Ok(())
     }
@@ -296,8 +281,7 @@ impl JsAgentResponse {
         let mut next = self.tracker;
         next.add_section(&section);
         check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.section(section));
+        self.inner.push_section(section);
         self.tracker = next;
         Ok(())
     }
@@ -319,13 +303,14 @@ impl JsAgentResponse {
     /// recounted from the result instead of added to (rare; it keeps `tracker` exact and the builder unchanged on
     /// rejection).
     fn add_report_sections(&mut self, sections: Vec<crate::section::Section>) -> napi::Result<()> {
-        let built = self.built()?;
-        if sections.iter().any(|s| built.would_rename_for(s.name())) {
-            let candidate =
-                sections.into_iter().fold(built.clone(), crate::response::AgentResponse::commit_report_section);
+        if sections.iter().any(|s| self.inner.would_rename_for(s.name())) {
+            let mut candidate = self.inner.clone();
+            for s in sections {
+                candidate.commit_report_section(s);
+            }
             let next = FootprintTracker::from_response(&candidate);
             check_footprint(next.footprint())?;
-            self.inner = Some(candidate);
+            self.inner = candidate;
             self.tracker = next;
             return Ok(());
         }
@@ -334,15 +319,12 @@ impl JsAgentResponse {
             next.add_section(s);
         }
         check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(sections.into_iter().fold(b, crate::response::AgentResponse::commit_report_section));
+        for s in sections {
+            self.inner.commit_report_section(s);
+        }
         self.tracker = next;
         Ok(())
     }
-}
-
-fn consumed() -> napi::Error {
-    napi::Error::from_reason("AgentResponse already consumed")
 }
 
 #[napi]
@@ -594,35 +576,26 @@ impl JsAgentResponse {
 
     /// Render the response as text: the error block, its sections in call order, then `help[]` and `recovery[]`. The
     /// one text render; see [`crate::response::AgentResponse::render`].
-    ///
-    /// # Errors
-    ///
-    /// Returns an error only if an internal invariant is violated (should not happen in normal use).
     #[napi(catch_unwind)]
-    pub fn render_text(&self) -> napi::Result<String> {
-        Ok(self.built()?.render(crate::response::OutputFormat::Text))
+    #[must_use]
+    pub fn render_text(&self) -> String {
+        self.inner.render(crate::response::OutputFormat::Text)
     }
 
     /// Render as a compact JSON string: `{"body":...,"error":{...},"sections":[...],"hints":[...],"recovery":[...],
     /// "isError":bool}`, with `error` and `sections` only when set.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error only if an internal invariant is violated (should not happen in normal use).
     #[napi(catch_unwind)]
-    pub fn render_json(&self) -> napi::Result<String> {
-        Ok(self.built()?.render(crate::response::OutputFormat::Json))
+    #[must_use]
+    pub fn render_json(&self) -> String {
+        self.inner.render(crate::response::OutputFormat::Json)
     }
 
     /// Render just the `help[N]:` block — the three-surface seam for MCP
     /// frameworks assembling their own display body separately.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error only if an internal invariant is violated (should not happen in normal use).
     #[napi(catch_unwind)]
-    pub fn render_hints_only(&self) -> napi::Result<String> {
-        Ok(self.built()?.render_hints_only())
+    #[must_use]
+    pub fn render_hints_only(&self) -> String {
+        self.inner.render_hints_only()
     }
 
     /// Render for the given audience — `"assistant"` or `"user"`. `"user"`
@@ -634,7 +607,7 @@ impl JsAgentResponse {
     /// # Errors
     ///
     /// Returns an error if `audience` is not a string, exceeds 16 bytes, or is anything other than `"assistant"`
-    /// or `"user"`, or if an internal invariant is violated (should not happen in normal use).
+    /// or `"user"`.
     #[napi(catch_unwind, ts_args_type = "audience: string")]
     pub fn render_for(&self, audience: Unknown<'_>) -> napi::Result<String> {
         let audience = Budget::new().string(audience, "audience", MAX_AUDIENCE_BYTES)?;
@@ -642,13 +615,10 @@ impl JsAgentResponse {
     }
 
     /// Whether `.humanContent()` was set on this builder.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error only if an internal invariant is violated (should not happen in normal use).
     #[napi(catch_unwind)]
-    pub fn has_human_content(&self) -> napi::Result<bool> {
-        Ok(self.built()?.has_human_content())
+    #[must_use]
+    pub fn has_human_content(&self) -> bool {
+        self.inner.has_human_content()
     }
 
     /// Build the MCP `CallToolResult` for this response. Returns a real
@@ -658,10 +628,10 @@ impl JsAgentResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error only if an internal invariant is violated (should not happen in normal use).
+    /// Returns an error only if michi's own `structured_content` is not valid JSON (it always is).
     #[napi(catch_unwind)]
     pub fn to_call_tool_result(&self) -> napi::Result<JsCallToolResult> {
-        let mut result = self.built()?.to_call_tool_result();
+        let mut result = self.inner.to_call_tool_result();
         // Drop the raw JSON string immediately after parsing so large structured companions do not sit in memory
         // alongside the parsed `serde_json::Value` while content blocks are converted.
         let structured_content = {
@@ -717,7 +687,7 @@ mod tests {
             None,
         )
         .expect("valid rows");
-        let out = r.render_text().expect("renders");
+        let out = r.render_text();
         assert_eq!(
             out,
             format!(
@@ -737,7 +707,7 @@ mod tests {
             None,
         )
         .unwrap();
-        let out = r.render_text().unwrap();
+        let out = r.render_text();
         assert!(out.starts_with("issues[1]{id}:"), "got: {out}");
     }
 
@@ -775,7 +745,7 @@ mod tests {
     fn js_agent_response_kv_items_then_render_text() {
         let mut r = new_response("issue".to_string());
         r.add_kv_items(vec![JsKvItem { key: "id".to_string(), value: value("null") }], None).unwrap();
-        let out = r.render_text().unwrap();
+        let out = r.render_text();
         assert!(out.contains("id:"), "got: {out}");
     }
 
@@ -786,12 +756,12 @@ mod tests {
         let mut r = new_response("issues".to_string());
         r.add_items(vec![vec![int(1.0)]], vec!["id".to_string()], None).unwrap();
         r.add_kv_items(vec![kv_item(99.0)], None).unwrap();
-        assert_eq!(r.render_text().unwrap(), "issues[1]{id}:\n  1\nid: 99");
+        assert_eq!(r.render_text(), "issues[1]{id}:\n  1\nid: 99");
 
         let mut flipped = new_response("issues".to_string());
         flipped.add_kv_items(vec![kv_item(1.0)], None).unwrap();
         flipped.add_items(vec![vec![int(99.0)]], vec!["id".to_string()], None).unwrap();
-        assert_eq!(flipped.render_text().unwrap(), "id: 1\nissues[1]{id}:\n  99");
+        assert_eq!(flipped.render_text(), "id: 1\nissues[1]{id}:\n  99");
     }
 
     #[test]
@@ -800,13 +770,13 @@ mod tests {
         let count = |n: f64| Some(JsCount::try_from(n).expect("a valid count"));
         let mut r = new_response("t".to_string());
         r.add_items(vec![vec![int(1.0)]], vec!["id".to_string()], count(5.0)).unwrap();
-        assert_eq!(r.render_text().unwrap(), "t[1]{id}:\n  1\ntotalCount: 5");
+        assert_eq!(r.render_text(), "t[1]{id}:\n  1\ntotalCount: 5");
         let mut same = new_response("t".to_string());
         same.add_items(vec![vec![int(1.0)]], vec!["id".to_string()], count(1.0)).unwrap();
-        assert_eq!(same.render_text().unwrap(), "t[1]{id}:\n  1");
+        assert_eq!(same.render_text(), "t[1]{id}:\n  1");
         let mut kv = new_response("t".to_string());
         kv.add_kv_items(vec![JsKvItem { key: "id".to_string(), value: int(1.0) }], count(3.0)).unwrap();
-        assert_eq!(kv.render_text().unwrap(), "id: 1\ntotalCount: 3");
+        assert_eq!(kv.render_text(), "id: 1\ntotalCount: 3");
     }
 
     #[test]
@@ -814,7 +784,7 @@ mod tests {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
         r.add_hint("do this".to_string()).unwrap();
-        assert_eq!(r.render_hints_only().unwrap(), "help[1]: do this");
+        assert_eq!(r.render_hints_only(), "help[1]: do this");
     }
 
     #[test]
@@ -828,7 +798,7 @@ mod tests {
             None,
         )
         .unwrap();
-        assert_eq!(r.render_for_str("assistant").unwrap(), r.render_text().unwrap());
+        assert_eq!(r.render_for_str("assistant").unwrap(), r.render_text());
     }
 
     #[test]
@@ -843,7 +813,7 @@ mod tests {
     fn render_for_user_falls_back_when_unset() {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
-        assert_eq!(r.render_for_str("user").unwrap(), r.render_text().unwrap());
+        assert_eq!(r.render_for_str("user").unwrap(), r.render_text());
     }
 
     // --- AC-017: with items() populated (not kv_items()) and human_content
@@ -880,9 +850,9 @@ mod tests {
     fn has_human_content_reflects_whether_it_was_set() {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
-        assert!(!r.has_human_content().unwrap());
+        assert!(!r.has_human_content());
         r.set_human_content("hi".to_string()).unwrap();
-        assert!(r.has_human_content().unwrap());
+        assert!(r.has_human_content());
     }
 
     #[test]
@@ -890,7 +860,7 @@ mod tests {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
         r.set_error("not_found", "gone".to_string(), Vec::new(), None).unwrap();
-        assert!(r.render_json().unwrap().contains("\"isError\":true"));
+        assert!(r.render_json().contains("\"isError\":true"));
     }
 
     #[test]
@@ -936,7 +906,7 @@ mod tests {
         assert_eq!(accepted, 31);
         assert!(err.reason.starts_with("response would hold "), "{}", err.reason);
         assert!(err.reason.ends_with(&format!(", maximum {}", input::MAX_HELD_BYTES)), "{}", err.reason);
-        let rendered = r.render_text().expect("still usable after the rejected hint");
+        let rendered = r.render_text();
         assert!(rendered.len() <= input::MAX_HELD_BYTES + 4096, "rendered {} bytes", rendered.len());
         r.add_hint(String::new()).expect("an empty hint still fits under the remaining headroom");
     }
@@ -967,7 +937,7 @@ mod tests {
             err.reason,
             format!("humanContent byte length {} exceeds maximum of {MAX_STRING_BYTES}", MAX_STRING_BYTES + 1)
         );
-        assert!(!r.has_human_content().expect("usable"), "the builder is unchanged on error");
+        assert!(!r.has_human_content(), "the builder is unchanged on error");
         r.set_human_content(big(MAX_STRING_BYTES)).expect("exactly 1 MiB is accepted");
         r.set_human_content("short".to_string()).expect("replacing returns the old bytes to the footprint");
         assert_eq!(r.render_for_str("user").expect("renders"), "short");
@@ -1141,12 +1111,12 @@ mod tests {
         .unwrap();
         r.add_hint("h".to_string()).unwrap();
 
-        let json = r.render_json().expect("render_json must succeed");
+        let json = r.render_json();
         assert!(json.starts_with('{'), "got: {json}");
         let parsed: serde_json::Value = serde_json::from_str(&json).expect("render_json output must parse as JSON");
         assert!(parsed.is_object(), "expected a JSON object, got: {parsed:?}");
 
-        let toon = r.render_text().expect("render_toon must succeed");
+        let toon = r.render_text();
         assert_ne!(json, toon, "render_json output must not be byte-identical to render_toon output");
     }
 
@@ -1165,7 +1135,7 @@ mod tests {
             )
             .unwrap();
         r_no_reason.add_recovery_hint("retry".to_string(), None).unwrap();
-        let out_no_reason = r_no_reason.render_text().unwrap();
+        let out_no_reason = r_no_reason.render_text();
         assert!(out_no_reason.contains("retry"), "got: {out_no_reason}");
 
         let mut r_with_reason = new_response("issue".to_string());
@@ -1177,7 +1147,7 @@ mod tests {
             )
             .unwrap();
         r_with_reason.add_recovery_hint("retry".to_string(), Some("r".to_string())).unwrap();
-        let out_with_reason = r_with_reason.render_text().unwrap();
+        let out_with_reason = r_with_reason.render_text();
         assert!(out_with_reason.contains("retry"), "got: {out_with_reason}");
         assert!(out_with_reason.contains('r'), "got: {out_with_reason}");
 
@@ -1233,7 +1203,7 @@ mod tests {
         r.add_status("tool-x".into(), "does x".into(), vec![]).expect("valid");
         r.add_already_done("delete".into(), "done".into()).expect("valid");
         assert_eq!(
-            r.render_text().expect("renders"),
+            r.render_text(),
             "error: timeout\nmessage: POST /charge timed out\ncauses[1]: socket closed\nexit_code: 1\n\
              ops[2]{index,operation,status,reason}:\n  0,symbols,completed,null\n  1,refs,failed,not indexed\n\
              step[1]{id,name,status,reason}:\n  a,A,completed,null\n\
@@ -1241,7 +1211,7 @@ mod tests {
              operation: delete\nstatus: already_done\nsummary: done\n\
              recovery[1]{tool,params,reason}:\n  index,\"{}\",null"
         );
-        let json: serde_json::Value = serde_json::from_str(&r.render_json().expect("renders")).expect("JSON");
+        let json: serde_json::Value = serde_json::from_str(&r.render_json()).expect("JSON");
         assert_eq!(
             json["error"],
             serde_json::json!({
@@ -1259,7 +1229,7 @@ mod tests {
     #[test]
     fn outcome_inputs_are_checked_and_leave_the_builder_unchanged() {
         let mut r = new_response("t");
-        let before = r.render_text().expect("renders");
+        let before = r.render_text();
         let before_fp = r.tracker.footprint();
         let err = r.set_error("bogus", "m".into(), vec![], None).expect_err("unknown code");
         assert!(err.reason.starts_with("unknown error code \"bogus\""), "{}", err.reason);
@@ -1269,7 +1239,7 @@ mod tests {
         assert_eq!(err.reason, "operation index 0 has more than one outcome");
         let bad = JsPipelineStep { id: "a".into(), name: "A".into(), status: "skipped".into(), reason: None };
         r.add_pipeline("step".into(), vec![bad]).expect_err("skipped needs a reason");
-        assert_eq!(r.render_text().expect("renders"), before);
+        assert_eq!(r.render_text(), before);
         assert_eq!(r.tracker.footprint(), before_fp, "nothing was charged");
     }
 
@@ -1333,9 +1303,9 @@ mod tests {
             };
             for r in [kv("t"), table("t"), outcomes()] {
                 let fp = r.tracker.footprint();
-                assert_eq!(fp, r.built().expect("built").footprint());
-                let text_out = r.render_text().expect("renders");
-                let json_out = r.render_json().expect("renders");
+                assert_eq!(fp, r.inner.footprint());
+                let text_out = r.render_text();
+                let json_out = r.render_json();
                 let tool = r.to_call_tool_result().expect("builds");
                 assert!(
                     text_out.len() <= fp.text_bytes,

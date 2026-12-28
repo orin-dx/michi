@@ -224,7 +224,7 @@ michi/                           (workspace root — virtual manifest, no packag
         basic_toon.rs, agent_response.rs, domain_errors.rs, readme_quickstart.rs
                                   # cargo run -p michi-core --example <name>
       tests/
-        toon_integration.rs, kv_integration.rs, truncation.rs, napi_num_reuse.rs, …
+        toon_integration.rs, kv_integration.rs, truncation.rs, …
         toon_spec.rs, toon_spec_fixtures.rs, fixtures/   # TOON 4.4 conformance, official fixtures
         toon_blocks.rs, wire_schema.rs                   # every agent-facing block; serde/schema wire forms
         snapshot_tests.rs        # insta snapshots
@@ -265,6 +265,6 @@ michi/                           (workspace root — virtual manifest, no packag
     index.js                     # platform binary loader (generated at build time, not committed)
     index.d.ts                   # TypeScript types (generated at build time, not committed)
     npm/<platform>/              # one package per native target
-    src/lib.rs                   # pub use michi_core::napi::*;
+    src/lib.rs                   # use michi_core as _; (links the exports)
     __test__/                    # node:test NAPI integration tests
 ```
