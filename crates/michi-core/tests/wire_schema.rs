@@ -354,3 +354,154 @@ fn integer_schemas_carry_the_bounds_serde_enforces() {
         assert!(!(c.accepts)(c.below) && !(c.accepts)(c.above), "serde rejects {} and {}", c.below, c.above);
     }
 }
+
+/// Every key `AgentResponse::render(OutputFormat::Json)` emits is a declared property of `schema_for!(AgentResponse)`,
+/// every required property is emitted, and every section variant matches its discriminated `kind` branch.
+#[test]
+fn agent_response_output_schema_matches_render_json() {
+    use michi_core::kv::KvItem;
+    use michi_core::toon::Value;
+    use michi_core::{AgentResponse, BudgetSummary, OutputFormat, ProvenanceBlock, Section};
+
+    let root = serde_json::to_value(schemars::schema_for!(AgentResponse)).expect("schema serializes");
+    assert_eq!(root["$schema"], "https://json-schema.org/draft/2020-12/schema");
+    assert_eq!(root["type"], "object");
+
+    let required: BTreeSet<&str> =
+        root["required"].as_array().into_iter().flatten().filter_map(serde_json::Value::as_str).collect();
+    assert_eq!(required, BTreeSet::from(["body", "hints", "isError", "recovery"]));
+
+    let all_props = keys(&root["properties"]);
+    assert_eq!(
+        all_props,
+        BTreeSet::from([
+            "body".to_string(),
+            "budget".to_string(),
+            "error".to_string(),
+            "hints".to_string(),
+            "isError".to_string(),
+            "provenance".to_string(),
+            "recovery".to_string(),
+            "sections".to_string(),
+        ])
+    );
+
+    let full = AgentResponse::new("brief")
+        .error(DomainError::new(ErrorCode::ExternalFailure, "partial").cause("upstream 503"))
+        .section(
+            Section::toon(
+                "symbols",
+                vec!["name".into(), "line".into(), "score".into(), "ok".into()],
+                vec![vec![Value::from("Foo"), Value::Int(12), Value::Float(f64::NAN), Value::Bool(true)]],
+            )
+            .total_count(Some(40)),
+        )
+        .section(
+            Section::kv(
+                "meta",
+                vec![
+                    KvItem::new("k", KvValue::Text("v".into())),
+                    KvItem::new("dur", KvValue::Duration(std::time::Duration::from_millis(1500))),
+                    KvItem::new("missing", KvValue::Missing),
+                    KvItem::new("nan", KvValue::Float(f64::NAN, 2)),
+                ],
+            )
+            .total_count(Some(10)),
+        )
+        .section(Section::text("summary", "all good"))
+        .budget(BudgetSummary::new().tokens_used(812).max_tokens(1000))
+        .provenance(ProvenanceBlock::new().entry("analyzer", "ra").fingerprint("abc123"))
+        .hint("narrow query")
+        .recovery_hint(RecoveryHint::new("search").param("limit", KvValue::Int(5)).reason("smaller page"));
+
+    let validation_failure = AgentResponse::new("help");
+    let kv_failure =
+        AgentResponse::new("t").kv_items(vec![KvItem::new("a", KvValue::Int(1)), KvItem::new("a", KvValue::Int(2))]);
+    let minimal = AgentResponse::new("items");
+
+    let section_schema = resolve(&root, &root["properties"]["sections"]["items"]);
+    let section_branches = section_schema["oneOf"].as_array().expect("section schema has oneOf branches");
+    assert_eq!(section_branches.len(), 3, "toon, kv, text branches: {section_schema:#}");
+
+    let error_schema = resolve(&root, &root["properties"]["error"]);
+    let budget_schema = resolve(&root, &root["properties"]["budget"]);
+    let provenance_schema = resolve(&root, &root["properties"]["provenance"]);
+    let recovery_item_schema = resolve(&root, &root["properties"]["recovery"]["items"]);
+
+    for resp in [minimal, full, validation_failure, kv_failure] {
+        let value: serde_json::Value =
+            serde_json::from_str(&resp.render(OutputFormat::Json)).expect("render(Json) is valid JSON");
+        let obj_keys = keys(&value);
+        for k in &obj_keys {
+            assert!(all_props.contains(k), "emitted key `{k}` missing from schema properties: {all_props:?}");
+        }
+        for req in &required {
+            assert!(value.get(*req).is_some(), "required key `{req}` missing from {value:#}");
+        }
+        assert!(type_admits(&root["properties"]["body"], &value["body"]));
+        assert!(type_admits(&root["properties"]["isError"], &value["isError"]));
+        assert!(type_admits(&root["properties"]["hints"], &value["hints"]));
+        assert!(type_admits(&root["properties"]["recovery"], &value["recovery"]));
+
+        if let Some(err) = value.get("error") {
+            assert_object_matches(&root, error_schema, err);
+        }
+        if let Some(budget) = value.get("budget") {
+            let b_props = keys(&budget_schema["properties"]);
+            for k in keys(budget) {
+                assert!(b_props.contains(&k), "budget key `{k}` missing from {budget_schema:#}");
+            }
+            assert!(budget.get("truncated").is_some());
+        }
+        if let Some(prov) = value.get("provenance") {
+            let p_props = keys(&provenance_schema["properties"]);
+            for k in keys(prov) {
+                assert!(p_props.contains(&k), "provenance key `{k}` missing from {provenance_schema:#}");
+            }
+            assert!(prov.get("entries").is_some());
+        }
+        for rec in value["recovery"].as_array().expect("recovery array") {
+            assert_object_matches(&root, recovery_item_schema, rec);
+        }
+        if let Some(sections) = value.get("sections").and_then(serde_json::Value::as_array) {
+            for sec in sections {
+                let kind = sec["kind"].as_str().expect("section has string kind");
+                let branch = section_branches
+                    .iter()
+                    .find(|b| resolve(&root, b)["properties"]["kind"]["const"] == kind)
+                    .unwrap_or_else(|| panic!("no schema branch for section kind `{kind}` in {section_schema:#}"));
+                let branch = resolve(&root, branch);
+                let b_props = keys(&branch["properties"]);
+                for k in keys(sec) {
+                    assert!(b_props.contains(&k), "section `{kind}` key `{k}` missing from {branch:#}");
+                }
+                for req in branch["required"].as_array().into_iter().flatten() {
+                    let req = req.as_str().expect("string");
+                    assert!(sec.get(req).is_some(), "section `{kind}` missing required `{req}`: {sec:#}");
+                }
+                match kind {
+                    "toon" => {
+                        let cell_schema = &branch["properties"]["rows"]["items"]["items"];
+                        for row in sec["rows"].as_array().expect("rows") {
+                            for cell in row.as_array().expect("row") {
+                                assert!(type_admits(cell_schema, cell), "cell {cell} rejected by {cell_schema:#}");
+                            }
+                        }
+                    }
+                    "kv" => {
+                        let item_schema = resolve(&root, &branch["properties"]["items"]["items"]);
+                        let val_schema = &item_schema["properties"]["value"];
+                        for item in sec["items"].as_array().expect("items") {
+                            assert_object_matches(&root, item_schema, item);
+                            assert!(type_admits(val_schema, &item["value"]), "kv value rejected: {item}");
+                        }
+                    }
+                    "text" => {
+                        assert!(type_admits(&branch["properties"]["text"], &sec["text"]));
+                    }
+                    other => panic!("unexpected section kind `{other}`"),
+                }
+            }
+        }
+    }
+}

@@ -1,6 +1,6 @@
 # The Wisp / monokl Response Envelope
 
-> **Status: Accepted ([ADR 10](../adr/0010-response-envelope-accepted.md)); partly implemented.** Sections, `BudgetSummary`, `ProvenanceBlock`, the per-op index in `PartialSuccess` and the JSON envelope (sections 1 to 5) are built in `michi-core`. The published `outputSchema` in section 5 is not built. Where this text and the code differ, the code and [03-rust-api.md](03-rust-api.md) are current; the deviations are listed in [06-decisions.md](06-decisions.md) under "Envelope implementation deviations (gate 5)".
+> **Status: Accepted ([ADR 10](../adr/0010-response-envelope-accepted.md)); implemented.** Sections, `BudgetSummary`, `ProvenanceBlock`, the per-op index in `PartialSuccess`, the JSON envelope and the `schemars::JsonSchema` `outputSchema` on `AgentResponse` (sections 1 to 5) are built in `michi-core`. Where this text and the code differ, the code and [03-rust-api.md](03-rust-api.md) are current; the deviations are listed in [06-decisions.md](06-decisions.md) under "Envelope implementation deviations (gate 5)".
 
 This design describes how one `AgentResponse` carries a monokl batch result or Wisp briefing: named sections, budget and provenance summaries, and index-bearing operation outcomes.
 
@@ -294,7 +294,7 @@ Every key in that object is camelCase — `returnedCount`, `totalCount`, `tokens
 
 `sections`, `budget`, and `provenance` appear only when set. A response with no body, budget or provenance still emits exactly `body`, `hints`, `recovery`, `isError` — the four keys AC-004 pins. `items()` and `kv_items()` add a section, so a response built with them also carries `sections`; AC-004 asserts "the four, plus the envelope keys that were set".
 
-The schema is published through the existing `schemars` feature: `BudgetSummary`, `ProvenanceBlock`, and `ProvenanceEntry` derive `JsonSchema`, and the server declares the result as its tool's `outputSchema`. MCP makes conformance binding once a schema is declared — servers MUST return conforming structured results, clients SHOULD validate — which is the reason to publish one rather than leave the shape implicit. The token-budget caveat in [06-decisions.md](06-decisions.md) still applies: `outputSchema` enters the context window at `tools/list` time, so declare it on always-loaded tools, not on deferred ones.
+The schema is published through the existing `schemars` feature: `AgentResponse`, `BudgetSummary`, `ProvenanceBlock`, and `ProvenanceEntry` implement `JsonSchema`, so an MCP server can declare `schemars::schema_for!(michi_core::AgentResponse)` as its tool's `outputSchema`. MCP makes conformance binding once a schema is declared — servers MUST return conforming structured results, clients SHOULD validate — which is the reason to publish one rather than leave the shape implicit. The token-budget caveat in [06-decisions.md](06-decisions.md) still applies: `outputSchema` enters the context window at `tools/list` time, so declare it on always-loaded tools, not on deferred ones.
 
 ## The render path
 
