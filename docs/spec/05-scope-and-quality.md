@@ -98,7 +98,7 @@ Format changes are major versions. Treat the rendered string as a contract — t
 
 **Version sync:** `michi-core`, `michi-pipeline`, `michi-graph` and the npm package share one version (each crate's own `version`, written by Callisto), released in lockstep as a Callisto fixed group named `michi`. `michi-pipeline` depends on `michi-core` and `michi-graph` through exact `=` pins, so a mixed set never resolves.
 
-- A `version-sync` CI job asserts on every push/PR that the three crates' versions and the npm package version are equal, so `michi-core` at `0.7.0` and the `@orin-dx/michi` npm package at `0.7.0` always describe the same source.
+- A `version-sync` CI job asserts on every push/PR that the three crates' versions and the npm package version are equal, so `michi-core` at `0.11.0` and the `@orin-dx/michi` npm package at `0.11.0` always describe the same source.
 - `.github/workflows/callisto-release.yml` uses Callisto to open version PRs and publish after a verified merge. Consumer integration is a post-release validation, not a publication prerequisite (see [ADR 4](../adr/0004-publish-before-consumer-integration.md)).
 - When no native binary matches a consumer's platform, loading the package throws; there is no JavaScript fallback.
 
@@ -194,7 +194,7 @@ Benchmarks live in `crates/michi-core/benches/` and run via `divan`; CI builds t
 - Every NAPI export with representative inputs
 - Error cases: mismatched row lengths, oversized inputs, null values
 - `AgentResponse` builder via NAPI, every path — including the `Option`/`take` "already consumed" guard
-- Platform binary loading on the CI matrix, on every target whose runner can execute the binary (darwin-arm64, linux-x64-gnu, linux-arm64-gnu)
+- Platform binary loading on the CI matrix, on every target whose runner can execute the binary (`darwin-x64` on `macos-15-intel`, `linux-x64-gnu`, `linux-arm64-gnu`)
 
 **Consumer integration tests:**
 
