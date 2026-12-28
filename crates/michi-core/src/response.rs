@@ -219,6 +219,7 @@ impl AgentResponse {
     }
 
     /// True when appending a section named `name` would rename the `kv_items()` section holding the type name.
+    #[cfg_attr(not(feature = "napi"), allow(dead_code))]
     pub(crate) fn would_rename_for(&self, name: &str) -> bool {
         self.name_holder.is_some() && name == self.name
     }
