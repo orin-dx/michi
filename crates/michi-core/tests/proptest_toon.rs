@@ -3,6 +3,7 @@ use michi_core::{AgentResponse, OutputFormat, Section};
 use proptest::prelude::*;
 
 mod support;
+use support::reserved::{is_reserved_root_key, reserved_root_keys};
 use support::toon_parser::{parse, value_to_prim, Prim};
 
 /// Cell strategy mixing plain alphanumeric text, strings drawn from a charset of the characters TOON quoting and
@@ -49,7 +50,7 @@ type Doc = (String, Vec<String>, usize, Option<usize>, Vec<Vec<String>>, Vec<Str
 
 fn doc_strategy() -> impl Strategy<Value = Doc> {
     (
-        name_strategy().prop_filter("reserved type name", |t| t != "totalCount" && t != "help"),
+        name_strategy().prop_filter("reserved type name", |t| !is_reserved_root_key(t)),
         proptest::collection::btree_set(name_strategy(), 0..4),
         0usize..5,
         proptest::option::of(0usize..10_000),
@@ -126,7 +127,7 @@ proptest! {
 }
 
 fn mismatched_doc_strategy() -> impl Strategy<Value = (String, Vec<String>, Vec<Vec<String>>)> {
-    let type_strategy = prop_oneof![name_strategy(), Just("help".to_string()), Just("totalCount".to_string())];
+    let type_strategy = prop_oneof![name_strategy(), proptest::sample::select(reserved_root_keys().to_vec())];
     let field_strategy = prop_oneof!["[ab]", name_strategy()];
     (type_strategy, proptest::collection::vec(field_strategy, 1usize..4)).prop_flat_map(|(type_name, fields)| {
         let field_count = fields.len();
@@ -140,7 +141,7 @@ proptest! {
     fn render_toon_succeeds_iff_invariants_hold(
         (type_name, fields, rows) in mismatched_doc_strategy(),
     ) {
-        let type_name_ok = type_name != "help" && type_name != "totalCount";
+        let type_name_ok = !is_reserved_root_key(&type_name);
         let fields_ok = fields.iter().enumerate().all(|(i, f)| !fields[..i].contains(f));
         let rows_ok = rows.iter().all(|r| r.len() == fields.len());
         let expected_ok = type_name_ok && fields_ok && rows_ok;

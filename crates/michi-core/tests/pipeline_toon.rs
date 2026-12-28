@@ -5,27 +5,9 @@ mod support;
 use michi_core::pipeline::{NotRunReason, Pipeline, PipelineStep, SkipReason, StepStatus, UnknownCause};
 use support::toon_parser::{decode, Node, Prim};
 
-fn every_status() -> Vec<StepStatus> {
-    vec![
-        StepStatus::Pending,
-        StepStatus::Running,
-        StepStatus::Completed,
-        StepStatus::CompletedEarlier,
-        StepStatus::Failed,
-        StepStatus::OutcomeUnknown(UnknownCause::Timeout),
-        StepStatus::OutcomeUnknown(UnknownCause::Gateway),
-        StepStatus::OutcomeUnknown(UnknownCause::Cancelled),
-        StepStatus::OutcomeUnknown(UnknownCause::Interrupted),
-        StepStatus::Skipped(SkipReason::PrerequisiteFailed),
-        StepStatus::Skipped(SkipReason::Cancelled),
-        StepStatus::NotRun(NotRunReason::CircuitOpen),
-        StepStatus::Panicked,
-    ]
-}
-
 #[test]
 fn every_status_renders_a_conformant_status_and_reason_cell() {
-    let statuses = every_status();
+    let statuses = StepStatus::ALL;
     let pipeline = Pipeline::new(
         statuses.iter().enumerate().map(|(i, s)| PipelineStep::new(format!("s{i}"), format!("Step {i}"), *s)).collect(),
     );
@@ -45,7 +27,7 @@ fn every_status_renders_a_conformant_status_and_reason_cell() {
 
 #[test]
 fn status_labels_and_reasons_are_distinct_snake_case_words() {
-    let pairs: Vec<(&str, Option<&str>)> = every_status().iter().map(|s| (s.label(), s.reason())).collect();
+    let pairs: Vec<(&str, Option<&str>)> = StepStatus::ALL.iter().map(|s| (s.label(), s.reason())).collect();
     for (i, a) in pairs.iter().enumerate() {
         for b in &pairs[i + 1..] {
             assert_ne!(a, b, "two statuses render identically");
@@ -61,7 +43,7 @@ fn status_labels_and_reasons_are_distinct_snake_case_words() {
 
 #[test]
 fn only_completed_and_completed_earlier_are_success() {
-    for status in every_status() {
+    for status in StepStatus::ALL {
         let expected = matches!(status, StepStatus::Completed | StepStatus::CompletedEarlier);
         assert_eq!(status.is_success(), expected, "{status:?}");
     }

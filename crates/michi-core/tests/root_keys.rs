@@ -76,6 +76,11 @@ fn reserved_root_names_collide() {
         "causes",
         "exit_code",
     ];
+    let mut listed = reserved.map(String::from).to_vec();
+    let mut library = support::reserved::reserved_root_keys().to_vec();
+    listed.sort();
+    library.sort();
+    assert_eq!(listed, library, "this list covers every key the library reserves");
     for name in reserved {
         assert_collision(&AgentResponse::new("t").section(list(name)), name);
         assert_collision(&AgentResponse::new("t").section(Section::kv("k", vec![kv(name)])), name);
