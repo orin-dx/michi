@@ -1,5 +1,42 @@
 # michi-core
 
+## 0.12.0
+
+_2026-12-28 · [compare](https://github.com/orin-dx/michi/compare/michi@0.11.0...michi@0.12.0)_
+
+### Minor Changes
+
+- **Renamed `michi_core::idempotency` to `michi_core::partial_success` and encapsulated `RecoveryHint` fields.** Aligns module naming with its contents and enforces unique `RecoveryHint` parameter keys by construction.
+
+  **Breaking:** `michi_core::idempotency::*` imports move to `michi_core::partial_success::*` (root re-exports `michi_core::{PartialSuccess, CompletedOp, FailedOp, SkippedOp, DuplicateOpIndex}` are unchanged). Direct field access on `RecoveryHint` (`hint.tool`, `hint.params`, `hint.reason`) no longer compiles — use `hint.tool()`, `hint.params()`, and `hint.get_reason()` instead, and add parameters via `RecoveryHint::param()`.
+- **Encapsulated `Hint`, `IdempotencyKey`, and `Sensitive<T>` representations.** Their inner tuple fields are now private behind constructors and explicit accessors.
+
+  **Breaking:** `Hint(s)`, `IdempotencyKey(s)`, `Sensitive(v)`, and `.0` field access no longer compile. Use `Hint::new(s)` / `.as_str()` / `.into_inner()`, `IdempotencyKey::new(s)` / `.as_str()` / `.into_inner()`, and `Sensitive::new(v)` / `.expose()` / `.into_inner()`.
+
+  - `Hint` now derives `Eq` and `Hash` and implements `AsRef<str>`.
+  - `IdempotencyKey` now implements `Display` and `AsRef<str>`.
+  - `Sensitive<T>` implements `From<T>` and requires `.expose()` or `.into_inner()` before reading the wrapped value.
+- **Published MCP `outputSchema` for `AgentResponse` (`schemars` feature).** `AgentResponse` now implements `schemars::JsonSchema` describing the exact JSON envelope emitted by `render(OutputFormat::Json)` and `to_call_tool_result().structured_content`.
+
+  - Call `schemars::schema_for!(michi_core::AgentResponse)` to publish a JSON Schema 2020-12 `outputSchema` covering `body`, `hints`, `recovery`, `isError`, and optional `error`, `sections` (`toon` / `kv` / `text`), `budget`, and `provenance`.
+  - Matches `DomainError` and `CallToolResult`: describes the rendered wire form, with zero impact on the default (non-`schemars`) build.
+
+### Patch Changes
+
+- **Hardened secret redaction and cut allocations on clean text.** Fixes three bypasses in `redact_url_userinfo` and `redact_common_shapes` and removes redundant passes and allocations when text contains no secrets.
+
+  - JSON-escaped quotes inside URL passwords (such as `{"url":"postgres://user:p\"w@host/db"}`) no longer prevent userinfo redaction.
+  - Quoted credentials after authentication scheme headers (such as `Authorization: Bearer "..."` and `Authorization: Basic '...'`) now redact the secret inside the quotes instead of redacting the scheme word.
+  - `Bearer` token redaction now matches ASCII case-insensitively across spaces and tabs, and JSON-in-JSON values containing `\\\"` no longer terminate early and leak the trailing secret.
+  - Clean text now runs in a single pass with zero intermediate allocations in `redact_common_shapes`, stack-normalized key checks in `redact_secret_pairs`, and a first-byte bitset with bulk span copying in `redact_secrets`.
+- **Wire consistency, performance, and NAPI string-boundary hardening.** Fixes JSON/TOON parity and validation edge cases across `michi-core` and `@orin-dx/michi`, eliminates hot-path allocations, and guards every remaining NAPI string argument before V8-to-Rust copy.
+
+  - JSON KV floats now round and format through TOON's canonical number writer (`1.5` instead of `1.500`, `0` instead of `-0.00`, `1e+300` instead of 303 digits), matching the TOON text body.
+  - `toon::list()` now rejects reserved root keys immediately before item serialization and bails early inside the item loop once `MAX_FIELDS` or `MAX_CELLS` is exceeded, preventing dense-matrix OOMs on rejected inputs.
+  - `AgentResponse` omits `"sections"` from JSON and `structuredContent` when validation fails, detects duplicate section names across `Section::kv` and other sections (an earlier `kv_items()` section moves to `{name}_kv` when `items()`, `status()` or `already_done()` claims the type name, and the fixed `status`/`already_done` labels never count as a duplicate, so `AgentResponse::new("status").status(s)` composes with `items()`/`kv_items()` in any order), and sets `budget.truncated` to `true` whenever a TOON cell was cut.
+  - In `@orin-dx/michi`, omitting `StatusItem.health` now renders `null` (matching Rust `StatusItem`) and `degraded:` / `error:` prefixes strip once rather than repeatedly; all string-taking exports (`parseRetryAfter`, `truncate`, `new AgentResponse`, `hint`, `recoveryHint`, `truncationHint`, `humanContent`, `renderFor`) now reject oversized strings by UTF-16 length before copying out of V8.
+  - Performance improvements: byte-slice bulk escaping shared between TOON and JSON, zero-clone `CallToolResult` / `ContentBlock` serialization, single-section move without memcpy, single-pass `truncate()`, and an O(1) UTF-16 fast path in NAPI string budgeting.
+
 ## 0.11.0
 
 _2026-12-28 · [compare](https://github.com/orin-dx/michi/compare/michi@0.10.0...michi@0.11.0)_
