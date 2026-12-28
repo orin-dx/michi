@@ -5,7 +5,7 @@
 `michi-core` is the one crate holding every sync primitive. Each primitive is a module (`michi_core::toon`, `michi_core::kv`, `michi_core::truncate`, `michi_core::resilience`, …), and the most-used types are re-exported at the crate root:
 
 ```rust
-pub use error::{DomainError, ErrorClass, ErrorCode, Sensitive, MAY_HAVE_TAKEN_EFFECT_HINT};
+pub use error::{DomainError, ErrorClass, ErrorCode, MAY_HAVE_TAKEN_EFFECT_HINT};
 pub use response::{AgentResponse, OutputFormat};
 pub use kv::{render_kv, KvError, KvItem, KvValue};
 pub use audience::Audience;
@@ -202,14 +202,6 @@ pub enum ErrorClass { User, Internal, Transient, Ambiguous }
 
 pub const MAY_HAVE_TAKEN_EFFECT_HINT: &str =
     "the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent";
-
-/// Omits its content from Debug and Display (both print "<redacted>").
-pub struct Sensitive<T>(/* private */); // also From<T>, Debug/Display -> "<redacted>"
-impl<T> Sensitive<T> {
-    pub const fn new(value: T) -> Self;
-    pub const fn expose(&self) -> &T;
-    pub fn into_inner(self) -> T;
-}
 ```
 
 - `render(OutputFormat::Text)` outputs a TOON 4.4 document: `error: <code>`, `message: …` (quoted per §7.2), `causes[N]: …` when there are causes, `exit_code: 1`, then `help[N]: …` and `recovery[1]{tool,params,reason}:` when set. See [02-toon-format.md](02-toon-format.md#agent-facing-blocks).

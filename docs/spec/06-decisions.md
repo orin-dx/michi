@@ -918,3 +918,9 @@ Closes the representation and third-party API leaks flagged in `05-scope-and-qua
 
 - **`Hint`, `IdempotencyKey`, and `Sensitive<T>` keep their inner fields private.** `Hint` gains `Eq`, `Hash`, `AsRef<str>`, and `into_inner()`; `IdempotencyKey` gains `Display`, `AsRef<str>`, and `into_inner()`; `Sensitive<T>` gains `new()`, `expose()`, `into_inner()`, and `From<T>`. `compile_fail,E0616` doctests pin field privacy so callers cannot bypass `Sensitive::expose()` or couple to tuple layout.
 - **`michi-pipeline` exposes no `tokio` types in its public API.** `StepContext::deadline()` and `StepContext::attempt_deadline()` (which returned `Option<tokio::time::Instant>`) are replaced by `StepContext::remaining()` and `StepContext::attempt_remaining()`, both returning `Option<Duration>` derived from `tokio::time::Instant::now()` so paused-clock tests keep working. Crate-internal `poll.rs` retains private instant getters.
+
+### Resolved 2026-12-28 — Pre-1.0 API unification
+
+Before 1.0, one way to say each thing. Pre-1.0, so the removed items go rather than becoming shims.
+
+- **`Sensitive<T>` is removed.** No renderer took it, nothing in the workspace or in monokl used it, it had no zeroize-on-drop, and it sat in `error` rather than `redact`. It failed [`PRINCIPLES.md`](../../PRINCIPLES.md) gates 1 and 3. Supersedes the `Sensitive<T>` part of the entry above. Callers who wrapped a secret keep it out of rendered strings, as before; `redact` covers text that may hold one.

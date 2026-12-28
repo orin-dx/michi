@@ -114,7 +114,7 @@ pub(crate) mod test_support;
 
 pub use audience::Audience;
 pub use budget::BudgetSummary;
-pub use error::{DomainError, ErrorClass, ErrorCode, Sensitive, MAY_HAVE_TAKEN_EFFECT_HINT};
+pub use error::{DomainError, ErrorClass, ErrorCode, MAY_HAVE_TAKEN_EFFECT_HINT};
 pub use hints::{append_hints, render_hints, Hint};
 pub use idempotency::{CompletedOp, DuplicateOpIndex, FailedOp, PartialSuccess, SkippedOp};
 pub use kv::{render_kv, KvError, KvItem, KvValue};

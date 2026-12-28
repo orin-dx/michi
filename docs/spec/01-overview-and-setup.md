@@ -179,7 +179,7 @@ michi/                           (workspace root — virtual manifest, no packag
         lib.rs                   # module declarations, explicit root re-exports (incl. resilience and truncate items)
         audience.rs              # Audience — always compiled
         budget.rs                # BudgetSummary and its render/JSON (roll-up derived from the sections)
-        error.rs                 # ErrorCode, UnknownErrorCode, DomainError, ErrorClass, Sensitive<T>,
+        error.rs                 # ErrorCode, UnknownErrorCode, DomainError, ErrorClass,
                                   # MAY_HAVE_TAKEN_EFFECT_HINT
         float_wire.rs            # serde wire form for non-finite floats (serde feature, private)
         hints.rs                 # Hint, render_hints(), append_hints()

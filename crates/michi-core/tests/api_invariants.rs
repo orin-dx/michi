@@ -54,7 +54,7 @@ fn a_retryable_timeout_is_only_reachable_through_the_builder() {
 fn encapsulated_newtypes_expose_documented_accessors_and_traits() {
     use std::collections::HashSet;
 
-    use michi_core::{Hint, IdempotencyKey, Sensitive};
+    use michi_core::{Hint, IdempotencyKey};
 
     let h1 = Hint::new("check status");
     let h2 = Hint::from("check status");
@@ -70,10 +70,4 @@ fn encapsulated_newtypes_expose_documented_accessors_and_traits() {
     assert_eq!(k.as_ref(), "op:1");
     assert_eq!(k.to_string(), "op:1");
     assert_eq!(k.into_inner(), "op:1");
-
-    let s = Sensitive::from("secret-token".to_string());
-    assert_eq!(format!("{s:?}"), "<redacted>");
-    assert_eq!(format!("{s}"), "<redacted>");
-    assert_eq!(s.expose(), "secret-token");
-    assert_eq!(s.into_inner(), "secret-token");
 }
