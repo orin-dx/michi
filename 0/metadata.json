@@ -1,0 +1,89 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ2A349ZZV8NGH68XD74JS7",
+  "session_id": "074304a7-707c-41e0-aae2-6e4e0fb42293",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T19:33:54.833237Z",
+  "branch": "feat/graph-safety-and-ergonomics",
+  "checkpoints_count": 4,
+  "files_touched": [
+    ".changeset/graph-safety-and-ergonomics.md",
+    "crates/michi-graph/src/algo.rs",
+    "crates/michi-graph/src/dag.rs",
+    "crates/michi-graph/src/graph.rs",
+    "crates/michi-graph/src/violation.rs",
+    "crates/michi-graph/tests/accessors.rs",
+    "crates/michi-graph/tests/edge_kinds.rs",
+    "crates/michi-graph/tests/graph.rs",
+    "crates/michi-graph/tests/review_findings.rs",
+    "crates/michi-graph/tests/scaling.rs",
+    "docs/spec/09-graph.md"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "7d24369abcf7",
+  "previous_checkpoint_id": "01MAZ28GCFJQV1QRZS1H0P12KQ",
+  "checkpoint_transcript_start": 1102,
+  "transcript_lines_at_start": 1102,
+  "token_usage": {
+    "input_tokens": 10346,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 713972,
+    "output_tokens": 1081,
+    "api_call_count": 4
+  },
+  "session_token_usage": {
+    "input_tokens": 5224134,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 108156386,
+    "output_tokens": 351970,
+    "api_call_count": 384
+  },
+  "redaction": {
+    "replacements": 31,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 22,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 17
+  },
+  "summary": {
+    "intent": "Coordinate a multi-track effort across the michi codebase: redact security/perf (Track 3), michi-graph safety and ergonomics (Track 2), user-focused docs overhaul (Track 5), plus michi-pipeline (Track 1) and core wire/perf with NAPI (Track 4).",
+    "outcome": "Tracks 3, 2 and 5 completed with full local verification passing. Track 3's signed commit was being pushed, with its Entire trail to be opened next and Tracks 2 and 5 to be integrated. Tracks 1 and 4 were still wrapping up.",
+    "learnings": {
+      "repo": [
+        "Work is organized into numbered parallel tracks, each covering a crate or area (pipeline, graph, redact, core/NAPI, docs).",
+        "Commits are signed and each track gets its own Entire trail.",
+        "Changes to crates use changesets (.changeset/*.md), e.g. graph-safety-and-ergonomics.md.",
+        "Spec docs live in docs/spec/ (e.g. 09-graph.md) and should be updated alongside crate changes.",
+        "michi-graph tests are split by concern: accessors, edge_kinds, graph, review_findings, scaling."
+      ],
+      "code": [
+        {
+          "path": "crates/michi-graph/src/algo.rs",
+          "finding": "Modified as part of the graph safety and ergonomics track, along with dag.rs, graph.rs and violation.rs. No specific line details were given."
+        }
+      ],
+      "workflow": [
+        "Running independent tracks in parallel and integrating them after local verification is the working pattern.",
+        "Verify each track locally before pushing and opening its trail.",
+        "Tests named review_findings.rs suggest review findings are captured as regression tests."
+      ]
+    },
+    "friction": [],
+    "open_items": [
+      "Open the Entire trail for Track 3 once its push completes.",
+      "Integrate Tracks 2 (michi-graph) and 5 (docs) after Track 3.",
+      "Tracks 1 (michi-pipeline) and 4 (core wire/perf + NAPI) are still in progress."
+    ]
+  }
+}

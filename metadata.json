@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ2A349ZZV8NGH68XD74JS7",
+  "strategy": "manual-commit",
+  "branch": "feat/graph-safety-and-ergonomics",
+  "checkpoints_count": 4,
+  "files_touched": [
+    ".changeset/graph-safety-and-ergonomics.md",
+    "crates/michi-graph/src/algo.rs",
+    "crates/michi-graph/src/dag.rs",
+    "crates/michi-graph/src/graph.rs",
+    "crates/michi-graph/src/violation.rs",
+    "crates/michi-graph/tests/accessors.rs",
+    "crates/michi-graph/tests/edge_kinds.rs",
+    "crates/michi-graph/tests/graph.rs",
+    "crates/michi-graph/tests/review_findings.rs",
+    "crates/michi-graph/tests/scaling.rs",
+    "docs/spec/09-graph.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 10346,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 713972,
+    "output_tokens": 1081,
+    "api_call_count": 4
+  },
+  "redaction": {
+    "replacements": 31,
+    "layers": {
+      "betterleaks": 8,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 22,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "8589d730fcabd688ee1ef7cde394d91c3e71972e"
+  ]
+}
