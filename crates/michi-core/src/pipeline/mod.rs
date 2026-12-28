@@ -300,14 +300,14 @@ impl Pipeline {
     }
 
     /// Render the pipeline state as a TOON 4.4 document, with no trailing newline: the response
-    /// `AgentResponse::new("step").pipeline("step", self)` with no cell cap, so it is the same writer a composed
+    /// `AgentResponse::empty().pipeline("step", self)` with no cell cap, so it is the same writer a composed
     /// response uses (see [`crate::AgentResponse::pipeline`]). That is `step[N]{id,name,status,reason}:` with one row
     /// per step, or `step: []` and `totalCount: 0` when there are no steps. `status` is [`StepStatus::label`] and
     /// `reason` is [`StepStatus::reason`] or `null`. `id` and `name` are quoted when TOON's string rules (§7.2) require
     /// it.
     #[must_use]
     pub fn render(&self) -> String {
-        crate::AgentResponse::new("step")
+        crate::AgentResponse::empty()
             .truncate_cells_at(usize::MAX)
             .pipeline("step", self.clone())
             .render(crate::OutputFormat::Text)

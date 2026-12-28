@@ -934,8 +934,11 @@ impl FootprintTracker {
         let mut body_json_body = 0usize;
         let mut error_json_obj = 0usize;
 
-        let uses_default_empty =
-            self.sections_count == 0 && self.budget.is_none() && self.provenance.is_none() && self.error.is_none();
+        let uses_default_empty = self.sections_count == 0
+            && self.budget.is_none()
+            && self.provenance.is_none()
+            && self.error.is_none()
+            && self.type_name.raw > 0;
 
         let mut total_failures = self.failure_count;
         let mut fail_text = self.failure_causes_text;

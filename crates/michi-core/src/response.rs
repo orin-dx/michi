@@ -93,6 +93,25 @@ impl AgentResponse {
         }
     }
 
+    /// Create a response with no type name, for one built only from named parts: an [`error`](Self::error), a
+    /// [`section`](Self::section), [`status`](Self::status), [`pipeline`](Self::pipeline),
+    /// [`partial_success`](Self::partial_success), [`already_done`](Self::already_done), a budget or provenance. The
+    /// type name only labels [`items`](Self::items) and [`kv_items`](Self::kv_items) and the empty list an untouched
+    /// response renders, so those parts never need one. With nothing added it renders an empty body, not an empty
+    /// list. Use [`new`](Self::new) when you call `items` or `kv_items`.
+    ///
+    /// ```
+    /// use michi_core::{AgentResponse, DomainError, ErrorCode, OutputFormat};
+    ///
+    /// let e = DomainError::new(ErrorCode::NotFound, "no issue 7");
+    /// assert_eq!(AgentResponse::empty().error(e).render(OutputFormat::Text), "error: not_found\nmessage: no issue 7\nexit_code: 1");
+    /// assert_eq!(AgentResponse::empty().render(OutputFormat::Text), "");
+    /// ```
+    #[must_use]
+    pub fn empty() -> Self {
+        Self::new(String::new())
+    }
+
     /// Append a TOON list section named for the response's type: shorthand for
     /// `section(Section::toon(name, fields, rows))`. Every call adds a section, rendered in call order.
     ///
@@ -435,9 +454,15 @@ impl AgentResponse {
     }
 
     /// The blocks to render: the sections, or, for a response with nothing at all, the one empty list that names
-    /// its type. An error, budget or provenance block stands alone, with no empty list before it.
+    /// its type. An error, budget or provenance block stands alone, with no empty list before it, and a response
+    /// without a type name ([`empty`](Self::empty)) has no empty list to render.
     fn blocks(&self) -> std::borrow::Cow<'_, [Section]> {
-        if self.sections.is_empty() && self.budget.is_none() && self.provenance.is_none() && self.error.is_none() {
+        if self.sections.is_empty()
+            && self.budget.is_none()
+            && self.provenance.is_none()
+            && self.error.is_none()
+            && !self.name.is_empty()
+        {
             std::borrow::Cow::Owned(vec![Section::toon(self.name.as_str(), Vec::new(), Vec::new())])
         } else {
             std::borrow::Cow::Borrowed(&self.sections)
@@ -1318,6 +1343,22 @@ mod tests {
         ];
         for r in cases {
             assert_eq!(r.is_error(), r.to_call_tool_result().is_error, "{r:?}");
+        }
+    }
+
+    #[test]
+    fn empty_response_has_no_type_name_to_render() {
+        let r = AgentResponse::empty();
+        assert_eq!(r.render(OutputFormat::Text), "");
+        assert_eq!(r.render(OutputFormat::Json), "{\"body\":\"\",\"hints\":[],\"recovery\":[],\"isError\":false}");
+        assert!(!r.is_error());
+        // Every named part renders as it does under any type name.
+        let e = crate::DomainError::new(crate::ErrorCode::NotFound, "gone");
+        for format in [OutputFormat::Text, OutputFormat::Json] {
+            assert_eq!(
+                AgentResponse::empty().error(e.clone()).render(format),
+                AgentResponse::new("ignored").error(e.clone()).render(format)
+            );
         }
     }
 

@@ -61,9 +61,9 @@ impl StatusResponse {
     }
 
     /// Render this status response as a TOON 4.4 document, with no trailing newline: the response
-    /// `AgentResponse::new("items").status(self)` with no cell cap, so it is the same writer a composed response uses
+    /// `AgentResponse::empty().status(self)` with no cell cap, so it is the same writer a composed response uses
     /// (see [`crate::AgentResponse::status`]). To add hints for the agent, compose it:
-    /// `AgentResponse::new("status").status(s).hint(..)`.
+    /// `AgentResponse::empty().status(s).hint(..)`.
     ///
     /// ```text
     /// tool: my-tool
@@ -79,7 +79,7 @@ impl StatusResponse {
     /// keeps the document valid. Every string is quoted per §7.2 and the value is the token [`KvValue`] renders.
     #[must_use]
     pub fn render(&self) -> String {
-        crate::AgentResponse::new("items")
+        crate::AgentResponse::empty()
             .truncate_cells_at(usize::MAX)
             .status(self.clone())
             .render(crate::OutputFormat::Text)

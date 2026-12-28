@@ -415,7 +415,7 @@ impl DomainError {
         1
     }
 
-    /// Render in the requested format: the render of `AgentResponse::new(..).error(self)`, so a lone error and an
+    /// Render in the requested format: the render of `AgentResponse::empty().error(self)`, so a lone error and an
     /// error inside a larger response are written by one writer.
     ///
     /// [`OutputFormat::Text`] is a TOON 4.4 root object, with no trailing newline: `error: <code label>`, `message: …`
@@ -432,9 +432,9 @@ impl DomainError {
         self.response().render(format)
     }
 
-    /// The response that is this error alone. Its type name never renders: a response with an error has no empty list.
+    /// The response that is this error alone.
     fn response(&self) -> crate::AgentResponse {
-        crate::AgentResponse::new("error").error(self.clone())
+        crate::AgentResponse::empty().error(self.clone())
     }
 
     /// Render formatted for GitHub Actions workflow annotations (`::error title=code::message`).
@@ -452,7 +452,7 @@ impl DomainError {
     }
 
     /// Build an MCP [`CallToolResult`](crate::mcp::CallToolResult) representing this error: the result of
-    /// `AgentResponse::new(..).error(self)`.
+    /// `AgentResponse::empty().error(self)`.
     ///
     /// Sets `is_error: true`. Text content is `render(OutputFormat::Text)`; `structured_content` is
     /// `render(OutputFormat::Json)`. To report the error next to data (a batch where some operations answered), add

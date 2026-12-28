@@ -146,7 +146,7 @@ items[3]{key,value,health,reason}:
 help[1]: Call get_status for detail
 ```
 
-The `help` line is the response's: `AgentResponse::new("status").status(s).hint("Call get_status for detail")`. With no items the table is `items: []` and `totalCount: 0`, the definitive empty list.
+The `help` line is the response's: `AgentResponse::empty().status(s).hint("Call get_status for detail")`. With no items the table is `items: []` and `totalCount: 0`, the definitive empty list.
 
 **Already done (`AgentResponse::already_done`)**, with a `hint`:
 

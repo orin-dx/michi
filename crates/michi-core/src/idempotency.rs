@@ -171,7 +171,7 @@ impl PartialSuccess {
     }
 
     /// Render as a TOON 4.4 document, with no trailing newline: the response
-    /// `AgentResponse::new("partial_success").partial_success("partial_success", ps)` with no cell cap, so it is the
+    /// `AgentResponse::empty().partial_success("partial_success", ps)` with no cell cap, so it is the
     /// same writer a composed response uses (see [`crate::AgentResponse::partial_success`]).
     ///
     /// ```text
@@ -189,7 +189,7 @@ impl PartialSuccess {
     /// document's one `recovery` table. An empty report is `partial_success: []` and `totalCount: 0`.
     #[must_use]
     pub fn render(&self) -> String {
-        crate::AgentResponse::new("partial_success")
+        crate::AgentResponse::empty()
             .truncate_cells_at(usize::MAX)
             .partial_success("partial_success", self.clone())
             .render(crate::OutputFormat::Text)
