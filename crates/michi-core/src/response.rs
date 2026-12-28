@@ -60,7 +60,6 @@ pub struct AgentResponse {
     /// source drops another's.
     hints: Vec<(Hint, HintSource)>,
     recovery: Vec<RecoveryHint>,
-    is_error: bool,
     human_content: Option<String>,
 }
 
@@ -90,7 +89,6 @@ impl AgentResponse {
             error: None,
             hints: Vec::new(),
             recovery: Vec::new(),
-            is_error: false,
             human_content: None,
         }
     }
@@ -285,7 +283,7 @@ impl AgentResponse {
     /// index, `{index,operation,status,reason}` with `status` `completed`, `failed` or `skipped` and `reason` the
     /// failure reason, the skip token or `null`. The failed operations' recovery hints are appended to the response's
     /// recovery hints (in index order), so the document keeps one `recovery` table. A partial batch does not make the
-    /// response an error; call [`error`](Self::error) or [`as_error`](Self::as_error) when the call failed as a whole.
+    /// response an error; call [`error`](Self::error) when the call failed as a whole.
     ///
     /// ```
     /// use michi_core::{AgentResponse, CompletedOp, FailedOp, OutputFormat, PartialSuccess, SkippedOp};
@@ -390,14 +388,6 @@ impl AgentResponse {
     #[must_use]
     pub fn truncation_hint(mut self, hint: impl Into<String>) -> Self {
         self.truncation_hint = Some(hint.into());
-        self
-    }
-
-    /// Mark this response as an error state. To report a typed error, use [`error`](Self::error), which also renders
-    /// its code, message and causes.
-    #[must_use]
-    pub fn as_error(mut self) -> Self {
-        self.is_error = true;
         self
     }
 
@@ -563,7 +553,7 @@ impl AgentResponse {
     /// first failure is the error block and the others are its causes. Either way [`Body::failures`] carries them to
     /// the JSON `error` object, so text and JSON report the same error.
     ///
-    /// The flag is whether this response is an error: `as_error()`, `error()` or a validation failure. Every output
+    /// The flag is whether this response is an error: `error()` or a validation failure. Every output
     /// surface reads its error flag from here so text, JSON and MCP never disagree.
     fn body(&self) -> Body<'_> {
         let blocks = self.blocks();
@@ -656,7 +646,7 @@ impl AgentResponse {
         if let Some(p) = &self.provenance {
             join_block(&mut out, &crate::provenance::render_provenance_block(p));
         }
-        let is_error = !failures.is_empty() || self.is_error || error.is_some();
+        let is_error = !failures.is_empty() || error.is_some();
         Body { text: out, is_error, extra: extras, error, failures, has_cell_cuts }
     }
 
@@ -699,12 +689,12 @@ impl AgentResponse {
         self.finish_text(body.text, &body.extra)
     }
 
-    /// Whether this response is an error: `as_error()` or `error()` was called, or the response failed validation (a
+    /// Whether this response is an error: `error()` was called, or the response failed validation (a
     /// section's TOON rows or KV items, or two blocks writing one root key), which renders the
     /// `toon_validation_failed` or `kv_validation_failed` error. Validates without rendering.
     #[must_use]
     pub fn is_error(&self) -> bool {
-        if self.is_error || self.error.is_some() {
+        if self.error.is_some() {
             return true;
         }
         let failed = self.failed_flags();
@@ -911,15 +901,17 @@ impl Failure {
     }
 
     /// The error lines that replace rows or items that cannot form a valid document: `error: <code>`, the quoted
-    /// message and, when other failures follow, `causes[N]: …` with each as `<code>: <message>`.
+    /// message, `causes[N]: …` with each as `<code>: <message>` when other failures follow, and `exit_code: 1`: the
+    /// lines a [`DomainError`] writes, so every error block has one shape.
     fn body(&self, causes: &[Failure]) -> String {
-        let mut out = String::with_capacity(20 + self.code.len() + self.message.len());
+        let mut out = String::with_capacity(33 + self.code.len() + self.message.len());
         out.push_str("error: ");
         out.push_str(self.code);
         out.push_str("\nmessage: ");
         crate::toon::push_escaped_value(&mut out, &self.message);
         let causes: Vec<String> = causes.iter().map(Failure::cause).collect();
         crate::hints::append_inline_strings(&mut out, "causes", causes.iter().map(String::as_str));
+        out.push_str("\nexit_code: 1");
         out
     }
 
@@ -1296,7 +1288,7 @@ mod tests {
         ] {
             assert!(r.is_error(), "{message}");
             let text = r.render(OutputFormat::Text);
-            assert_eq!(text, format!("error: toon_validation_failed\nmessage: {message}"));
+            assert_eq!(text, format!("error: toon_validation_failed\nmessage: {message}\nexit_code: 1"));
             assert!(r.render(OutputFormat::Json).contains("\"isError\":true"), "{message}");
             let result = r.to_call_tool_result();
             assert!(result.is_error, "{message}");
@@ -1320,7 +1312,9 @@ mod tests {
             AgentResponse::new("t").kv_items(vec![]),
             AgentResponse::new("t").kv_items(vec![kv("a")]),
             AgentResponse::new("t").kv_items(vec![kv("a"), kv("a")]),
-            AgentResponse::new("t").kv_items(vec![kv("a")]).as_error(),
+            AgentResponse::new("t")
+                .kv_items(vec![kv("a")])
+                .error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone")),
         ];
         for r in cases {
             assert_eq!(r.is_error(), r.to_call_tool_result().is_error, "{r:?}");
@@ -1385,7 +1379,9 @@ mod tests {
 
     #[test]
     fn render_json_is_error_flag() {
-        let r = AgentResponse::new("items").items(vec![vec![Value::from("fail")]], &["name"]).as_error();
+        let r = AgentResponse::new("items")
+            .items(vec![vec![Value::from("fail")]], &["name"])
+            .error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone"));
         let json = r.render_json();
         assert!(json.contains("\"isError\":true"), "got: {json}");
     }
@@ -1563,7 +1559,9 @@ mod tests {
 
     #[test]
     fn to_call_tool_result_composes_correctly() {
-        let r = AgentResponse::new("items").items(vec![vec![Value::from("ok")]], &["name"]).as_error();
+        let r = AgentResponse::new("items")
+            .items(vec![vec![Value::from("ok")]], &["name"])
+            .error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone"));
         let result = r.to_call_tool_result();
         assert!(result.is_error);
         assert!(!result.content.is_empty(), "content must not be empty");
@@ -1606,7 +1604,7 @@ mod tests {
     }
 
     // AC-026: structured_content equals render(Json) exactly, and is_error
-    // mirrors self.is_error in both directions.
+    // mirrors is_error() in both directions.
     #[test]
     fn ac026_call_tool_result_structured_content_and_is_error_match_exactly() {
         let r = AgentResponse::new("items").items(vec![vec![Value::from("ok")]], &["name"]);
@@ -1614,7 +1612,7 @@ mod tests {
         assert_eq!(result.structured_content.map(String::from).unwrap_or_default(), r.render(OutputFormat::Json));
         assert!(!result.is_error);
 
-        let err = r.as_error();
+        let err = r.error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone"));
         let err_result = err.to_call_tool_result();
         assert_eq!(err_result.structured_content.map(String::from).unwrap_or_default(), err.render(OutputFormat::Json));
         assert!(err_result.is_error);
@@ -1643,7 +1641,10 @@ mod tests {
     fn ac039_row_length_mismatch_names_indices_and_counts() {
         let r = AgentResponse::new("t").items(vec![vec![Value::Int(1)]], &["a", "b"]);
         let out = r.render(OutputFormat::Text);
-        assert_eq!(out, "error: toon_validation_failed\nmessage: row 0 has 1 values but 2 fields declared");
+        assert_eq!(
+            out,
+            "error: toon_validation_failed\nmessage: row 0 has 1 values but 2 fields declared\nexit_code: 1"
+        );
     }
 
     // AC-040: a repeated field name surfaces InvalidFieldName naming the offending field; the message is quoted
@@ -1652,7 +1653,10 @@ mod tests {
     fn ac040_invalid_field_name_names_the_offending_field() {
         let r = AgentResponse::new("t").items(vec![], &["a", "a"]);
         let out = r.render(OutputFormat::Text);
-        assert_eq!(out, "error: toon_validation_failed\nmessage: \"field \\\"a\\\" appears more than once\"");
+        assert_eq!(
+            out,
+            "error: toon_validation_failed\nmessage: \"field \\\"a\\\" appears more than once\"\nexit_code: 1"
+        );
     }
 
     #[test]

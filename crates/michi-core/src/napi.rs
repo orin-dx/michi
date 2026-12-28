@@ -107,8 +107,8 @@ mod tests {
             }
         }
         assert!(
-            checked >= 29,
-            "expected to check at least 29 #[napi]-attributed fns/methods, only checked {checked} \
+            checked >= 28,
+            "expected to check at least 28 #[napi]-attributed fns/methods, only checked {checked} \
              (a change to how attributes are written may have broken this scan's detection)"
         );
     }

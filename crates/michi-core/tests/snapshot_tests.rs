@@ -104,7 +104,9 @@ fn snapshot_partial_success_full() {
 #[test]
 fn error_structured_content_schemas_are_compatible() {
     let domain_json = DomainError::new(ErrorCode::NotFound, "missing item").render(OutputFormat::Json);
-    let response_json = AgentResponse::new("items").as_error().render(OutputFormat::Json);
+    let response_json = AgentResponse::new("items")
+        .error(DomainError::new(ErrorCode::NotFound, "missing item"))
+        .render(OutputFormat::Json);
 
     // Both must be JSON objects starting with '{'
     assert!(domain_json.starts_with('{'), "DomainError JSON must be an object, got: {domain_json}");
@@ -116,10 +118,10 @@ fn error_structured_content_schemas_are_compatible() {
     assert!(response_json.contains("\"isError\""), "AgentResponse JSON must have isError, got: {response_json}");
     assert!(response_json.contains("\"hints\""), "AgentResponse JSON must have hints, got: {response_json}");
 
-    // DomainError always sets isError:true; AgentResponse.as_error() must also set true
+    // DomainError always sets isError:true; AgentResponse.error() must also set true
     assert!(domain_json.contains("\"isError\":true"), "DomainError isError must be true, got: {domain_json}");
     assert!(
         response_json.contains("\"isError\":true"),
-        "AgentResponse.as_error() isError must be true, got: {response_json}"
+        "AgentResponse.error() isError must be true, got: {response_json}"
     );
 }

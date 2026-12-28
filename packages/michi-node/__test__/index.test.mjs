@@ -401,11 +401,14 @@ void describe('AgentResponse', () => {
     assert.ok(r.renderText().includes('id:'))
   })
 
-  void it('renderJson reflects asError', () => {
+  void it('an error response goes through error(): isError always comes with the error object', () => {
     const r = new AgentResponse('t')
+    assert.strictEqual(r.asError, undefined)
     r.kvItems([])
-    r.asError()
-    assert.ok(r.renderJson().includes('"isError":true'))
+    r.error('external_failure', 'boom')
+    const json = JSON.parse(r.renderJson())
+    assert.strictEqual(json.isError, true)
+    assert.strictEqual(json.error.code, 'external_failure')
   })
 
   void it('mutators keep working after render calls (render takes &self, not &mut self)', () => {
@@ -464,7 +467,7 @@ void describe('toCallToolResult', () => {
   void it('reflects isError and includes a user-audience block from humanContent', () => {
     const r = new AgentResponse('t')
     r.kvItems([])
-    r.asError()
+    r.error('external_failure', 'boom')
     r.humanContent('friendly summary')
     const result = r.toCallToolResult()
     assert.strictEqual(result.isError, true)

@@ -615,7 +615,9 @@ mod tests {
             .hint("h")
             .recovery(crate::RecoveryHint::new("t").param("k", crate::KvValue::Int(-1)));
         let resp = crate::AgentResponse::new("t").hint("h").recovery_hint(crate::RecoveryHint::new("r"));
-        for result in [err.to_call_tool_result(), resp.to_call_tool_result(), resp.as_error().to_call_tool_result()] {
+        for result in
+            [err.to_call_tool_result(), resp.to_call_tool_result(), resp.error(err.clone()).to_call_tool_result()]
+        {
             let text = result.structured_content.expect("set").into_string();
             assert!(JsonObject::try_new(text.as_str()).is_ok(), "{text}");
         }

@@ -261,7 +261,6 @@ impl AgentResponse {
     /// michi adds one `help[]` line naming the `truncated` block and this instruction (after your own hints, once for
     /// the response). At most MAX_TRUNCATION_HINT_CHARS chars. Tool-author text, never data.
     pub fn truncation_hint(self, hint: impl Into<String>) -> Self;
-    pub fn as_error(self) -> Self;
     pub fn human_content(self, text: impl Into<String>) -> Self;
 
     // Every outcome is a part of the response (see "Outcomes compose into one response" below).
@@ -283,7 +282,7 @@ impl AgentResponse {
     pub fn render(&self, format: OutputFormat) -> String;
     /// Just the `help[N]: …` document: the error's hints, then `.hint()`/`.hints()`.
     pub fn render_hints_only(&self) -> String;
-    /// `as_error()` or `error()` was called, or a section's TOON rows / KV items fail validation. Validates without
+    /// `error()` was called, or a section's TOON rows / KV items fail validation. Validates without
     /// rendering.
     pub fn is_error(&self) -> bool;
     /// `"user"` falls back to `render(OutputFormat::Text)` when `.human_content()` was never set.
@@ -309,11 +308,11 @@ Every outcome michi renders is a part of `AgentResponse`, so a batch with result
 | `Pipeline` (and `michi-pipeline`'s `RunRecord::to_pipeline()`) | `pipeline(name, p)` | `Toon` section `name[N]{id,name,status,reason}:` | none |
 | already done | `already_done(operation, summary)` | `Kv` section `already_done` (`operation`, `status`, `summary`) | none |
 
-None of them writes a root key of its own beyond the error block's, so they never collide with the reserved list. Their names are section names, checked like any other: two parts that write one root key (two `pipeline("step", …)` calls, say) render the `toon_validation_failed` error naming it. A partial batch is not an error by itself; call `error()` or `as_error()` when the call failed as a whole.
+None of them writes a root key of its own beyond the error block's, so they never collide with the reserved list. Their names are section names, checked like any other: two parts that write one root key (two `pipeline("step", …)` calls, say) render the `toon_validation_failed` error naming it. A partial batch is not an error by itself; call `error()` when the call failed as a whole.
 
 **A validation failure** is a problem with the response's own shape: a section whose rows or KV items are invalid, or two blocks writing one root key. It is reported the same way on every surface (text, JSON, `render_for`, `to_call_tool_result`, NAPI), and `is_error()` and `isError` are true:
 
-- Without a caller's error, the failure is the error block, as `error: toon_validation_failed` (or `kv_validation_failed`) and `message: …`. A failed section's lines take its place among the sections; a collision replaces the whole body. The JSON `error` is `{"code": "toon_validation_failed", "message": …, "causes": [], "retryable": false}`, the same four keys as a `DomainError`, so there is one error shape.
+- Without a caller's error, the failure is the error block, as `error: toon_validation_failed` (or `kv_validation_failed`), `message: …` and `exit_code: 1`, the lines a `DomainError` writes. A failed section's lines take its place among the sections; a collision replaces the whole body. The JSON `error` is `{"code": "toon_validation_failed", "message": …, "causes": [], "retryable": false}`, the same four keys as a `DomainError`, so there is one error shape.
 - With a caller's error, that error leads and stays the JSON `error` (its code, message and `retryable`). The failure is added as its last cause, `<code>: <message>` (`causes[1]: "toon_validation_failed: row 0 has 2 values but 1 fields declared"`), and a failed section writes no lines of its own. A collision still drops the sections, so the body is the error block alone. The caller's error is never hidden, and the failure is never lost.
 
 Several failures are still one error object. Every failed section and the first root-key collision is a failure; the caller's error, or without one the first failure, is the error, and the other failures are its causes after any it already had (`causes[2]: …`), on every surface. Two failed sections are not a collision on `error`: a failed section writes no key of its own.

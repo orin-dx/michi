@@ -126,7 +126,6 @@ struct Input {
     provenance: Option<(Vec<(String, String)>, Option<String>)>,
     human_content: Option<String>,
     truncation_hint: Option<String>,
-    as_error: bool,
 }
 
 fuzz_target!(|input: Input| {
@@ -196,9 +195,6 @@ fuzz_target!(|input: Input| {
     }
     if let Some(th) = input.truncation_hint {
         r = r.truncation_hint(th);
-    }
-    if input.as_error {
-        r = r.as_error();
     }
 
     let text = r.render(OutputFormat::Text);

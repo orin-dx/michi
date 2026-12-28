@@ -155,21 +155,24 @@ fn a_domain_error_renders_the_same_alone_and_in_a_response() {
 
 #[test]
 fn there_is_one_error_json_shape() {
-    // A DomainError and an error response carry the same keys, and `recovery` is an array in both.
+    // A DomainError and a response that failed validation carry the same keys, and `recovery` is an array in both.
     let from_error: serde_json::Value =
         serde_json::from_str(&timeout().render(OutputFormat::Json)).expect("DomainError JSON");
-    let marked: serde_json::Value = serde_json::from_str(
-        &AgentResponse::new("t").as_error().recovery_hint(RecoveryHint::new("x")).render(OutputFormat::Json),
-    )
-    .expect("response JSON");
+    let invalid = AgentResponse::new("help").recovery_hint(RecoveryHint::new("x"));
+    let failed: serde_json::Value = serde_json::from_str(&invalid.render(OutputFormat::Json)).expect("response JSON");
     assert_eq!(keys(&from_error), ["body", "error", "hints", "recovery", "isError"]);
-    assert_eq!(keys(&marked), ["body", "hints", "recovery", "isError"]);
-    assert!(from_error["recovery"].is_array() && marked["recovery"].is_array());
+    assert_eq!(keys(&failed), ["body", "error", "hints", "recovery", "isError"]);
+    assert!(from_error["recovery"].is_array() && failed["recovery"].is_array());
     assert_eq!(keys(&from_error["error"]), ["code", "message", "causes", "retryable"]);
-    // `body` is the document before `help` and `recovery`, as in every response's JSON.
-    let text = timeout().render(OutputFormat::Text);
-    let body = from_error["body"].as_str().expect("body is a string");
-    assert!(text.starts_with(body) && body.ends_with("exit_code: 1"), "{body}");
+    assert_eq!(keys(&failed["error"]), ["code", "message", "causes", "retryable"]);
+    // `body` is the document before `help` and `recovery`, as in every response's JSON, and every error block ends
+    // with `exit_code: 1`, michi's own validation failure included.
+    for (text, json) in
+        [(timeout().render(OutputFormat::Text), &from_error), (invalid.render(OutputFormat::Text), &failed)]
+    {
+        let body = json["body"].as_str().expect("body is a string");
+        assert!(text.starts_with(body) && body.ends_with("exit_code: 1"), "{body}");
+    }
 }
 
 #[test]

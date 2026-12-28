@@ -395,7 +395,6 @@ proptest! {
         provenance in proptest::option::of(provenance_strategy()),
         human in proptest::option::of(hostile_string()),
         trunc_hint in proptest::option::of(prop_oneof![hostile_string(), Just("x".repeat(260))]),
-        as_error in any::<bool>(),
     ) {
         let mut r = AgentResponse::new(type_name.clone()).truncate_cells_at(max_cell_len);
         let mut tracker = FootprintTracker::new(&type_name, max_cell_len);
@@ -432,9 +431,6 @@ proptest! {
         if let Some(t) = trunc_hint {
             tracker.set_truncation_hint(&t);
             r = r.truncation_hint(t);
-        }
-        if as_error {
-            r = r.as_error();
         }
 
         // Incremental tracker must agree byte-for-byte with full recomputation from the response.

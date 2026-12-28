@@ -429,7 +429,7 @@ impl JsAgentResponse {
 
     /// Append a batch's per-operation outcomes as the list section `name`: `name[N]{index,operation,status,reason}:`,
     /// a row per operation sorted by `index`. The failed operations' recovery hints join the response's `recovery`.
-    /// A partial batch is not an error: call `error()` or `asError()` when the call failed as a whole.
+    /// A partial batch is not an error: call `error()` when the call failed as a whole.
     ///
     /// # Errors
     ///
@@ -566,18 +566,6 @@ impl JsAgentResponse {
     pub fn truncation_hint(&mut self, hint: Unknown<'_>) -> napi::Result<()> {
         let hint = Budget::new().string(hint, "truncationHint", MAX_NAME_BYTES)?;
         self.set_truncation_hint(hint)
-    }
-
-    /// Mark this response as an error state.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the builder was already consumed (an internal invariant; should not happen in normal use).
-    #[napi(catch_unwind)]
-    pub fn as_error(&mut self) -> napi::Result<()> {
-        let b = self.take()?;
-        self.inner = Some(b.as_error());
-        Ok(())
     }
 
     /// Attach a human-facing companion block (`audience: user`) for MCP callers. A second call replaces the first.
@@ -889,7 +877,7 @@ mod tests {
     fn js_agent_response_render_json_reflects_is_error() {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
-        r.as_error().unwrap();
+        r.set_error("not_found", "gone".to_string(), Vec::new(), None).unwrap();
         assert!(r.render_json().unwrap().contains("\"isError\":true"));
     }
 
@@ -1092,7 +1080,7 @@ mod tests {
     fn js_agent_response_to_call_tool_result_reflects_is_error() {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
-        r.as_error().unwrap();
+        r.set_error("not_found", "gone".to_string(), Vec::new(), None).unwrap();
         let result = r.to_call_tool_result().unwrap();
         assert!(result.is_error);
     }

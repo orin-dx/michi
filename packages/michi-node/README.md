@@ -78,7 +78,6 @@ Setters return `void`, not `this`, so call them as sequential statements rather 
 | `.hint` | `(hint: string) => void` |
 | `.recoveryHint` | `(tool: string, reason?: string) => void` |
 | `.truncationHint` | `(hint: string) => void` — the caller's instruction for getting a cut cell in full. Cut cells end in `…` and are listed in a `truncated[N]{row,field,removed}:` block; when a cell was cut, the hint adds one `help[]` line after your own hints. Without it the block still reports each cut |
-| `.asError` | `() => void` |
 | `.error` | `(code, message, causes?, retryable?) => void` — report a classified error: it renders first (`error`, `message`, `causes`, `exit_code`), `isError` is true everywhere, and the JSON carries `error: {code, message, causes, retryable}` beside `hints` and `recovery`. One per response |
 | `.partialSuccess` | `(name, completed: CompletedOp[], failed: FailedOp[], skipped: SkippedOp[]) => void` (throws when an `index` repeats) — append a batch's outcomes as the list `name[N]{index,operation,status,reason}:`, a row per op sorted by `index` (the op's position in your batch; `status` is `completed`, `failed` or `skipped`; `reason` is the failure reason, the skip token or `null`); failed ops' recovery hints join the one `recovery` table |
 | `.pipeline` | `(name, steps: PipelineStep[]) => void` — append `name[N]{id,name,status,reason}:`; `status` is a `StepStatus` label (`completed`, `outcome_unknown`, …) and `reason` is required exactly for `outcome_unknown`, `skipped` and `not_run` |
