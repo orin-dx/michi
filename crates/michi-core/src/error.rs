@@ -1333,9 +1333,7 @@ mod tests {
     // A repeated param key must not produce a JSON object with a duplicate key (parsers keep one value silently).
     #[test]
     fn render_json_never_repeats_a_recovery_param_key() {
-        let mut r = RecoveryHint::new("t");
-        r.params.push(("x".to_string(), crate::kv::KvValue::Int(1)));
-        r.params.push(("x".to_string(), crate::kv::KvValue::Int(2)));
+        let r = RecoveryHint::new("t").param("x", crate::kv::KvValue::Int(1)).param("x", crate::kv::KvValue::Int(2));
         let json = DomainError::new(ErrorCode::NotFound, "m").recovery(r).render(OutputFormat::Json);
         assert!(json.contains("\"params\":{\"x\":2}"), "got: {json}");
     }
