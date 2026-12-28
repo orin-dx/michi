@@ -235,3 +235,60 @@ fn the_schedule_lists_its_delays_and_floors_zero() {
     assert_eq!((zero.delay_after(0), zero.delay_after(5)), (ms(1), ms(1)), "a zero delay would spin");
     assert_eq!(PollSchedule::every(secs(5)).delay_after(3), secs(5));
 }
+
+#[tokio::test]
+async fn sync_work_in_poll_check_still_ends_with_deadline_passed_not_timeout() {
+    // Synchronous work before the check future is constructed must not push the inner check timeout past the
+    // executor's outer attempt timeout and turn DeadlinePassed into a retryable Timeout.
+    let step = poll_step(PollSchedule::every(ms(50)), |_ctx| {
+        std::thread::sleep(ms(50));
+        async { std::future::pending::<Result<Readiness, ExecutionError>>().await }
+    });
+    let p = plan(vec![ExecStep::new(sid("verify"), "Verify", step).deadline(ms(30))]);
+    let opts = ExecOptions::new().attempt_timeout(secs(10));
+    let record = execute(&p, rid("r"), &opts).await;
+    let s = record.step(&sid("verify")).unwrap();
+    assert_eq!(s.status(), StepStatus::Failed);
+    assert!(
+        matches!(s.error(), Some(ExecutionError::DeadlinePassed { .. })),
+        "expected DeadlinePassed, got {:?}",
+        s.error()
+    );
+    assert_eq!(s.attempts().len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn poll_step_interacts_with_breaker_registry_and_resumes_after_open_window() {
+    let checks = Checks::default();
+    let registry = Arc::new(michi_pipeline::BreakerRegistry::new(michi_pipeline::BreakerConfig::new(1, secs(10))));
+
+    // DeadlinePassed does not trip the breaker.
+    let p_deadline = plan(vec![poller("verify", PollSchedule::default(), vec![Answer::NotYet("old")], &checks)
+        .deadline(secs(5))
+        .breaker_key("reg")]);
+    let opts = ExecOptions::new().breakers(Arc::clone(&registry));
+    let first = execute(&p_deadline, rid("r1"), &opts).await;
+    assert_eq!(status(&first, "verify"), StepStatus::Failed);
+    assert_eq!(registry.phase("reg"), Some(michi_pipeline::BreakerPhase::Closed));
+
+    // A non-retryable downstream 500 opens the breaker; resuming while open ends CircuitOpen; resuming after the
+    // open window probes and closes the breaker.
+    let checks = Checks::default();
+    let p = plan(vec![poller("verify", PollSchedule::default(), vec![Answer::Err(http(500)), Answer::Ready], &checks)
+        .deadline(secs(60))
+        .breaker_key("reg")]);
+    let failed = execute(&p, rid("r2"), &opts).await;
+    assert_eq!(status(&failed, "verify"), StepStatus::Failed);
+    assert_eq!(registry.phase("reg"), Some(michi_pipeline::BreakerPhase::Open));
+
+    let blocked = michi_pipeline::resume(&failed, &p, &michi_pipeline::ResumeOptions::new(opts.clone())).await.unwrap();
+    assert_eq!(status(&blocked, "verify"), StepStatus::NotRun(michi_pipeline::NotRunReason::CircuitOpen));
+    assert_eq!(checks.times().len(), 1, "check was not invoked while breaker was open");
+
+    tokio::time::advance(secs(10)).await;
+    let recovered = michi_pipeline::resume(&blocked, &p, &michi_pipeline::ResumeOptions::new(opts)).await.unwrap();
+    assert_eq!(status(&recovered, "verify"), StepStatus::Completed);
+    assert_eq!(recovered.outcome(), RunOutcome::Succeeded);
+    assert_eq!(registry.phase("reg"), Some(michi_pipeline::BreakerPhase::Closed));
+    assert_eq!(checks.times().len(), 2);
+}

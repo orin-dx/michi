@@ -431,7 +431,9 @@ pub async fn execute(plan: &Plan, run_id: RunId, opts: &ExecOptions) -> RunRecor
 /// plan lacks, and a verdict for a step that is not awaiting verification. Then, per step:
 ///
 /// - `Completed` and `CompletedEarlier` steps become `CompletedEarlier` and are not run.
-/// - `Skipped`, `NotRun`, `Pending` and missing steps run again: they never took effect.
+/// - `Skipped`, `NotRun`, `Pending` and missing steps run again (unless a completed dependent proves a `Pending`,
+///   `Running` or missing prerequisite completed, in which case it is inferred `CompletedEarlier`): they never took
+///   effect.
 /// - `Failed` steps run again if their final error is [`crate::Effect::NotApplied`] or the step is
 ///   [`crate::Replay::Idempotent`]. Otherwise (a `Failed` whose effect is unknown, only in records saved before 0.5)
 ///   they are held like `OutcomeUnknown`.
@@ -447,36 +449,35 @@ pub async fn execute(plan: &Plan, run_id: RunId, opts: &ExecOptions) -> RunRecor
 ///
 /// # Errors
 ///
-/// [`ResumeError::FingerprintMismatch`], [`ResumeError::UnknownStep`] or [`ResumeError::NotAwaitingVerification`],
-/// returned before any step runs.
+/// [`ResumeError::FingerprintMismatch`], [`ResumeError::UnknownStep`], [`ResumeError::NotAwaitingVerification`] or
+/// [`ResumeError::ContradictoryRecord`], returned before any step runs.
 pub async fn resume(prior: &RunRecord, plan: &Plan, opts: &ResumeOptions) -> Result<RunRecord, ResumeError> {
     if prior.plan_fingerprint() != plan.fingerprint() {
         return Err(ResumeError::FingerprintMismatch { record: prior.plan_fingerprint(), plan: plan.fingerprint() });
     }
-    if let Some(unknown) = prior.steps().iter().find(|s| plan.index_of(s.step_id()).is_none()) {
-        return Err(ResumeError::UnknownStep { step_id: unknown.step_id().clone() });
-    }
-    // One index instead of a linear `prior.step()` per plan step and per verdict, which made resume O(N²). Every way
-    // to build a record (execute, from_parts, deserializing) lists each step once.
-    // In plan order, with prerequisites of completed steps inferred completed (a record deserialized from a store that
-    // lost their writes) and contradictions refused, as `RunRecord::from_parts` does.
-    let mut ordered: Vec<StepRecord> = Vec::with_capacity(plan.len());
-    let mut seen = vec![false; plan.len()];
+    // Index prior records directly by declaration position so resume stays linear and never skips prerequisite
+    // inference even when a deserialized record omitted steps.
+    let mut slots: Vec<Option<StepRecord>> = vec![None; plan.len()];
     for record in prior.steps() {
-        if let Some(i) = plan.index_of(record.step_id()) {
-            if !std::mem::replace(&mut seen[i], true) {
-                ordered.push(record.clone());
-            }
+        let Some(i) = plan.index_of(record.step_id()) else {
+            return Err(ResumeError::UnknownStep { step_id: record.step_id().clone() });
+        };
+        if slots[i].is_none() {
+            slots[i] = Some(record.clone());
         }
     }
-    ordered.sort_by_key(|r| plan.index_of(r.step_id()));
-    if ordered.len() == plan.len() {
-        infer_prerequisites(plan, &mut ordered)?;
-    }
-    let mut by_id: BTreeMap<&StepId, &StepRecord> = BTreeMap::new();
-    for record in &ordered {
-        by_id.entry(record.step_id()).or_insert(record);
-    }
+    let mut ordered: Vec<StepRecord> = slots
+        .into_iter()
+        .zip(plan.steps())
+        .map(|(saved, step)| {
+            saved.unwrap_or_else(|| {
+                let mut pending = StepRecord::new(step.id().clone(), step.name().to_string(), StepStatus::Pending);
+                pending.reason = Some("no record was saved for this step".to_string());
+                pending
+            })
+        })
+        .collect();
+    infer_prerequisites(plan, &mut ordered)?;
     // The replay class resume acts on: the stricter of what the run knew and what the plan says now, because the
     // fingerprint covers structure only, so a plan edited since the run can have tightened it. A record without a
     // replay (saved by hand or by an older version) has nothing to add, so the plan's applies.
@@ -485,22 +486,20 @@ pub async fn resume(prior: &RunRecord, plan: &Plan, opts: &ResumeOptions) -> Res
         prev.replay().map_or(now, |then| stricter(then, now))
     };
     for step_id in opts.verified.keys() {
-        let prev = by_id.get(step_id);
-        let awaiting = prev
-            .zip(plan.step(step_id))
-            .is_some_and(|(record, step)| record.awaits_verification_under(replay_of(step, record)));
+        let prev = plan.index_of(step_id).map(|i| (&ordered[i], &plan.steps()[i]));
+        let awaiting = prev.is_some_and(|(record, step)| record.awaits_verification_under(replay_of(step, record)));
         if !awaiting {
             return Err(ResumeError::NotAwaitingVerification {
                 step_id: step_id.clone(),
-                status: prev.map_or("missing", |r| r.status().label()),
+                status: prev.map_or("missing", |(r, _)| r.status().label()),
             });
         }
     }
     let initial = plan
         .steps()
         .iter()
-        .map(|step| {
-            let Some(&prev) = by_id.get(step.id()) else { return Initial::Run };
+        .zip(&ordered)
+        .map(|(step, prev)| {
             let replay = replay_of(step, prev);
             match prev.status() {
                 StepStatus::Completed | StepStatus::CompletedEarlier => {
@@ -516,13 +515,13 @@ pub async fn resume(prior: &RunRecord, plan: &Plan, opts: &ResumeOptions) -> Res
                         }
                         Some(Verification::NotApplied) => Initial::Run,
                         None if matches!(replay, Replay::Idempotent | Replay::Prechecked) => Initial::Run,
-                        None => Initial::Done(Box::new(kept_unresolved(prev))),
+                        None => Initial::Done(Box::new(kept_unresolved(prev, replay))),
                     }
                 }
                 // Never invoked, or never took effect.
                 StepStatus::Skipped(_) | StepStatus::NotRun(_) | StepStatus::Pending => Initial::Run,
                 // A status this version doesn't know (`StepStatus` is non-exhaustive): don't guess it is safe to run.
-                _ => Initial::Done(Box::new(kept_unresolved(prev))),
+                _ => Initial::Done(Box::new(kept_unresolved(prev, replay))),
             }
         })
         .collect();
@@ -554,13 +553,15 @@ fn carried_over(prev: &StepRecord, reason: &str) -> StepRecord {
     record
 }
 
-/// A prior outcome still in doubt, kept as it was (timing cleared). A step left `Running` by a crash becomes
+/// A prior outcome still in doubt, kept as it was (timing cleared, preserving the stricter `replay` class so later
+/// resumes and `needs_verification` do not lose it). A step left `Running` by a crash becomes
 /// `OutcomeUnknown(Interrupted)`, and a held `Failed` step `OutcomeUnknown(StepFailed)`, so the new record names the
 /// right recovery (verify, then resume) instead of one resume would not follow.
-fn kept_unresolved(prev: &StepRecord) -> StepRecord {
+fn kept_unresolved(prev: &StepRecord, replay: Replay) -> StepRecord {
     let mut record = prev.clone();
     record.started_at = None;
     record.elapsed = None;
+    record.replay = Some(replay);
     match record.status {
         StepStatus::Running => {
             record.status = StepStatus::OutcomeUnknown(UnknownCause::Interrupted);
