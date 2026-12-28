@@ -1,0 +1,57 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAXGSBRTDAHBKA9S9JH09TMP",
+  "strategy": "manual-commit",
+  "branch": "refactor/pre-alpha-api-hygiene",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/core-private-newtypes.md",
+    ".changeset/pipeline-no-tokio-deadline.md",
+    "crates/michi-core/src/error.rs",
+    "crates/michi-core/src/hints.rs",
+    "crates/michi-core/src/resilience.rs",
+    "crates/michi-core/tests/api_invariants.rs",
+    "crates/michi-core/tests/resilience_public_field_access.rs",
+    "crates/michi-pipeline/src/blocking.rs",
+    "crates/michi-pipeline/src/error.rs",
+    "crates/michi-pipeline/src/poll.rs",
+    "crates/michi-pipeline/src/step.rs",
+    "crates/michi-pipeline/tests/replay.rs",
+    "docs/spec/03-rust-api.md",
+    "docs/spec/05-scope-and-quality.md",
+    "docs/spec/06-decisions.md",
+    "docs/spec/08-pipeline-execution.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 37517,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 4797533,
+    "output_tokens": 14972,
+    "api_call_count": 12
+  },
+  "redaction": {
+    "replacements": 12,
+    "layers": {
+      "betterleaks": 5,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 6,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "3cbd9c2c8467b0a6e8440dbc02f1c1153f87b303"
+  ]
+}

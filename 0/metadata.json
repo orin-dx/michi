@@ -1,0 +1,64 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAXGSBRTDAHBKA9S9JH09TMP",
+  "session_id": "074304a7-707c-41e0-aae2-6e4e0fb42293",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T05:08:26.993625Z",
+  "branch": "refactor/pre-alpha-api-hygiene",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/core-private-newtypes.md",
+    ".changeset/pipeline-no-tokio-deadline.md",
+    "crates/michi-core/src/error.rs",
+    "crates/michi-core/src/hints.rs",
+    "crates/michi-core/src/resilience.rs",
+    "crates/michi-core/tests/api_invariants.rs",
+    "crates/michi-core/tests/resilience_public_field_access.rs",
+    "crates/michi-pipeline/src/blocking.rs",
+    "crates/michi-pipeline/src/error.rs",
+    "crates/michi-pipeline/src/poll.rs",
+    "crates/michi-pipeline/src/step.rs",
+    "crates/michi-pipeline/tests/replay.rs",
+    "docs/spec/03-rust-api.md",
+    "docs/spec/05-scope-and-quality.md",
+    "docs/spec/06-decisions.md",
+    "docs/spec/08-pipeline-execution.md"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "947466d2cf53",
+  "previous_checkpoint_id": "01MAXGJEXMJFMM3V7K9MZYWPWS",
+  "checkpoint_transcript_start": 777,
+  "transcript_lines_at_start": 777,
+  "token_usage": {
+    "input_tokens": 37517,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 4797533,
+    "output_tokens": 14972,
+    "api_call_count": 12
+  },
+  "session_token_usage": {
+    "input_tokens": 3743538,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 82099387,
+    "output_tokens": 247515,
+    "api_call_count": 281
+  },
+  "redaction": {
+    "replacements": 12,
+    "layers": {
+      "betterleaks": 5,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 6,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 12
+  }
+}
