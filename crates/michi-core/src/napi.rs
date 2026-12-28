@@ -22,8 +22,9 @@
 //! Every export uses `#[napi(catch_unwind)]` so a Rust panic cannot crash the host Node.js process, and every export
 //! that accepts caller-controlled collection sizes validates them against hard limits before doing any work, since a
 //! single crafted call from untrusted JS is otherwise able to force unbounded synchronous allocation on Node's
-//! single-threaded event loop. The held cap also bounds the output: a render is at most 19 times the bytes held plus
-//! 4 KiB, because every byte a writer can put out is charged to a held byte (see `input::MAX_HELD_BYTES` and `cost`).
+//! single-threaded event loop. `AgentResponse` checks `michi-core`'s own `Footprint` on every
+//! mutation against two caps: held memory (`input::MAX_HELD_BYTES`) and worst-case rendered string size
+//! (`input::MAX_RENDER_BYTES`, under V8's string limit). `renderToon` checks the same render bound before allocating.
 //!
 //! This is the one module in the crate exempted from the workspace's
 //! `unsafe_code = "deny"` lint (`[workspace.lints.rust]` in the root
@@ -46,8 +47,6 @@
 /// both the rendering and resilience domains).
 pub mod num;
 
-/// What a held item can cost in output beyond its own bytes: the names a `truncated` or `totalCount` row writes again.
-mod cost;
 /// Bounded, incremental conversion of the exports' collection and string arguments.
 mod input;
 
@@ -63,9 +62,8 @@ mod tests {
     use super::input::{MAX_FIELDS, MAX_HINTS, MAX_ROWS, MAX_STEPS};
 
     /// Every source file of the module tree, for the scans below.
-    const SOURCES: [(&str, &str); 9] = [
+    const SOURCES: [(&str, &str); 8] = [
         ("napi.rs", include_str!("napi.rs")),
-        ("napi/cost.rs", include_str!("napi/cost.rs")),
         ("napi/hints.rs", include_str!("napi/hints.rs")),
         ("napi/input.rs", include_str!("napi/input.rs")),
         ("napi/outcome.rs", include_str!("napi/outcome.rs")),
@@ -84,9 +82,8 @@ mod tests {
         assert_eq!(MAX_HINTS, 10_000);
         assert_eq!(MAX_STEPS, 10_000);
         assert_eq!(super::input::MAX_INPUT_BYTES, 16 * 1024 * 1024);
-        assert_eq!(super::input::MAX_HELD_BYTES, 26 * 1024 * 1024);
-        assert_eq!(super::input::MAX_OUTPUT_FACTOR, 19);
-        assert_eq!(super::input::OUTPUT_ENVELOPE, 4096);
+        assert_eq!(super::input::MAX_HELD_BYTES, 32 * 1024 * 1024);
+        assert_eq!(super::input::MAX_RENDER_BYTES, 256 * 1024 * 1024);
     }
 
     // The output bound charges a cell for the names a `truncated` row writes again only if the cell is cut, and a cell

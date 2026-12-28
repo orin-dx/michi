@@ -638,6 +638,60 @@ impl AgentResponse {
         self.human_content.is_some()
     }
 
+    /// Memory held and conservative per-surface render bounds for this response.
+    #[allow(dead_code)]
+    pub(crate) fn footprint(&self) -> crate::footprint::Footprint {
+        crate::footprint::FootprintTracker::from_response(self).footprint()
+    }
+
+    pub(crate) fn name_str(&self) -> &str {
+        &self.name
+    }
+
+    pub(crate) fn max_cell_len_value(&self) -> usize {
+        self.max_cell_len
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn truncation_hint_str(&self) -> Option<&str> {
+        self.truncation_hint.as_deref()
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn sections_slice(&self) -> &[Section] {
+        &self.sections
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn budget_ref(&self) -> Option<&BudgetSummary> {
+        self.budget.as_ref()
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn provenance_ref(&self) -> Option<&ProvenanceBlock> {
+        self.provenance.as_ref()
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn error_ref(&self) -> Option<&DomainError> {
+        self.error.as_ref()
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn hints_iter(&self) -> impl Iterator<Item = &Hint> {
+        self.hints.iter().map(|(h, _)| h)
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn recovery_slice(&self) -> &[RecoveryHint] {
+        &self.recovery
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn human_content_str(&self) -> Option<&str> {
+        self.human_content.as_deref()
+    }
+
     /// Build the MCP `CallToolResult` for this response.
     #[must_use]
     pub fn to_call_tool_result(&self) -> crate::mcp::CallToolResult {

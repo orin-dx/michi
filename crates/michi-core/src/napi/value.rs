@@ -105,6 +105,7 @@ impl From<Cell> for crate::kv::KvValue {
 }
 
 /// UTF-8 bytes of the string in one cell (0 for other types).
+#[cfg(test)]
 pub(crate) fn cell_bytes(v: &JsToonValue) -> usize {
     v.str_val.as_ref().map_or(0, String::len)
 }
