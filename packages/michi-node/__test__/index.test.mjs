@@ -430,6 +430,39 @@ void describe('AgentResponse', () => {
     assert.strictEqual(flipped.renderText(), 'id: 99\nissues[1]{id}:\n  1')
   })
 
+  // status() and alreadyDone() add a KV section whose label michi fixes. With the type name equal to that label,
+  // every ordering with items()/kvItems() stays valid (review finding on PR #167).
+  void it('status and alreadyDone beside items/kvItems named like the type stay valid in every order', () => {
+    const statusItems = [{ key: 'db', value: { type: 'str', strVal: 'ok' } }]
+    const kv = [{ key: 'id', value: { type: 'int', intVal: 1 } }]
+    const row = [[{ type: 'int', intVal: 1 }]]
+    const cases = {
+      'kvItems then status': ['status', (r) => (r.kvItems(kv), r.status('tool', 'desc', statusItems))],
+      'status then kvItems': ['status', (r) => (r.status('tool', 'desc', statusItems), r.kvItems(kv))],
+      'status then items': ['status', (r) => (r.status('tool', 'desc', statusItems), r.items(row, ['a']))],
+      'items then status': ['status', (r) => (r.items(row, ['a']), r.status('tool', 'desc', statusItems))],
+      'kvItems then alreadyDone': ['already_done', (r) => (r.kvItems(kv), r.alreadyDone('sync', 'done'))],
+      'alreadyDone then kvItems': ['already_done', (r) => (r.alreadyDone('sync', 'done'), r.kvItems(kv))],
+      'alreadyDone then items': ['already_done', (r) => (r.alreadyDone('sync', 'done'), r.items(row, ['a']))],
+      'items then alreadyDone': ['already_done', (r) => (r.items(row, ['a']), r.alreadyDone('sync', 'done'))],
+    }
+    for (const [label, [name, build]] of Object.entries(cases)) {
+      const r = new AgentResponse(name)
+      build(r)
+      assert.ok(!r.renderText().startsWith('error:'), `${label}: ${r.renderText()}`)
+      assert.strictEqual(JSON.parse(r.renderJson()).isError, false, label)
+      assert.strictEqual(r.toCallToolResult().isError, false, label)
+    }
+    const r = new AgentResponse('status')
+    r.kvItems(kv)
+    r.status('tool', 'desc', statusItems)
+    assert.deepStrictEqual(
+      JSON.parse(r.renderJson()).sections.map((s) => s.name),
+      ['status_kv', 'status', 'items'],
+      'the earlier kvItems label moves aside',
+    )
+  })
+
   void it('totalCount rides on the section and renders only when larger than the rows passed', () => {
     const r = new AgentResponse('t')
     r.items([[{ type: 'int', intVal: 1 }]], ['id'], 5)

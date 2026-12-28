@@ -130,7 +130,7 @@ impl JsAgentResponse {
         let built = self.built()?;
         let name = built.name_str().to_string();
         let section = crate::section::Section::toon(name, fields, converted).total_count(total_count.map(JsCount::get));
-        if built.has_auto_named_kv_conflict() {
+        if built.would_rename_for(section.name()) {
             // Rare path (`kvItems` called before `items`): simulate disambiguating the earlier KV label before
             // committing so the builder stays unchanged on footprint rejection and `tracker` stays exact.
             let candidate = built.clone().commit_items_section(section);
@@ -306,24 +306,36 @@ impl JsAgentResponse {
     fn add_status(&mut self, tool_name: String, description: String, items: Vec<JsStatusItem>) -> napi::Result<()> {
         let status = super::toon::build_status(tool_name, description, items)?;
         let [head, items_section] = status.sections();
-        let mut next = self.tracker;
-        next.add_section(&head);
-        next.add_section(&items_section);
-        check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.section(head).section(items_section));
-        self.tracker = next;
-        Ok(())
+        self.add_report_sections(vec![head, items_section])
     }
 
     /// Append the already-done section; see [`Self::already_done`].
     fn add_already_done(&mut self, operation: String, summary: String) -> napi::Result<()> {
-        let section = crate::resilience::already_done_section(operation, summary);
+        self.add_report_sections(vec![crate::resilience::already_done_section(operation, summary)])
+    }
+
+    /// Append a composed report's sections with the same footprint rule as [`Self::add_items`]. When one of them
+    /// claims the type name an earlier `kvItems` section holds, that section is renamed, so the footprint is
+    /// recounted from the result instead of added to (rare; it keeps `tracker` exact and the builder unchanged on
+    /// rejection).
+    fn add_report_sections(&mut self, sections: Vec<crate::section::Section>) -> napi::Result<()> {
+        let built = self.built()?;
+        if sections.iter().any(|s| built.would_rename_for(s.name())) {
+            let candidate =
+                sections.into_iter().fold(built.clone(), crate::response::AgentResponse::commit_report_section);
+            let next = FootprintTracker::from_response(&candidate);
+            check_footprint(next.footprint())?;
+            self.inner = Some(candidate);
+            self.tracker = next;
+            return Ok(());
+        }
         let mut next = self.tracker;
-        next.add_section(&section);
+        for s in &sections {
+            next.add_section(s);
+        }
         check_footprint(next.footprint())?;
         let b = self.take()?;
-        self.inner = Some(b.section(section));
+        self.inner = Some(sections.into_iter().fold(b, crate::response::AgentResponse::commit_report_section));
         self.tracker = next;
         Ok(())
     }
