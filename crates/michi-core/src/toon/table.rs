@@ -2,7 +2,7 @@
 //! Every block michi composes (`truncated`, `totalCount[N]`, the budget roll-up, the partial-success tables,
 //! `recovery`) goes through it, so header syntax and cell quoting live in one place.
 
-use super::escape::{escape_key, escape_value};
+use super::escape::{push_escaped_key, push_escaped_value};
 
 /// One cell of a michi-written table row.
 #[derive(Debug, Clone, Copy)]
@@ -43,13 +43,13 @@ where
 {
     use std::fmt::Write as _;
     crate::hints::start_block(out);
-    out.push_str(&escape_key(key));
+    push_escaped_key(out, key);
     let _ = write!(out, "[{len}]{{");
     for (i, column) in columns.into_iter().enumerate() {
         if i > 0 {
             out.push(',');
         }
-        out.push_str(&escape_key(column.as_ref()));
+        push_escaped_key(out, column.as_ref());
     }
     out.push_str("}:");
 }
@@ -63,7 +63,7 @@ pub(crate) fn push_row(out: &mut String, cells: &[Cell<'_>]) {
             out.push(',');
         }
         match cell {
-            Cell::Str(s) => out.push_str(&escape_value(s)),
+            Cell::Str(s) => push_escaped_value(out, s),
             Cell::Num(n) => {
                 let _ = write!(out, "{n}");
             }

@@ -46,7 +46,7 @@ fn cut_rows(unit: char, rows: usize, width: usize) -> Vec<Vec<JsToonValue>> {
 }
 
 fn fresh() -> JsAgentResponse {
-    JsAgentResponse::new(text('t', MAX_NAME_BYTES)).expect("a valid type name")
+    JsAgentResponse::from_name(text('t', MAX_NAME_BYTES)).expect("a valid type name")
 }
 
 fn passes_the_call_checks(charged: usize) {
@@ -81,7 +81,7 @@ fn assert_within_footprint_and_v8(r: &JsAgentResponse) {
 /// fail to convert to a V8 string. The render bound rejects it up front before rendering.
 #[test]
 fn long_field_name_over_many_cut_rows_is_rejected_by_render_bound() {
-    let mut r = JsAgentResponse::new("t".into()).expect("valid");
+    let mut r = JsAgentResponse::from_name("t".into()).expect("valid");
     let field = text('\u{1}', MAX_NAME_BYTES);
     let err = r.add_items(cut_rows('a', 60_000, 1), vec![field], None).expect_err("over render cap");
     assert!(err.reason.starts_with("response would render up to "), "{}", err.reason);
@@ -93,7 +93,7 @@ fn long_field_name_over_many_cut_rows_is_rejected_by_render_bound() {
 /// leaving the builder unchanged.
 #[test]
 fn long_section_name_over_many_cut_cells_beside_another_cut_section_is_rejected_by_render_bound() {
-    let mut r = JsAgentResponse::new("first".into()).expect("valid");
+    let mut r = JsAgentResponse::from_name("first".into()).expect("valid");
     r.add_items(cut_rows('a', 1, 1), vec!["f".into()], None).expect("first cut section fits");
     let before = r.render_text().expect("renders");
 
@@ -110,7 +110,7 @@ fn long_section_name_over_many_cut_cells_beside_another_cut_section_is_rejected_
 /// Regression: a full 10,000-cause error report under the per-call 16 MiB cap fits a fresh builder.
 #[test]
 fn a_full_error_report_fits_a_fresh_builder() {
-    let mut r = JsAgentResponse::new("t".into()).expect("valid");
+    let mut r = JsAgentResponse::from_name("t".into()).expect("valid");
     let causes: Vec<String> = (0..MAX_HINTS).map(|_| text('a', 1_660)).collect();
     r.set_error("external_failure", text('a', 100), causes, None).expect("one call's worth of causes fits");
     assert_within_footprint_and_v8(&r);
@@ -298,13 +298,13 @@ full_call_test! {
 /// and matches full recomputation at the end.
 #[test]
 fn ten_thousand_hints_on_a_large_table_stay_linear_and_exact() {
-    let mut r = JsAgentResponse::new("rows".into()).expect("valid");
+    let mut r = JsAgentResponse::from_name("rows".into()).expect("valid");
     r.add_items(vec![vec![tag("null")]; MAX_ROWS], vec!["a".into()], None).expect("fits");
     for i in 0..MAX_HINTS {
-        r.hint(format!("hint {i}")).expect("hint fits");
+        r.add_hint(format!("hint {i}")).expect("hint fits");
     }
     for i in 0..MAX_HINTS {
-        r.recovery_hint(format!("tool_{i}"), Some("why".into())).expect("recovery fits");
+        r.add_recovery_hint(format!("tool_{i}"), Some("why".into())).expect("recovery fits");
     }
     assert_eq!(r.tracker.footprint(), r.built().expect("built").footprint());
 }

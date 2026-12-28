@@ -46,6 +46,15 @@ pub struct AgentResponse {
     truncation_hint: Option<String>,
     /// Every block, in call order. The one place a response keeps its body.
     sections: Vec<Section>,
+    /// Monotonic suffix counter used to assign distinct labels to `kv_items()` sugar sections when `name` is taken.
+    kv_seq: usize,
+    /// How many sections hold each name, so `kv_items()` finds a free label without scanning every section (a scan
+    /// per call made repeated calls quadratic).
+    #[allow(clippy::disallowed_types, reason = "internal name-to-count lookup, never rendered")]
+    section_names: std::collections::HashMap<String, usize>,
+    /// The `kv_items()` sugar section holding the type name, if any. `items()`, `status()` and `already_done()`
+    /// rename it to the next free `{name}_kv_N` label when they claim that name.
+    name_holder: Option<usize>,
     /// Response-level budget report, set with `budget()`.
     budget: Option<BudgetSummary>,
     /// Response-level provenance block, set with `provenance()`.
@@ -82,6 +91,9 @@ impl AgentResponse {
             max_cell_len: DEFAULT_TRUNCATE_CELLS,
             truncation_hint: None,
             sections: Vec::new(),
+            kv_seq: 0,
+            section_names: Default::default(),
+            name_holder: None,
             budget: None,
             provenance: None,
             error: None,
@@ -104,7 +116,7 @@ impl AgentResponse {
     #[must_use]
     pub fn items(self, rows: Vec<Vec<Value>>, fields: &[&str]) -> Self {
         let name = self.name.clone();
-        self.section(Section::toon(name, fields.iter().map(|s| (*s).to_string()).collect(), rows))
+        self.commit_items_section(Section::toon(name, fields.iter().map(|s| (*s).to_string()).collect(), rows))
     }
 
     /// Append a TOON list section for a cut list, in one call. The rows are `outcome.kept()`, each turned into a row by
@@ -154,8 +166,91 @@ impl AgentResponse {
     /// use `.section(Section::kv(name, ..))` and keep the keys distinct.
     #[must_use]
     pub fn kv_items(self, items: Vec<KvItem>) -> Self {
-        let name = self.name.clone();
-        self.section(Section::kv(name, items))
+        let (section, next_seq) = self.next_kv_sugar_section(items, None);
+        self.commit_kv_sugar_section(section, next_seq)
+    }
+
+    /// True when a section already holds `candidate`.
+    fn has_section_name(&self, candidate: &str) -> bool {
+        self.section_names.contains_key(candidate)
+    }
+
+    /// Append `section`, counting its name.
+    fn push_section(&mut self, section: Section) {
+        *self.section_names.entry(section.name().to_string()).or_insert(0) += 1;
+        self.sections.push(section);
+    }
+
+    /// Move the `kv_items()` section holding the type name, if any, to the next free `{name}_kv_N` label, so a block
+    /// about to claim the type name does not share it.
+    fn release_type_name(&mut self) {
+        let Some(idx) = self.name_holder.take() else { return };
+        let (new_name, next_seq) = self.pick_kv_sugar_name();
+        self.kv_seq = next_seq;
+        if let Some(n) = self.section_names.get_mut(&self.name) {
+            *n -= 1;
+            if *n == 0 {
+                self.section_names.remove(&self.name);
+            }
+        }
+        *self.section_names.entry(new_name.clone()).or_insert(0) += 1;
+        if let Some(s) = self.sections.get_mut(idx) {
+            s.rename(new_name);
+        }
+    }
+
+    /// True when appending a section named `name` would rename the `kv_items()` section holding the type name.
+    pub(crate) fn would_rename_for(&self, name: &str) -> bool {
+        self.name_holder.is_some() && name == self.name
+    }
+
+    /// Pick a unique label for a `kv_items()` sugar section without mutating `self`: uses `self.name` when no
+    /// section has taken it yet, otherwise `{name}_kv`, `{name}_kv_2`, `{name}_kv_3`, ...
+    fn pick_kv_sugar_name(&self) -> (String, usize) {
+        if self.kv_seq == 0 && !self.has_section_name(&self.name) {
+            return (self.name.clone(), 0);
+        }
+        let mut seq = self.kv_seq;
+        loop {
+            seq += 1;
+            let candidate = if seq == 1 { format!("{}_kv", self.name) } else { format!("{}_kv_{seq}", self.name) };
+            if !self.has_section_name(&candidate) {
+                return (candidate, seq);
+            }
+        }
+    }
+
+    /// Build a `kv_items()` sugar section and the next sequence number without mutating `self`.
+    pub(crate) fn next_kv_sugar_section(&self, items: Vec<KvItem>, total: Option<usize>) -> (Section, usize) {
+        let (name, next_seq) = self.pick_kv_sugar_name();
+        (Section::kv_auto(name, items).total_count(total), next_seq)
+    }
+
+    /// Commit a section previously constructed by [`Self::next_kv_sugar_section`].
+    pub(crate) fn commit_kv_sugar_section(mut self, section: Section, next_seq: usize) -> Self {
+        self.kv_seq = next_seq;
+        if section.name() == self.name {
+            self.name_holder = Some(self.sections.len());
+        }
+        self.push_section(section);
+        self
+    }
+
+    /// Append a `Toon` section from `items()` sugar, renaming the earlier `kv_items()` section that holds `self.name`.
+    pub(crate) fn commit_items_section(mut self, section: Section) -> Self {
+        self.release_type_name();
+        self.push_section(section);
+        self
+    }
+
+    /// Append a section of a composed report (`status()`, `already_done()`), renaming the earlier `kv_items()`
+    /// section that holds `self.name` when this one is named the same.
+    pub(crate) fn commit_report_section(mut self, section: Section) -> Self {
+        if section.name() == self.name {
+            self.release_type_name();
+        }
+        self.push_section(section);
+        self
     }
 
     /// Append a section. Sections render in call order, the one place a response keeps its body: the caller owns
@@ -166,7 +261,7 @@ impl AgentResponse {
     /// document, so names must be distinct (see [`Section`]).
     #[must_use]
     pub fn section(mut self, section: Section) -> Self {
-        self.sections.push(section);
+        self.push_section(section);
         self
     }
 
@@ -253,7 +348,7 @@ impl AgentResponse {
     #[must_use]
     pub fn status(self, status: StatusResponse) -> Self {
         let [head, items] = status.sections();
-        self.section(head).section(items)
+        self.commit_report_section(head).commit_report_section(items)
     }
 
     /// Append a pipeline's state as a TOON list section named `name`: `{id,name,status,reason}`, one row per step in
@@ -269,7 +364,7 @@ impl AgentResponse {
     /// `summary: …`. Use it when an idempotency check found the operation completed in an earlier call.
     #[must_use]
     pub fn already_done(self, operation: impl Into<String>, summary: impl Into<String>) -> Self {
-        self.section(crate::resilience::already_done_section(operation.into(), summary.into()))
+        self.commit_report_section(crate::resilience::already_done_section(operation.into(), summary.into()))
     }
 
     /// Append a contextual hint.
@@ -421,7 +516,10 @@ impl AgentResponse {
             // One string value under the section's name, escaped like any other value: prose cannot start a line
             // of its own, so it cannot forge a `help[]` line or break the document.
             SectionBody::Text { text, .. } => {
-                let line = format!("{}: {}", crate::toon::escape_key(name), crate::toon::escape_value(text));
+                let mut line = String::with_capacity(name.len() + text.len() + 6);
+                crate::toon::push_escaped_key(&mut line, name);
+                line.push_str(": ");
+                crate::toon::push_escaped_value(&mut line, text);
                 (Part::ok(name, line, Vec::new(), total), None)
             }
         }
@@ -456,14 +554,32 @@ impl AgentResponse {
             if *failed {
                 continue;
             }
-            let keys: Vec<&str> = match s.body() {
-                SectionBody::Toon { .. } | SectionBody::Text { .. } => vec![s.name()],
-                SectionBody::Kv(items) => items.iter().map(|i| i.key.as_str()).collect(),
-            };
-            for key in keys {
-                if !seen.insert(key) {
-                    return Some(key.to_string());
+            match s.body() {
+                SectionBody::Toon { .. } | SectionBody::Text { .. } => {
+                    if !seen.insert(s.name()) {
+                        return Some(s.name().to_string());
+                    }
                 }
+                SectionBody::Kv(items) => {
+                    for item in items {
+                        if !seen.insert(item.key.as_str()) {
+                            return Some(item.key.clone());
+                        }
+                    }
+                }
+            }
+        }
+        // Section names must also be distinct across all sections (including `Section::kv`, whose name labels it in
+        // JSON `sections`, `totalCount`, and the budget roll-up even though its item keys are the root keys). The KV
+        // head of a composed report (`status`, `already_done`) is left out: michi fixes that label and the caller
+        // cannot rename it, so `new("status").status(s).items(rows)` stays valid.
+        let mut seen_sections = std::collections::HashSet::with_capacity(blocks.len());
+        for (s, failed) in blocks.iter().zip(failed) {
+            if *failed || s.has_library_label() {
+                continue;
+            }
+            if !seen_sections.insert(s.name()) {
+                return Some(s.name().to_string());
             }
         }
         let p = self.provenance.as_ref()?;
@@ -515,34 +631,48 @@ impl AgentResponse {
                 }
                 None => failures[0].body(&failures[1..]),
             };
-            return Body { text, is_error: true, extra: Vec::new(), error, failures };
+            return Body { text, is_error: true, extra: Vec::new(), error, failures, has_cell_cuts: false };
         }
         let error = self.error_block(&failures);
         let cutters = parts.iter().filter(|p| !p.cuts.is_empty()).count();
+        let has_cell_cuts = cutters > 0;
         let totals = parts.iter().filter(|p| p.total.is_some()).count();
-        let mut out = String::with_capacity(parts.iter().map(|p| p.text.len() + 24).sum::<usize>() + 256);
-        if let Some(e) = &error {
-            crate::error::push_error_fields(&mut out, e);
-        }
-        let mut lead_written = false;
-        for p in &parts {
-            // One `error` object per document: with the caller's error leading, every failed block is a cause of it,
-            // and without one the first failed block writes the lines, the others being its causes.
-            match &p.failure {
-                None => join_block(&mut out, &p.text),
-                Some(f) if error.is_none() && !lead_written => {
-                    lead_written = true;
-                    join_block(&mut out, &f.body(&failures[1..]));
-                }
-                Some(_) => {}
-            }
+        let mut out = if error.is_none() && parts.len() == 1 && parts[0].failure.is_none() {
+            let p = &mut parts[0];
+            let mut text = std::mem::take(&mut p.text);
             if cutters == 1 {
-                crate::toon::table::push_truncated(&mut out, &p.cuts, false);
+                crate::toon::table::push_truncated(&mut text, &p.cuts, false);
             }
             if let (1, Some(n)) = (totals, p.total) {
-                join_block(&mut out, &format!("totalCount: {n}"));
+                push_total_count_line(&mut text, n);
             }
-        }
+            text
+        } else {
+            let mut out = String::with_capacity(parts.iter().map(|p| p.text.len() + 24).sum::<usize>() + 256);
+            if let Some(e) = &error {
+                crate::error::push_error_fields(&mut out, e);
+            }
+            let mut lead_written = false;
+            for p in &parts {
+                // One `error` object per document: with the caller's error leading, every failed block is a cause of
+                // it, and without one the first failed block writes the lines, the others being its causes.
+                match &p.failure {
+                    None => join_block(&mut out, &p.text),
+                    Some(f) if error.is_none() && !lead_written => {
+                        lead_written = true;
+                        join_block(&mut out, &f.body(&failures[1..]));
+                    }
+                    Some(_) => {}
+                }
+                if cutters == 1 {
+                    crate::toon::table::push_truncated(&mut out, &p.cuts, false);
+                }
+                if let (1, Some(n)) = (totals, p.total) {
+                    push_total_count_line(&mut out, n);
+                }
+            }
+            out
+        };
         if cutters >= 2 {
             let cuts: Vec<crate::toon::table::Cut<'_>> = parts.iter().flat_map(|p| p.cuts.iter().cloned()).collect();
             crate::toon::table::push_truncated(&mut out, &cuts, true);
@@ -557,13 +687,13 @@ impl AgentResponse {
             }
         }
         if let Some(b) = &self.budget {
-            join_block(&mut out, &crate::budget::render_budget_block(b, &self.sections));
+            join_block(&mut out, &crate::budget::render_budget_block(b, &self.sections, has_cell_cuts));
         }
         if let Some(p) = &self.provenance {
             join_block(&mut out, &crate::provenance::render_provenance_block(p));
         }
         let is_error = !failures.is_empty() || self.is_error || error.is_some();
-        Body { text: out, is_error, extra: extras, error, failures }
+        Body { text: out, is_error, extra: extras, error, failures, has_cell_cuts }
     }
 
     /// The error block the response renders: the caller's error, with every failure added as a cause after its own
@@ -724,9 +854,27 @@ impl AgentResponse {
     fn json_from_body(&self, body: &Body<'_>) -> String {
         let hints = self.hints_with(&body.extra);
         let recovery = self.recovery_list();
-        let capacity =
-            body.text.len() + hints.iter().map(|h| h.as_str().len() + 16).sum::<usize>() + recovery.len() * 64 + 64;
-        let mut out = String::with_capacity(capacity + 128);
+        let emit_sections = !self.sections.is_empty() && body.failures.is_empty();
+        let sections_cap = if emit_sections {
+            self.sections
+                .iter()
+                .map(|s| match s.body() {
+                    SectionBody::Toon { fields, rows } => 96 + fields.len() * 12 + rows.len() * (fields.len() * 12 + 4),
+                    SectionBody::Kv(items) => 96 + items.len() * 32,
+                    SectionBody::Text { text, .. } => 96 + text.len(),
+                })
+                .sum::<usize>()
+                .max(body.text.len())
+        } else {
+            0
+        };
+        let capacity = body.text.len()
+            + body.text.len() / 8
+            + sections_cap
+            + hints.iter().map(|h| h.as_str().len() + 16).sum::<usize>()
+            + recovery.len() * 64
+            + 192;
+        let mut out = String::with_capacity(capacity);
         out.push_str("{\"body\":");
         json::push_str(&mut out, &body.text);
         match (&body.error, body.failures.split_first()) {
@@ -740,13 +888,13 @@ impl AgentResponse {
             }
             (None, None) => {}
         }
-        if !self.sections.is_empty() {
+        if emit_sections {
             out.push_str(",\"sections\":");
             json::push_array(&mut out, &self.sections, push_section_json);
         }
         if let Some(b) = &self.budget {
             out.push_str(",\"budget\":");
-            crate::budget::push_budget_json(&mut out, b, &self.sections);
+            crate::budget::push_budget_json(&mut out, b, &self.sections, body.has_cell_cuts);
         }
         if let Some(p) = &self.provenance {
             out.push_str(",\"provenance\":");
@@ -776,6 +924,8 @@ struct Body<'a> {
     /// The response's validation failures, in block order and the first root key collision last; empty when its
     /// shape is valid.
     failures: Vec<Failure>,
+    /// Whether any TOON section cut at least one cell (rendered a `truncated` block).
+    has_cell_cuts: bool,
 }
 
 /// What is wrong with a response's own shape: michi's validation code and message.
@@ -799,12 +949,11 @@ impl Failure {
     /// The error lines that replace rows or items that cannot form a valid document: `error: <code>`, the quoted
     /// message and, when other failures follow, `causes[N]: …` with each as `<code>: <message>`.
     fn body(&self, causes: &[Failure]) -> String {
-        let message = crate::toon::escape_value(&self.message);
-        let mut out = String::with_capacity(17 + self.code.len() + message.len());
+        let mut out = String::with_capacity(20 + self.code.len() + self.message.len());
         out.push_str("error: ");
         out.push_str(self.code);
         out.push_str("\nmessage: ");
-        out.push_str(&message);
+        crate::toon::push_escaped_value(&mut out, &self.message);
         let causes: Vec<String> = causes.iter().map(Failure::cause).collect();
         crate::hints::append_inline_strings(&mut out, "causes", causes.iter().map(String::as_str));
         out
@@ -869,6 +1018,15 @@ fn kv_part<'a>(name: &'a str, items: &[KvItem], total: Option<usize>) -> Part<'a
         Ok(text) => Part::ok(name, text, Vec::new(), total),
         Err(e) => Part::failed(name, "kv_validation_failed", e.to_string()),
     }
+}
+
+/// Append `totalCount: {n}` after a LF unless `out` is empty.
+fn push_total_count_line(out: &mut String, n: usize) {
+    use std::fmt::Write as _;
+    if !out.is_empty() {
+        out.push('\n');
+    }
+    let _ = write!(out, "totalCount: {n}");
 }
 
 /// Append `block` after a LF unless either side is empty.
@@ -1090,6 +1248,75 @@ mod wire_schema {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn validation_failure_omits_sections_from_json_and_structured_content() {
+        let bad = AgentResponse::new("t").items(vec![vec![Value::Int(1)]], &["a", "b"]);
+        let collision = AgentResponse::new("t").section(Section::text("dup", "1")).section(Section::text("dup", "2"));
+        for r in [bad, collision] {
+            let json = r.render(OutputFormat::Json);
+            assert!(!json.contains("\"sections\":"), "failed response must omit sections in JSON: {json}");
+            let sc = r.to_call_tool_result().structured_content.expect("set").into_string();
+            assert!(!sc.contains("\"sections\":"), "failed response must omit sections in structuredContent: {sc}");
+        }
+    }
+
+    #[test]
+    fn duplicate_section_names_including_kv_are_rejected_while_sugar_stays_distinct() {
+        use crate::kv::{KvItem, KvValue};
+        let kv = |k: &str| KvItem::new(k, KvValue::Int(1));
+
+        // Explicit Section::kv sharing a name with Section::toon / Section::text / Section::kv must collide.
+        let kv_and_toon = AgentResponse::new("t").section(Section::kv("dup", vec![kv("a")])).section(Section::toon(
+            "dup",
+            vec!["x".into()],
+            vec![vec![Value::Int(1)]],
+        ));
+        assert!(kv_and_toon.is_error(), "kv + toon with same section name must fail");
+        assert!(kv_and_toon.render(OutputFormat::Text).contains("dup"));
+
+        let kv_and_text =
+            AgentResponse::new("t").section(Section::kv("dup", vec![kv("a")])).section(Section::text("dup", "hello"));
+        assert!(kv_and_text.is_error(), "kv + text with same section name must fail");
+
+        let kv_and_kv = AgentResponse::new("t")
+            .section(Section::kv("dup", vec![kv("a")]))
+            .section(Section::kv("dup", vec![kv("b")]));
+        assert!(kv_and_kv.is_error(), "two explicit kv sections with same name must fail");
+
+        // Sugar `items()` + `kv_items()` (either order) and `status()` + `kv_items()` stay valid with distinct names.
+        for r in [
+            AgentResponse::new("t").items(vec![vec![Value::Int(1)]], &["a"]).kv_items(vec![kv("k")]),
+            AgentResponse::new("t").kv_items(vec![kv("k")]).items(vec![vec![Value::Int(1)]], &["a"]),
+            AgentResponse::new("status")
+                .status(StatusResponse::new("tool", "desc", vec![]))
+                .kv_items(vec![kv("extra")]),
+        ] {
+            assert!(!r.is_error(), "valid sugar composition failed: {}", r.render(OutputFormat::Text));
+            let names: Vec<&str> = r.sections.iter().map(Section::name).collect();
+            let unique: std::collections::HashSet<&str> = names.iter().copied().collect();
+            assert_eq!(names.len(), unique.len(), "section names must be distinct: {names:?}");
+        }
+    }
+
+    #[test]
+    fn budget_truncated_is_true_when_any_toon_cell_was_cut() {
+        let r = AgentResponse::new("t")
+            .truncate_cells_at(10)
+            .items(vec![vec![Value::from("x".repeat(50))]], &["c"])
+            .budget(BudgetSummary::new().tokens_used(42));
+        let text = r.render(OutputFormat::Text);
+        assert!(text.contains("truncated[1]{row,field,removed}:"), "cell must be cut: {text}");
+        assert!(
+            text.contains("budget:\n  tokensUsed: 42\n  truncated: true"),
+            "budget text must report truncated: true: {text}"
+        );
+        let json = r.render(OutputFormat::Json);
+        assert!(
+            json.contains("\"budget\":{\"tokensUsed\":42,\"truncated\":true}"),
+            "budget JSON must report truncated: true: {json}"
+        );
+    }
 
     #[test]
     fn capacity_violations_are_toon_validation_errors_on_every_surface() {

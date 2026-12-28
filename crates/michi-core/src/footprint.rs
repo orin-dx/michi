@@ -132,22 +132,12 @@ const fn i64_digits(n: i64) -> usize {
 }
 
 /// Upper bound on bytes `json::push_kv_value` writes for `KvValue::Float(f, decimals)`.
-fn json_kv_float_bound(f: f64, decimals: u8) -> usize {
+fn json_kv_float_bound(f: f64, _decimals: u8) -> usize {
     if !f.is_finite() {
         4 // "null"
-    } else if decimals == KvValue::FULL_PRECISION {
-        MAX_PUSH_F64_BYTES
     } else {
-        let abs = f.abs();
-        let int_digits = if abs < 1.0 {
-            1
-        } else if abs < 1e20 {
-            21
-        } else {
-            310
-        };
-        // optional '-' + int_digits + optional '.' + decimals
-        2usize.saturating_add(int_digits).saturating_add(usize::from(decimals))
+        // `json::push_kv_value` delegates to `toon::push_f64` after rounding, matching TOON's canonical form.
+        MAX_PUSH_F64_BYTES
     }
 }
 
@@ -792,6 +782,7 @@ impl FootprintTracker {
                 }
             }
             SectionBody::Kv(items) => {
+                self.max_root_key = self.max_root_key.max(name_cost);
                 held = held.saturating_add(items.len().saturating_mul(size_of::<KvItem>()));
                 // `,"kind":"kv","items":[` (22) + items + `]` (1)
                 let mut kv_json = 23usize;

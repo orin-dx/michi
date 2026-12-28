@@ -1,6 +1,6 @@
 use compact_str::CompactString;
 
-use super::escape::{escape_key, escape_value, push_f64};
+use super::escape::{push_escaped_key, push_escaped_value, push_f64};
 
 /// A single cell value in a TOON row.
 ///
@@ -190,10 +190,10 @@ fn push_cell(out: &mut String, cell: &Value, max_cell_len: usize) -> Option<usiz
     match cell {
         Value::Str(s) => {
             if let Some((cut, removed)) = cut_cell(s, max_cell_len) {
-                out.push_str(&escape_value(&cut));
+                push_escaped_value(out, &cut);
                 return Some(removed);
             }
-            out.push_str(&escape_value(s));
+            push_escaped_value(out, s);
         }
         Value::Int(n) => {
             let _ = write!(out, "{n}");
@@ -219,12 +219,12 @@ fn push_list(out: &mut String, opts: &crate::toon::ListRef<'_>) -> Vec<(usize, u
     use std::fmt::Write as _;
     let mut cut = Vec::new();
     if opts.rows.is_empty() {
-        out.push_str(&escape_key(opts.type_name));
+        push_escaped_key(out, opts.type_name);
         out.push_str(": []\n");
         return cut;
     }
     if opts.fields.is_empty() {
-        out.push_str(&escape_key(opts.type_name));
+        push_escaped_key(out, opts.type_name);
         let _ = writeln!(out, "[{}]:", opts.rows.len());
         for _ in opts.rows {
             out.push_str("  -\n");

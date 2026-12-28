@@ -11,24 +11,7 @@ use crate::toon::Value;
 
 /// Append `s` as a JSON string: quoted, with `"`, `\` and every control character below U+0020 escaped.
 pub(crate) fn push_str(out: &mut String, s: &str) {
-    out.push('"');
-    for ch in s.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            other if u32::from(other) < 0x20 => {
-                let code = u32::from(other);
-                out.push_str("\\u00");
-                out.push(char::from_digit(code >> 4, 16).unwrap_or('0'));
-                out.push(char::from_digit(code & 0xf, 16).unwrap_or('0'));
-            }
-            other => out.push(other),
-        }
-    }
-    out.push('"');
+    crate::toon::push_escaped_quoted(out, s);
 }
 
 /// Append `true` or `false`.
@@ -69,22 +52,10 @@ pub(crate) fn push_kv_value(out: &mut String, value: &KvValue) {
         KvValue::Int(n) => {
             let _ = write!(out, "{n}");
         }
-        KvValue::Float(f, decimals) => {
-            if !f.is_finite() {
-                out.push_str("null");
-            } else if *decimals == KvValue::FULL_PRECISION {
-                // TOON's canonical number form is also valid JSON (`1e-300`, `1e+21`), and padding to 255 places
-                // would round a smaller value to zero.
-                crate::toon::push_f64(out, *f);
-            } else {
-                let _ = write!(out, "{f:.*}", usize::from(*decimals));
-            }
-        }
+        KvValue::Float(f, decimals) => crate::toon::push_f64(out, crate::kv::round_to_decimals(*f, *decimals)),
         KvValue::Bool(b) => push_bool(out, *b),
         KvValue::Duration(d) => {
-            let mut secs = String::with_capacity(16);
-            let _ = write!(secs, "{:.1}s", d.as_secs_f64());
-            push_str(out, &secs);
+            let _ = write!(out, "\"{:.1}s\"", d.as_secs_f64());
         }
         KvValue::Missing => out.push_str("null"),
     }
@@ -166,6 +137,21 @@ mod tests {
         out.clear();
         push_recovery(&mut out, &RecoveryHint::new("t").reason("why"));
         assert_eq!(out, r#"{"tool":"t","params":{},"reason":"why"}"#);
+    }
+
+    #[test]
+    fn kv_floats_match_toon_canonical_form() {
+        for (f, decimals, expected) in
+            [(1.5, 3u8, "1.5"), (-0.001, 2, "0"), (1e300, 0, "1e+300"), (2.0, 2, "2"), (1e-7, 10, "1e-7")]
+        {
+            let v = KvValue::Float(f, decimals);
+            let mut json_out = String::new();
+            push_kv_value(&mut json_out, &v);
+            let mut toon_out = String::new();
+            crate::kv::push_kv_value(&mut toon_out, &v);
+            assert_eq!(json_out, expected, "JSON for Float({f}, {decimals})");
+            assert_eq!(json_out, toon_out, "JSON and TOON must agree for Float({f}, {decimals})");
+        }
     }
 
     #[cfg(feature = "serde")]

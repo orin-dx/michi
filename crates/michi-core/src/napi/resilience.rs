@@ -1,16 +1,25 @@
-//! Retry helpers (`parseRetryAfter`, `nextRetryDelay`, `isRetryableStatus`) and `truncate`: the exports that take
-//! scalars and so need no bounded conversion.
+//! Retry helpers (`parseRetryAfter`, `nextRetryDelay`, `isRetryableStatus`) and `truncate`.
 
+use napi::bindgen_prelude::Unknown;
 use napi_derive::napi;
 
+use super::input::{Budget, MAX_INPUT_BYTES, MAX_RETRY_AFTER_BYTES};
 use super::num::{JsCount, JsDelayMillis, JsHttpStatus, JsRetryCount, JsUnitInterval};
+
+fn parse_retry_after_str(header_value: &str) -> Option<f64> {
+    crate::resilience::parse_retry_after(header_value).map(|d| d.as_secs_f64())
+}
 
 /// Parse an RFC 9110 `Retry-After` header value into seconds: delay-seconds (saturating at `u64::MAX`) or an
 /// HTTP-date, where a past date (before 1970 too) is `0`. Returns `null` for a malformed value.
+///
+/// # Errors
+///
+/// Rejects a non-string `headerValue` or one over 256 UTF-8 bytes before copying it out of V8.
 #[napi(catch_unwind)]
-#[must_use]
-pub fn parse_retry_after(header_value: String) -> Option<f64> {
-    crate::resilience::parse_retry_after(&header_value).map(|d| d.as_secs_f64())
+pub fn parse_retry_after(#[napi(ts_arg_type = "string")] header_value: Unknown<'_>) -> napi::Result<Option<f64>> {
+    let header_value = Budget::new().string(header_value, "headerValue", MAX_RETRY_AFTER_BYTES)?;
+    Ok(parse_retry_after_str(&header_value))
 }
 
 /// Calculate the next retry delay in milliseconds.
@@ -70,16 +79,8 @@ pub struct JsTruncated {
     pub was_truncated: bool,
 }
 
-/// Cut one free-text string to `maxChars` Unicode scalar values. Text that fits is returned unchanged; a longer text
-/// keeps its first `maxChars - 1` chars and ends in `…` (`maxChars` 0 returns an empty string). The cut is reported
-/// in `removed` and `wasTruncated`, never inside `content`, so the text cannot carry a message that data could
-/// imitate. Tell the agent how to get the rest through a hint you write yourself, for example
-/// `cut ${removed} of ${originalChars} chars; pass full=true`.
-#[napi(catch_unwind)]
-#[allow(clippy::needless_pass_by_value)] // napi-derive requires owned String for JS string params
-#[must_use]
-pub fn truncate(content: String, #[napi(ts_arg_type = "number")] max_chars: JsCount) -> JsTruncated {
-    let t = crate::truncate::truncate(&content, max_chars.get());
+fn truncate_str(content: &str, max_chars: JsCount) -> JsTruncated {
+    let t = crate::truncate::truncate(content, max_chars.get());
     // A JS string is far below 2^32 chars, so saturating never happens in practice; it keeps the cast panic-free.
     let to_u32 = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
     JsTruncated {
@@ -90,6 +91,25 @@ pub fn truncate(content: String, #[napi(ts_arg_type = "number")] max_chars: JsCo
     }
 }
 
+/// Cut one free-text string to `maxChars` Unicode scalar values. Text that fits is returned unchanged; a longer text
+/// keeps its first `maxChars - 1` chars and ends in `…` (`maxChars` 0 returns an empty string). The cut is reported
+/// in `removed` and `wasTruncated`, never inside `content`, so the text cannot carry a message that data could
+/// imitate. Tell the agent how to get the rest through a hint you write yourself, for example
+/// `cut ${removed} of ${originalChars} chars; pass full=true`.
+///
+/// # Errors
+///
+/// Rejects a non-string `content`, `content` over 16 MiB UTF-8 bytes (before copying out of V8), or an out-of-domain
+/// `maxChars`.
+#[napi(catch_unwind)]
+pub fn truncate(
+    #[napi(ts_arg_type = "string")] content: Unknown<'_>,
+    #[napi(ts_arg_type = "number")] max_chars: JsCount,
+) -> napi::Result<JsTruncated> {
+    let content = Budget::new().string(content, "content", MAX_INPUT_BYTES)?;
+    Ok(truncate_str(&content, max_chars))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,7 +118,7 @@ mod tests {
     fn truncate_basic() {
         let max = JsCount::try_from(100.0).expect("100 is a valid count");
         assert_eq!(
-            truncate("hello".to_string(), max),
+            truncate_str("hello", max),
             JsTruncated { content: "hello".to_string(), original_chars: 5, removed: 0, was_truncated: false }
         );
     }
@@ -107,7 +127,7 @@ mod tests {
     fn truncate_reports_the_cut_outside_the_text() {
         let max = JsCount::try_from(40.0).expect("40 is a valid count");
         assert_eq!(
-            truncate("a".repeat(100), max),
+            truncate_str(&"a".repeat(100), max),
             JsTruncated {
                 content: format!("{}…", "a".repeat(39)),
                 original_chars: 100,
@@ -119,6 +139,6 @@ mod tests {
 
     #[test]
     fn parse_retry_after_returns_none_for_unparsable_input() {
-        assert_eq!(parse_retry_after("not-a-number-or-date".to_string()), None);
+        assert_eq!(parse_retry_after_str("not-a-number-or-date"), None);
     }
 }

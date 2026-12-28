@@ -71,16 +71,15 @@ impl KvValue {
 /// form; `Duration` is the string `{secs:.1}s`; `Missing` is `null`.
 pub(crate) fn push_kv_value(out: &mut String, value: &KvValue) {
     match value {
-        KvValue::Text(s) => out.push_str(&crate::toon::escape_value(s)),
+        KvValue::Text(s) => crate::toon::push_escaped_value(out, s),
         KvValue::Int(n) => {
             let _ = write!(out, "{n}");
         }
         KvValue::Float(f, decimals) => crate::toon::push_f64(out, round_to_decimals(*f, *decimals)),
         KvValue::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
         KvValue::Duration(d) => {
-            let mut secs = String::with_capacity(16);
-            let _ = write!(secs, "{:.1}s", d.as_secs_f64());
-            out.push_str(&crate::toon::escape_value(&secs));
+            // `{:.1}s` always starts with an ASCII digit and ends with `s`, so it never needs TOON quoting.
+            let _ = write!(out, "{:.1}s", d.as_secs_f64());
         }
         KvValue::Missing => out.push_str("null"),
     }
@@ -116,7 +115,7 @@ pub(crate) fn exact_decimals(f: f64) -> u8 {
 
 /// `f` rounded to `decimals` fractional digits by the correctly rounded decimal formatting of `{f:.decimals}`.
 /// Non-finite values, and every value at [`KvValue::FULL_PRECISION`], pass through unchanged.
-fn round_to_decimals(f: f64, decimals: u8) -> f64 {
+pub(crate) fn round_to_decimals(f: f64, decimals: u8) -> f64 {
     if !f.is_finite() || decimals == KvValue::FULL_PRECISION {
         return f;
     }
@@ -163,7 +162,7 @@ pub(crate) fn push_kv_line(out: &mut String, key: &str, value: &KvValue) {
     if !out.is_empty() && !out.ends_with('\n') {
         out.push('\n');
     }
-    out.push_str(&crate::toon::escape_key(key));
+    crate::toon::push_escaped_key(out, key);
     out.push_str(": ");
     push_kv_value(out, value);
 }

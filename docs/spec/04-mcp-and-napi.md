@@ -1,6 +1,6 @@
 # MCP and the NAPI/npm Boundary
 
-> Written against MCP spec revision **2025-11-25**, and the conformance test still checks against that revision (the pinned SDK, `@modelcontextprotocol/sdk` 1.32.2). Revision **2026-07-28** has since shipped and is now the current one on modelcontextprotocol.io; it replaces the `initialize` handshake with per-request version negotiation and `server/discover`. This doc has not been reviewed against it. `CallToolResult` itself is built the same way; check it against the new revision before claiming conformance with it.
+> Written against MCP spec revision **2025-11-25**, and the conformance test still checks against that revision (the pinned SDK, `@modelcontextprotocol/sdk` 1.32.3). Revision **2026-07-28** has since shipped and is now the current one on modelcontextprotocol.io; it replaces the `initialize` handshake with per-request version negotiation and `server/discover`. This doc has not been reviewed against it. `CallToolResult` itself is built the same way; check it against the new revision before claiming conformance with it.
 
 ## `mcp` module
 
@@ -39,7 +39,7 @@ impl JsonObject {
 Under the `serde` feature, `ContentBlock`/`CallToolResult` don't derive `Serialize`/`Deserialize` directly onto their Rust-shaped fields.
 
 - A naive derive would emit `is_error`/`structured_content` (snake_case) and a bare `audience` — neither valid MCP JSON.
-- Each type instead converts through a private `*Wire` struct (`serde(into = "...", from = "...")`) that:
+- Each type instead serializes through a borrowed private `*WireRef<'a>` struct (avoiding cloning `ContentBlock` text and audiences) and deserializes through a private `*Wire` struct (`serde(from = "...")`) that:
   - adds the `"type": "text"` discriminator
   - nests `audience` under `annotations`
   - renames fields to camelCase
@@ -59,7 +59,7 @@ The wire rules, for output and input:
 
 ### Conformance check
 
-`packages/michi-node/__test__/mcp-conformance.test.mjs` checks every `toCallToolResult()` shape against the official MCP TypeScript SDK's own schema (`CallToolResultSchema` from `@modelcontextprotocol/sdk` 1.32.2, which implements MCP spec revision 2025-11-25). It runs in `pnpm test` and CI. The SDK is a dev dependency of the npm package only; no Rust crate depends on it.
+`packages/michi-node/__test__/mcp-conformance.test.mjs` checks every `toCallToolResult()` shape against the official MCP TypeScript SDK's own schema (`CallToolResultSchema` from `@modelcontextprotocol/sdk` 1.32.3, which implements MCP spec revision 2025-11-25). It runs in `pnpm test` and CI. The SDK is a dev dependency of the npm package only; no Rust crate depends on it.
 
 What that does and does not establish:
 
@@ -191,13 +191,13 @@ Any `#[napi]` function returning `napi::Result<T>` throws a JS `Error` on `Err`.
 
 `catch_unwind` does not stop a single call from blocking Node's event loop with a huge allocation, so every export that takes caller collections bounds the work before doing it. napi-derive converts a typed parameter such as `Vec<Vec<JsToonValue>>` or `String` in full before the export's body runs; a check in the body comes too late (a rejected 100,001 × 100 `rows` array cost 3.4 s and 2.6 GiB that way, and 10k × 10 cells sharing one 100 KB JS string were copied out once per cell, ~10 GB). These exports therefore take untyped napi values and convert them incrementally (`crates/michi-core/src/napi/input.rs`):
 
-- `renderToon`, `renderHints`, `appendHints`, `renderRecovery`, `renderKv`, `renderGithubAnnotation`, and `AgentResponse.items` / `kvItems` / `error` / `partialSuccess` / `pipeline` / `status` / `alreadyDone`. An input has the same limits wherever it is accepted.
+- Every string-taking export — including `renderToon`, `renderHints`, `appendHints`, `renderRecovery`, `renderKv`, `renderGithubAnnotation`, `parseRetryAfter`, `truncate`, `new AgentResponse(typeName)`, and `AgentResponse.items` / `kvItems` / `error` / `partialSuccess` / `pipeline` / `status` / `alreadyDone` / `hint` / `recoveryHint` / `truncationHint` / `humanContent` / `renderFor` — converts string arguments through `input::Budget::string` (`crates/michi-core/src/napi/input.rs`), rejecting oversize strings by their O(1) UTF-16 length before copying them out of V8. An input has the same limits wherever it is accepted.
 - Array lengths are checked first: at most 100,000 rows, 1,000 fields, values per row, KV items or status items, 10,000 hints, 10,000 `AgentResponse.error` causes, and 10,000 entries in each of `AgentResponse.partialSuccess`' `completed`, `failed` and `skipped` and `AgentResponse.pipeline`'s `steps`. For rows, every row's length is read and summed before any cell is converted.
-- Then each value is converted against a per-call budget: at most **1,000,000 cells** and **16 MiB of string data** in all (see "Output size" below). A string's UTF-8 length is read, and charged, before it is copied, so a JS string referenced many times is counted every time it is used.
-- Per-string caps: **1 MiB** for a cell value (`strVal`), hint, error cause, recovery or failed-op `reason`, status `description`/`health`, error `message`, `summary` or pipeline step `name`; **4 KiB** for `typeName`, a field name, a KV or status key, `truncationHint`, a recovery `tool`, `toolName`, an error `code`, `operation`, a completed or skipped step id, and a pipeline step's `id`, `status` and `reason`. `appendHints`' `body` counts toward the 16 MiB budget only.
+- Then each value is converted against a per-call budget: at most **1,000,000 cells** and **16 MiB of string data** in all (see "Output size" below). A string's UTF-16 length is checked first; when `utf16_len * 3` already fits within both the per-string cap and the remaining call budget, `Budget::string` skips the extra UTF-8 length scan and charges the exact UTF-8 byte length after copying; near or over either cap it checks UTF-8 length before copying. A JS string referenced many times is counted every time it is used.
+- Per-string caps: **16 MiB** for `truncate`'s `content` and `appendHints`' `body`; **1 MiB** for a cell value (`strVal`), `hint`, `humanContent`, error cause, recovery or failed-op `reason`, status `description`/`health`, error `message`, `summary` or pipeline step `name`; **4 KiB** for `typeName`, a field name, a KV or status key, `truncationHint`, a recovery `tool`, `toolName`, an error `code`, `operation`, a completed or skipped step id, and a pipeline step's `id`, `status` and `reason`; **256 bytes** for `parseRetryAfter`'s `headerValue`; and **16 bytes** for `AgentResponse.renderFor`'s `audience`.
 - Errors keep the usual wording: `rows length 100001 exceeds maximum of 100000`, `cell count 1000100 exceeds maximum of 1000000`, `input byte total 16777226 exceeds maximum of 16777216`, `strVal byte length 1200000 exceeds maximum of 1048576`. A string whose UTF-16 length already exceeds the cap is rejected without scanning it, reported as `byte length (at least N)`.
 - Only the payload a cell's `type` names is read (`strVal` for `"str"`, `floatVal` and `decimalsVal` for `"float"`, …). As before, an object field set to `null` is a wrong-typed value, not an absent one.
-- The single-string `AgentResponse` members (the constructor's `typeName`, `hint`, `recoveryHint`, `truncationHint`, `humanContent`) keep plain `string` parameters, since napi copies their one argument exactly once; they reject a value over the caps after the copy: 4 KiB for `typeName`, a recovery `tool` and `truncationHint`, 1 MiB for a hint, a recovery `reason` and `humanContent`. `AgentResponse.hint`/`recoveryHint` also keep their cumulative 10,000-call caps.
+- `AgentResponse.hint` and `AgentResponse.recoveryHint` also enforce cumulative 10,000-call caps before reading their string arguments.
 - **Response memory and render caps (`AgentResponse`):** instead of maintaining a parallel byte model at the NAPI boundary, every mutation on `AgentResponse` updates `michi-core`'s own `Footprint` (`crates/michi-core/src/footprint.rs`), which tracks held memory and conservative per-surface rendered byte upper bounds (`renderText`, `renderJson`, `renderHintsOnly`, `renderFor`, `toCallToolResult`) directly from the same data and escaping rules the writers use. A mutation is accepted only when both caps hold:
   - **Held memory**, at most **32 MiB** (`33_554_432` bytes): owned strings plus collection and struct storage (`Vec<Section>`, rows, cells, KV items, hints, causes, recovery hints, `humanContent`, `truncationHint`). Exceeding it throws `response would hold N bytes, maximum 33554432` and leaves the builder unchanged.
   - **Rendered output**, at most **256 MiB** (`268_435_456` bytes, half of V8's `2^29 - 24` string ceiling) on every render surface: counts exact worst-case TOON and JSON escaping (including double escaping of `body` inside JSON), every `truncated` row's repeated field name and multi-section `section` name, `totalCount` table repeats, validation-error fallbacks, floats and durations. Exceeding it throws `response would render up to N bytes, maximum 268435456` and leaves the builder unchanged.
@@ -261,7 +261,6 @@ The first published release was 0.3.1 (0.3.0 was never published). The four pack
 This is auto-generated, never hand-written — `napi build` regenerates it from the `#[napi]` attributes in `crates/michi-core/src/napi.rs` every time.
 
 - Object types export without a prefix: `ToonValue`, `ToonOptions`, `KvItem`, `RecoveryHint`, `StatusItem`, `FailedOp`, `CompletedOp`, `SkippedOp`, `PipelineStep`, `ContentBlock`, `Annotations`, `CallToolResult`, `Truncated`. Their Rust structs keep a `Js` prefix (`JsToonValue`, ...) and are renamed with `js_name`.
-- There's no unprefixed `ToonValue`/`CallToolResult`/etc. in the real output, whatever an older sketch of this section might have suggested.
 
 What's actually in `packages/michi-node/index.d.ts` today (rendering-domain surface; the resilience functions and `renderGithubAnnotation` follow further down):
 
@@ -481,7 +480,7 @@ export interface StatusItem {
   /** Component key. */
   key: string;
   value: ToonValue;
-  /** Health state: `"ok"`, `"degraded: <reason>"`, or `"error: <reason>"`. */
+  /** Health state: `"ok"`, `"degraded: <reason>"`, or `"error: <reason>"`; omitted renders `null` (matching Rust `StatusItem`). */
   health?: string;
 }
 

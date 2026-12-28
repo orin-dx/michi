@@ -17,34 +17,75 @@ pub fn escape_value(v: &str) -> Cow<'_, str> {
     }
 }
 
+/// Append `v` wrapped in double quotes with TOON 4.4 §7.1 / RFC 8259 escaping (`"` → `\"`, `\` → `\\`, LF → `\n`,
+/// CR → `\r`, HTAB → `\t`, any other U+0000..U+001F byte → `\u00xx`), copying unchanged runs as bulk slices.
+pub(crate) fn push_escaped_quoted(out: &mut String, v: &str) {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    out.push('"');
+    let bytes = v.as_bytes();
+    let mut start = 0;
+    for (i, &b) in bytes.iter().enumerate() {
+        let esc = match b {
+            b'"' => Some("\\\""),
+            b'\\' => Some("\\\\"),
+            b'\n' => Some("\\n"),
+            b'\r' => Some("\\r"),
+            b'\t' => Some("\\t"),
+            0..0x20 => None,
+            _ => continue,
+        };
+        if start < i {
+            out.push_str(&v[start..i]);
+        }
+        match esc {
+            Some(seq) => out.push_str(seq),
+            None => {
+                out.push_str("\\u00");
+                out.push(char::from(HEX[usize::from(b >> 4)]));
+                out.push(char::from(HEX[usize::from(b & 0xf)]));
+            }
+        }
+        start = i + 1;
+    }
+    if start < v.len() {
+        out.push_str(&v[start..]);
+    }
+    out.push('"');
+}
+
+/// Append a string value as a TOON token (TOON 4.4 §7.2) without intermediate allocation.
+pub(crate) fn push_escaped_value(out: &mut String, v: &str) {
+    if needs_quotes(v) {
+        push_escaped_quoted(out, v);
+    } else {
+        out.push_str(v);
+    }
+}
+
+/// Append an object key or header field name as a TOON token (TOON 4.4 §7.3) without intermediate allocation.
+pub(crate) fn push_escaped_key(out: &mut String, k: &str) {
+    if is_unquoted_key(k) {
+        out.push_str(k);
+    } else {
+        push_escaped_quoted(out, k);
+    }
+}
+
 /// Wrap a string in double quotes unconditionally, escaping it per TOON 4.4 §7.1: `\` → `\\`, `"` → `\"`, LF → `\n`,
 /// CR → `\r`, HTAB → `\t`, any other U+0000..U+001F control → `\u00xx` (lowercase hex). Everything else, including
 /// DEL, C1 controls and supplementary-plane characters, is written as literal UTF-8.
 #[must_use]
 pub fn escape_value_quoted(v: &str) -> String {
     let mut out = String::with_capacity(v.len() + 8);
-    out.push('"');
-    for ch in v.chars() {
-        match ch {
-            '"' | '\\' => {
-                out.push('\\');
-                out.push(ch);
-            }
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if u32::from(c) < 0x20 => {
-                const HEX: &[u8; 16] = b"0123456789abcdef";
-                let code = u32::from(c);
-                out.push_str("\\u00");
-                out.push(char::from(HEX[(code >> 4) as usize]));
-                out.push(char::from(HEX[(code & 0xf) as usize]));
-            }
-            _ => out.push(ch),
-        }
-    }
-    out.push('"');
+    push_escaped_quoted(&mut out, v);
     out
+}
+
+/// Whether `k` matches TOON 4.4 §7.3's unquoted-key pattern `^[A-Za-z_][A-Za-z0-9_.]*$`.
+fn is_unquoted_key(k: &str) -> bool {
+    let bytes = k.as_bytes();
+    matches!(bytes.first(), Some(&b) if b.is_ascii_alphabetic() || b == b'_')
+        && bytes[1..].iter().all(|&b| b.is_ascii_alphanumeric() || b == b'_' || b == b'.')
 }
 
 /// Encode an object key or header field name as a TOON token (TOON 4.4 §7.3).
@@ -54,10 +95,7 @@ pub fn escape_value_quoted(v: &str) -> String {
 /// name and the field names of a TOON header.
 #[must_use]
 pub fn escape_key(k: &str) -> Cow<'_, str> {
-    let mut chars = k.chars();
-    let unquoted_form = matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
-    if unquoted_form {
+    if is_unquoted_key(k) {
         Cow::Borrowed(k)
     } else {
         Cow::Owned(escape_value_quoted(k))
@@ -66,11 +104,12 @@ pub fn escape_key(k: &str) -> Cow<'_, str> {
 
 /// The TOON 4.4 §7.2 quoting test for a non-root string value with the comma document delimiter.
 fn needs_quotes(s: &str) -> bool {
-    s.is_empty()
-        || s.starts_with([' ', '\t', '-', '#'])
-        || s.ends_with([' ', '\t'])
+    let bytes = s.as_bytes();
+    bytes.is_empty()
+        || matches!(bytes[0], b' ' | b'\t' | b'-' | b'#')
+        || matches!(bytes[bytes.len() - 1], b' ' | b'\t')
         || matches!(s, "true" | "false" | "null")
-        || s.chars().any(|c| matches!(c, ':' | '"' | '\\' | '[' | ']' | '{' | '}' | ',') || u32::from(c) < 0x20)
+        || bytes.iter().any(|&b| matches!(b, b':' | b'"' | b'\\' | b'[' | b']' | b'{' | b'}' | b',') || b < 0x20)
         || is_numeric_like(s)
 }
 
