@@ -542,7 +542,7 @@ pub enum UnknownCause { Timeout, Gateway, Cancelled, Interrupted, StepFailed }
 #[non_exhaustive]
 pub enum SkipReason { PrerequisiteFailed, Cancelled }
 #[non_exhaustive]
-pub enum NotRunReason { CircuitOpen, Unverified, StartNotRecorded }
+pub enum NotRunReason { CircuitOpen, Unverified, StartNotRecorded, DeadlinePassed }
 impl StepStatus {
     pub fn label(&self) -> &'static str;          // "pending", …, "outcome_unknown", "not_run", "panicked"
     pub fn reason(&self) -> Option<&'static str>; // "timeout", "prerequisite_failed", "circuit_open", …

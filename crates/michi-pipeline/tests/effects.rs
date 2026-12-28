@@ -543,7 +543,7 @@ async fn precheck_does_not_invoke_step_run_after_deadline_expires() {
     let record = execute(&p, rid("r1"), &ExecOptions::new().attempt_timeout(Duration::from_secs(5))).await;
     assert_eq!(calls.load(Ordering::SeqCst), 0, "step.run must not be called past an expired deadline");
     let s = record.step(&sid("publish")).unwrap();
-    assert_eq!(s.status(), StepStatus::Failed);
+    assert_eq!(s.status(), StepStatus::NotRun(NotRunReason::DeadlinePassed));
     assert!(matches!(s.error(), Some(ExecutionError::DeadlinePassed { .. })), "{:?}", s.error());
 
     // Case 2: prior attempt failed retryably; retry precheck finishes at the deadline.
@@ -719,4 +719,28 @@ async fn durable_observer_skips_record_start_for_carried_over_steps_on_resume() 
         *observer.finishes.lock().unwrap(),
         [("a".to_string(), StepStatus::CompletedEarlier), ("b".to_string(), StepStatus::Completed)]
     );
+}
+
+#[tokio::test]
+async fn step_fn_composes_with_a_precheck() {
+    let runs = Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let step = |answer: Precheck| {
+        let runs = Arc::clone(&runs);
+        michi_pipeline::step_fn(move |_ctx| {
+            runs.fetch_add(1, Ordering::SeqCst);
+            async { Ok(()) }
+        })
+        .prechecked(move |_ctx| async move { Ok(answer) })
+    };
+    assert_eq!(michi_pipeline::Step::replay(&step(Precheck::Applied)), Replay::Prechecked);
+    let p = plan(vec![
+        exec("done", &[], step(Precheck::Applied)),
+        exec("todo", &[], step(Precheck::NotApplied)),
+        exec("unsure", &[], step(Precheck::Unknown)),
+    ]);
+    let record = execute(&p, rid("r1"), &ExecOptions::new()).await;
+    assert_eq!(record.step(&sid("done")).unwrap().status(), StepStatus::CompletedEarlier);
+    assert_eq!(record.step(&sid("todo")).unwrap().status(), StepStatus::Completed);
+    assert_eq!(record.step(&sid("unsure")).unwrap().status(), StepStatus::NotRun(NotRunReason::Unverified));
+    assert_eq!(runs.load(Ordering::SeqCst), 1, "only the not-applied step ran");
 }

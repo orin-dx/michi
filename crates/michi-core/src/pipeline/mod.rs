@@ -58,6 +58,9 @@ pub enum NotRunReason {
     Unverified,
     /// Its start could not be recorded durably, so it was not run. Rendered `start_not_recorded`.
     StartNotRecorded,
+    /// Its deadline (its deadline group's window, or its own deadline during a precheck) passed before it started, so
+    /// it was not run. Rendered `deadline_passed`.
+    DeadlinePassed,
 }
 
 /// Why a step's outcome is unknown.
@@ -110,6 +113,7 @@ impl StepStatus {
             Self::OutcomeUnknown(UnknownCause::StepFailed) => Some("step_failed"),
             Self::NotRun(NotRunReason::Unverified) => Some("unverified"),
             Self::NotRun(NotRunReason::StartNotRecorded) => Some("start_not_recorded"),
+            Self::NotRun(NotRunReason::DeadlinePassed) => Some("deadline_passed"),
             Self::Pending
             | Self::Running
             | Self::Completed
@@ -128,7 +132,7 @@ impl StepStatus {
     /// Every status with every reason, in declaration order. [`StepStatus::from_labels`] searches this list, so a
     /// label is parsed by the same table that [`label`](Self::label) and [`reason`](Self::reason) write; a unit test
     /// names every variant without a wildcard, so a new one fails to compile there until it is listed here.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Pending,
         Self::Running,
         Self::Completed,
@@ -144,6 +148,7 @@ impl StepStatus {
         Self::NotRun(NotRunReason::CircuitOpen),
         Self::NotRun(NotRunReason::Unverified),
         Self::NotRun(NotRunReason::StartNotRecorded),
+        Self::NotRun(NotRunReason::DeadlinePassed),
         Self::Panicked,
     ];
 
@@ -367,7 +372,8 @@ mod tests {
             T::NotRun(N::CircuitOpen) => 12,
             T::NotRun(N::Unverified) => 13,
             T::NotRun(N::StartNotRecorded) => 14,
-            T::Panicked => 15,
+            T::NotRun(N::DeadlinePassed) => 15,
+            T::Panicked => 16,
         }
     }
 

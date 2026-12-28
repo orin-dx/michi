@@ -73,12 +73,12 @@ struct GroupDeadline {
     opened_window: bool,
 }
 
-/// The outcome of a step whose deadline group window ended before it was invoked. One message for both places this
-/// is found: at dispatch, and after its durable start is saved.
+/// The outcome of a step whose deadline group window ended before it was invoked: `NotRun(DeadlinePassed)`, since
+/// nothing ran. One message for both places this is found: at dispatch, and after its durable start is saved.
 fn deadline_passed_outcome(length: Duration, key: &str) -> Outcome {
     let message = format!("the {}ms window of deadline group {key} ended before the step started", millis(length));
     Outcome {
-        status: StepStatus::Failed,
+        status: StepStatus::NotRun(NotRunReason::DeadlinePassed),
         reason: Some(format!("{message}, so it was not run")),
         error: Some(ExecutionError::DeadlinePassed { message }),
     }
@@ -367,7 +367,7 @@ impl<'a> Scheduler<'a> {
         self.window_of[i].is_some_and(|w| self.windows[w].closed_at(Instant::now()))
     }
 
-    /// Step `i`'s deadline group window ended before it could be dispatched: it ends `Failed` with
+    /// Step `i`'s deadline group window ended before it could be dispatched: it ends `NotRun(DeadlinePassed)` with
     /// [`ExecutionError::DeadlinePassed`] without being invoked, and counts as a failure (its dependents are skipped,
     /// and fail-fast stops the run).
     fn deadline_passed(&mut self, i: usize) {
@@ -826,7 +826,7 @@ async fn run_step(job: Job) -> Outcome {
                     None => {
                         let message = format!("{deadline_name} reached during precheck, before the step started");
                         return Outcome {
-                            status: StepStatus::Failed,
+                            status: StepStatus::NotRun(NotRunReason::DeadlinePassed),
                             reason: Some(format!("{message}, so it was not run")),
                             error: Some(ExecutionError::DeadlinePassed { message }),
                         };

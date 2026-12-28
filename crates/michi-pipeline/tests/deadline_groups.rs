@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use common::*;
 use michi_pipeline::{
-    execute, resume, step_fn, Effect, ExecOptions, ExecStep, ExecutionError, FailurePolicy, Mode, ReplayClass,
-    ResumeOptions, RunOutcome, SkipReason, StepStatus,
+    execute, resume, step_fn, Effect, ExecOptions, ExecStep, ExecutionError, FailurePolicy, Mode, NotRunReason,
+    ReplayClass, ResumeOptions, RunOutcome, SkipReason, StepStatus,
 };
 
 fn parallel(cap: usize) -> Mode {
@@ -71,7 +71,7 @@ async fn a_member_ready_after_the_window_closed_is_not_started() {
     let opts = ExecOptions::new().mode(parallel(4)).group_deadline("verify", ms(100));
     let record = execute(&p, rid("r"), &opts).await;
     assert_eq!(status(&record, "early"), StepStatus::Completed);
-    assert_eq!(status(&record, "late"), StepStatus::Failed);
+    assert_eq!(status(&record, "late"), StepStatus::NotRun(NotRunReason::DeadlinePassed));
     assert_eq!(late_calls.load(Ordering::SeqCst), 0, "late was never invoked");
     assert!(!log.starts().contains(&"late".to_string()));
     let late_record = record.step(&sid("late")).unwrap();
@@ -178,7 +178,7 @@ async fn a_step_waiting_for_its_concurrency_key_past_the_window_is_not_started()
         .no_retry_budget();
     let record = execute(&p, rid("r"), &opts).await;
     assert_eq!(elapsed(&record, "a"), Some(50));
-    assert_eq!(status(&record, "b"), StepStatus::Failed);
+    assert_eq!(status(&record, "b"), StepStatus::NotRun(NotRunReason::DeadlinePassed));
     assert_eq!(log.starts(), ["a"], "b got the slot only after the window closed, so it did not start");
 }
 
@@ -193,7 +193,7 @@ async fn under_fail_fast_a_closed_window_stops_the_run() {
     ]);
     let opts = ExecOptions::new().mode(parallel(1)).group_deadline("g", ms(50)).failure_policy(FailurePolicy::FailFast);
     let record = execute(&p, rid("r"), &opts).await;
-    assert_eq!(status(&record, "late"), StepStatus::Failed);
+    assert_eq!(status(&record, "late"), StepStatus::NotRun(NotRunReason::DeadlinePassed));
     assert_eq!(status(&record, "other"), StepStatus::Skipped(SkipReason::Cancelled));
 }
 
@@ -226,6 +226,6 @@ async fn zero_group_window_with_durable_starts_still_gives_first_step_its_one_mi
     assert_eq!(first_calls.load(Ordering::SeqCst), 1, "first step gets its 1 ms attempt");
     assert_eq!(status(&record, "first"), StepStatus::Completed);
     assert_eq!(second_calls.load(Ordering::SeqCst), 0, "second step does not run");
-    assert_eq!(status(&record, "second"), StepStatus::Failed);
+    assert_eq!(status(&record, "second"), StepStatus::NotRun(NotRunReason::DeadlinePassed));
     assert!(matches!(record.step(&sid("second")).unwrap().error(), Some(ExecutionError::DeadlinePassed { .. })));
 }

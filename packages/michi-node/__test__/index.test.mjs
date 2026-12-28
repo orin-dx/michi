@@ -1273,6 +1273,7 @@ void describe('AgentResponse.pipeline', () => {
       ['not_run', 'circuit_open'],
       ['not_run', 'unverified'],
       ['not_run', 'start_not_recorded'],
+      ['not_run', 'deadline_passed'],
     ]
     for (const [status, reason] of cases) {
       const out = pipeline([{ id: 's', name: 'n', status, reason }])

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use michi_pipeline::{
     execute, step_fn, CancellationToken, DurableObserver, ExecOptions, ExecStep, ExecutionError, FailurePolicy, Mode,
-    Plan, RunId, RunRecord, SkipReason, StepId, StepObserver, StepRecord, StepStatus,
+    NotRunReason, Plan, RunId, RunRecord, SkipReason, StepId, StepObserver, StepRecord, StepStatus,
 };
 use tokio::sync::oneshot;
 
@@ -160,7 +160,7 @@ async fn a_group_window_that_ends_during_the_save_fails_the_step_without_running
     let record = execute(&plan, RunId::try_new("races").expect("valid id"), &opts).await;
     driver.await.expect("driver");
 
-    assert_eq!(status(&record, "victim"), StepStatus::Failed);
+    assert_eq!(status(&record, "victim"), StepStatus::NotRun(NotRunReason::DeadlinePassed));
     let victim = step(&record, "victim");
     assert!(matches!(victim.error(), Some(ExecutionError::DeadlinePassed { .. })), "got {:?}", victim.error());
     assert!(!ran.load(Ordering::SeqCst), "a step whose window ended during its save was still invoked");
@@ -222,7 +222,7 @@ async fn a_step_whose_window_ends_during_its_save_has_no_start_time() {
     driver.await.expect("driver");
 
     let victim = step(&record, "victim");
-    assert_eq!(victim.status(), StepStatus::Failed);
+    assert_eq!(victim.status(), StepStatus::NotRun(NotRunReason::DeadlinePassed));
     assert_eq!(victim.started_at(), None);
     assert_eq!(victim.elapsed(), None);
 }

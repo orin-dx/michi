@@ -256,6 +256,6 @@ async fn an_expired_waiting_step_wakes_the_next_waiting_step_in_the_same_concurr
     let record = execute(&p, rid("r"), &opts).await;
     assert_eq!(status(&record, "opener"), StepStatus::Completed);
     assert_eq!(status(&record, "a"), StepStatus::Completed);
-    assert_eq!(status(&record, "b"), StepStatus::Failed);
+    assert_eq!(status(&record, "b"), StepStatus::NotRun(NotRunReason::DeadlinePassed));
     assert_eq!(status(&record, "c"), StepStatus::Completed, "c must be woken after b fails on a closed window");
 }

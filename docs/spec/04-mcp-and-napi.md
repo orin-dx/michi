@@ -533,6 +533,7 @@ export interface PipelineStep {
     | "circuit_open"
     | "unverified"
     | "start_not_recorded"
+    | "deadline_passed"
     | null;
 }
 ```
