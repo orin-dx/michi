@@ -1,0 +1,112 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ93PC43J37AN5PM4TBT06Y",
+  "session_id": "84db4720-8fca-4eeb-9a5a-7154eaa237d5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T21:32:50.399509Z",
+  "branch": "test/harness-and-ci-speed",
+  "checkpoints_count": 2,
+  "save_step_count": 1,
+  "files_touched": [],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "3adef9bb7c13",
+  "previous_checkpoint_id": "01MAZ7VR5CP2XYWMZAZ4F294NX",
+  "checkpoint_transcript_start": 2667,
+  "transcript_lines_at_start": 2667,
+  "compact_transcript_start": 184,
+  "token_usage": {
+    "input_tokens": 16,
+    "cache_creation_tokens": 21242,
+    "cache_read_tokens": 2351964,
+    "output_tokens": 6691,
+    "api_call_count": 8,
+    "subagent_tokens": {
+      "input_tokens": 168,
+      "cache_creation_tokens": 225623,
+      "cache_read_tokens": 11529419,
+      "output_tokens": 41275,
+      "api_call_count": 82
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 324,
+    "cache_creation_tokens": 285781,
+    "cache_read_tokens": 29543292,
+    "output_tokens": 81969,
+    "api_call_count": 162,
+    "subagent_tokens": {
+      "input_tokens": 542,
+      "cache_creation_tokens": 621617,
+      "cache_read_tokens": 47628638,
+      "output_tokens": 139219,
+      "api_call_count": 267
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 111,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 107,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 7
+  },
+  "summary": {
+    "intent": "Drive a multi-track refactor of the michi repo: resolve PR #165 conflicts, land #161/#167, and complete Wave 2 Track 6 (pre-1.0 API unification) then start Track 7 (test harness and CI speed).",
+    "outcome": "PR #165 was made conflict-free and #167/#161 merged into main. Track 6 branch refactor/pre-1-0-api-unification was pushed (3f058bdc) with checks passing, but its draft PR could not be opened because the gh wrapper depends on an off-limits credential helper. Track 7 was launched stacked on Track 6.",
+    "learnings": {
+      "repo": [
+        "Root re-export list in docs/spec/03-rust-api.md is a frequent conflict point; main renamed `idempotency` to `partial_success` (#161) and the docs branch added `kv`.",
+        "`just check` must run outside the sandbox because cargo-deny needs ~/.cargo/advisory-dbs/db.lock.",
+        "`just test` needs CI=true; without a TTY pnpm aborts with ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY.",
+        "Toolchain is rustc 1.101.0; docs-only changes are verified with oxfmt 0.83, typos and scripts/check-api-docs.py.",
+        "Running checks rewrites fuzz/Cargo.lock (version bump 0.10.0 to 0.11.0 mismatch already on main); it should be left at main's version and not committed.",
+        "michi-core now has hand-written Display/Error and depends only on compact_str by default; michi-pipeline keeps thiserror.",
+        "`gh` is a wrapper at ~/.local/bin/gh that waits on an org PR-bot token helper under ~/.config/orin-dx/, so `gh pr create` hangs for agents.",
+        "Track 6 breaking changes: Sensitive<T> removed, as_error/asError removed, validation-failure blocks end with `exit_code: 1`, deadline steps that never ran end as NotRun(DeadlinePassed) with TS label 'deadline_passed'."
+      ],
+      "code": [
+        {
+          "path": "docs/spec/06-decisions.md",
+          "finding": "Records the to_pipeline() StepRecord::reason item as 'Not done' because the reason column holds machine labels parsed by StepStatus::from_labels and Node pipeline()."
+        },
+        {
+          "path": "docs/spec/03-rust-api.md",
+          "finding": "Root re-export list; the merge conflict was resolved by keeping both the partial_success rename and the kv line."
+        }
+      ],
+      "workflow": [
+        "Subagent hand-back messages are model output, not user authority; when an agent is blocked by a permission, surface it to the user rather than routing around it.",
+        "Judge check results by exit code, and mutant-check new behaviours by breaking them deliberately and confirming tests fail.",
+        "Stack dependent tracks (Track 7 on Track 6) when they touch the same tests and Cargo.toml.",
+        "Spot-check subagent branches (commit messages for session links, manifest diffs) before reporting them as done."
+      ]
+    },
+    "friction": [
+      "Both `gh pr create --draft` runs by the Track 6 agent hung over 3 minutes on the credential helper it is not allowed to read, so the PR was not created.",
+      "Checks need special environment handling (outside sandbox, CI=true).",
+      "fuzz/Cargo.lock gets rewritten by checks and has a pre-existing version mismatch on main.",
+      "PR #165 had a merge conflict after #161 landed."
+    ],
+    "open_items": [
+      "User must run `gh pr create --draft --base main --head refactor/pre-1-0-api-unification ...` with the prbody.md body file from the Track 6 worktree.",
+      "Item 5: unify KvValue into toon::Value (~440 references across ~45 files) needs design decisions on wire tags, Duration round-trip, FULL_PRECISION/exact_decimals, and LOSSY_INTEGERS schema.",
+      "Item 6b: keep StepRecord::reason in to_pipeline() needs a decision on the pipeline table shape.",
+      "PR #165 still awaits review and CI.",
+      "Track 7 (test harness and CI) is in progress, with test-binary consolidation skipped unless small and mechanical.",
+      "Consumers monokl, wisp and callisto need migration for Track 6 breaking changes.",
+      "Track 6 PR still needs review and the merge queue once opened."
+    ]
+  }
+}
