@@ -95,3 +95,22 @@ fn reporting_a_cycle_is_linear() {
         },
     );
 }
+
+#[test]
+fn reporting_many_small_cycles_is_linear() {
+    assert_linear(
+        "many small cycles",
+        500,
+        |n| {
+            (0..n)
+                .flat_map(|i| {
+                    let (a, b) = (format!("a{i}"), format!("b{i}"));
+                    [(a.clone(), vec![b.clone()]), (b, vec![a])]
+                })
+                .collect()
+        },
+        |nodes| {
+            black_box(Dag::from_nodes(nodes.clone(), Order::Declaration).is_err());
+        },
+    );
+}

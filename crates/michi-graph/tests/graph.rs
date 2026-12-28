@@ -119,6 +119,17 @@ fn display_with_renders_keys_without_display() {
 }
 
 #[test]
+fn display_with_accepts_a_closure_borrowing_local_state() {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+    struct Id(u8);
+
+    let names: std::collections::BTreeMap<Id, String> = [(Id(1), "build".into()), (Id(2), "test".into())].into();
+    let err = Dag::from_nodes([(Id(1), vec![Id(2)]), (Id(2), vec![Id(1)])], Order::Key).expect_err("cycle");
+    let rendered = err.display_with(|id, f| f.write_str(names.get(id).map_or("?", String::as_str))).to_string();
+    assert_eq!(rendered, "dependency cycle: build depends on test, which depends on build");
+}
+
+#[test]
 fn order_is_topological_with_ties_broken_by_the_chosen_rule() {
     let nodes: &[(&str, &[&str])] = &[("c", &["a"]), ("a", &[]), ("b", &[]), ("d", &["c", "b"])];
     let declaration = dag(nodes, Order::Declaration);
@@ -255,6 +266,31 @@ fn graphs() -> impl Strategy<Value = Vec<Vec<usize>>> {
     (1usize..14).prop_flat_map(|n| proptest::collection::vec(proptest::collection::vec(0..n, 0..4), n))
 }
 
+type KindedGraphInput = (Vec<Vec<(usize, u8)>>, Vec<bool>, Vec<[bool; 3]>);
+
+/// A random kinded graph over `n` nodes: each node lists `(prerequisite, kind)` edges where `prerequisite == n`
+/// represents a dangling target outside the graph, plus per-node eligibility and per-(node, kind) satisfaction masks.
+fn kinded_graphs() -> impl Strategy<Value = KindedGraphInput> {
+    (1usize..12).prop_flat_map(|n| {
+        let adj = proptest::collection::vec(proptest::collection::vec((0..=n, 0u8..3), 0..5), n);
+        let eligible = proptest::collection::vec(any::<bool>(), n);
+        let sat = proptest::collection::vec(any::<[bool; 3]>(), n);
+        (adj, eligible, sat)
+    })
+}
+
+fn shuffled_names(n: usize, seed: u64) -> Vec<u32> {
+    let mut names: Vec<u32> = (0..n as u32).collect();
+    let mut s = seed | 1;
+    for i in (1..n).rev() {
+        s ^= s << 13;
+        s ^= s >> 7;
+        s ^= s << 17;
+        names.swap(i, (s % (i as u64 + 1)) as usize);
+    }
+    names
+}
+
 /// `reach[i][j]`: j is reachable from i by following prerequisites (one or more steps).
 fn reachability(adj: &[Vec<usize>]) -> Vec<Vec<bool>> {
     let n = adj.len();
@@ -291,15 +327,16 @@ fn build(adj: &[Vec<usize>], names: &[u32]) -> michi_graph::Graph<u32> {
 
 proptest! {
     #[test]
-    fn validation_matches_the_oracle(adj in graphs(), order_is_key in any::<bool>(), seed in any::<u64>()) {
+    fn validation_matches_the_oracle(
+        adj in graphs(),
+        order_is_key in any::<bool>(),
+        seed in any::<u64>(),
+        sat_bits in any::<u16>(),
+        elig_bits in any::<u16>(),
+    ) {
         let n = adj.len();
         // Keys are a shuffled permutation, so key order differs from declaration order.
-        let mut names: Vec<u32> = (0..n as u32).collect();
-        let mut s = seed | 1;
-        for i in (1..n).rev() {
-            s ^= s << 13; s ^= s >> 7; s ^= s << 17;
-            names.swap(i, (s % (i as u64 + 1)) as usize);
-        }
+        let names = shuffled_names(n, seed);
         let order = if order_is_key { Order::Key } else { Order::Declaration };
         let rank = |i: usize| if order_is_key { names[i] as usize } else { i };
         let reach = reachability(&adj);
@@ -319,7 +356,6 @@ proptest! {
         match build(&adj, &names).validate(order) {
             Ok(dag) => {
                 prop_assert!(self_dep.is_empty() && expected_cycles.is_empty());
-                let _ = reach;
                 // Topological validity and lexicographic minimality under the rank.
                 let pos: Vec<usize> = { let mut p = vec![0; n]; for (k, ix) in dag.order().iter().enumerate() { p[ix.index()] = k; } p };
                 for (i, deps) in adj.iter().enumerate() { for &p in deps { prop_assert!(pos[p] < pos[i]); } }
@@ -336,14 +372,35 @@ proptest! {
                     let want = adj[i].iter().map(|&p| layer[p] + 1).max().unwrap_or(0);
                     prop_assert_eq!(layer[i], want);
                 }
-                // Descendants match reachability.
+                // Ancestors and descendants match reachability, in rank order.
                 for i in 0..n {
-                    let got: BTreeSet<usize> = dag.descendants(&[ix_of(&dag, names[i])]).iter().map(|ix| ix.index()).collect();
-                    let want: BTreeSet<usize> = (0..n).filter(|&j| reach[j][i]).collect();
-                    prop_assert_eq!(got, want);
+                    let root = ix_of(&dag, names[i]);
+                    let got_ancestors: Vec<usize> = dag.ancestors(&[root]).iter().map(|ix| ix.index()).collect();
+                    let mut want_ancestors: Vec<usize> = (0..n).filter(|&j| reach[i][j]).collect();
+                    want_ancestors.sort_by_key(|&j| rank(j));
+                    prop_assert_eq!(got_ancestors, want_ancestors);
+
+                    let got_descendants: Vec<usize> = dag.descendants(&[root]).iter().map(|ix| ix.index()).collect();
+                    let mut want_descendants: Vec<usize> = (0..n).filter(|&j| reach[j][i]).collect();
+                    want_descendants.sort_by_key(|&j| rank(j));
+                    prop_assert_eq!(got_descendants, want_descendants);
                 }
+                // Ready set matches the brute-force oracle, in rank order.
+                let is_sat = |i: usize| ((sat_bits >> i) & 1) != 0;
+                let is_elig = |i: usize| ((elig_bits >> i) & 1) != 0;
+                let idx_of_key = |k: u32| names.iter().position(|&m| m == k).expect("known key");
+                let got_ready: Vec<usize> = dag
+                    .ready(|k| is_sat(idx_of_key(*k)), |k| is_elig(idx_of_key(*k)))
+                    .map(NodeIx::index)
+                    .collect();
+                let mut want_ready: Vec<usize> =
+                    (0..n).filter(|&i| is_elig(i) && adj[i].iter().all(|&p| is_sat(p))).collect();
+                want_ready.sort_by_key(|&i| rank(i));
+                prop_assert_eq!(got_ready, want_ready);
             }
             Err(v) => {
+                prop_assert!(!v.is_empty());
+                prop_assert_eq!(v.len(), v.as_slice().len());
                 let got_self: BTreeSet<u32> = v.iter().filter_map(|x| match x { Violation::SelfDependency { key } => Some(*key), _ => None }).collect();
                 prop_assert_eq!(got_self, self_dep.iter().map(|&i| names[i]).collect::<BTreeSet<_>>());
                 let got_cycles: BTreeSet<Vec<u32>> = v.iter().filter_map(|x| match x { Violation::Cycle(c) => Some(c.members().to_vec()), _ => None }).collect();
@@ -360,6 +417,175 @@ proptest! {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn kinded_filtered_validation_ready_by_edge_and_canonical_edges(
+        (raw_adj, eligible, sat) in kinded_graphs(),
+        keep_mask in 0u8..8,
+        order_is_key in any::<bool>(),
+        ignore_unknown in any::<bool>(),
+        seed in any::<u64>(),
+    ) {
+        let n = raw_adj.len();
+        let names = shuffled_names(n, seed);
+        let ghost = n as u32;
+        let order = if order_is_key { Order::Key } else { Order::Declaration };
+        let rank = |i: usize| if order_is_key { names[i] as usize } else { i };
+        let unknown = if ignore_unknown { UnknownTargets::Ignore } else { UnknownTargets::Error };
+        let keep_kind = |k: u8| (keep_mask & (1 << k)) != 0;
+
+        let build_kinded = |reverse: bool| {
+            let mut b = GraphBuilder::<u32, u8>::new();
+            let indices: Vec<usize> = if reverse { (0..n).rev().collect() } else { (0..n).collect() };
+            let mut decls = vec![None; n];
+            for &i in &indices {
+                decls[i] = Some(b.node(names[i]));
+            }
+            for &i in &indices {
+                let d = decls[i].expect("declared");
+                let edges: Box<dyn Iterator<Item = &(usize, u8)>> = if reverse {
+                    Box::new(raw_adj[i].iter().rev())
+                } else {
+                    Box::new(raw_adj[i].iter())
+                };
+                for &(p, kind) in edges {
+                    let target = if p < n { names[p] } else { ghost };
+                    b.depends_on(d, target, kind);
+                }
+            }
+            b.build(unknown)
+        };
+
+        let graph = build_kinded(false);
+
+        // Oracle over the edges the filter keeps.
+        let mut kept_resolved: Vec<BTreeSet<(usize, u8)>> = vec![BTreeSet::new(); n];
+        let mut kept_unknown: BTreeSet<u32> = BTreeSet::new();
+        for (i, edges) in raw_adj.iter().enumerate() {
+            for &(p, kind) in edges {
+                if !keep_kind(kind) {
+                    continue;
+                }
+                if p < n {
+                    kept_resolved[i].insert((p, kind));
+                } else if !ignore_unknown {
+                    kept_unknown.insert(names[i]);
+                }
+            }
+        }
+        let adj: Vec<Vec<usize>> = kept_resolved
+            .iter()
+            .map(|edges| edges.iter().map(|&(p, _)| p).collect::<BTreeSet<_>>().into_iter().collect())
+            .collect();
+        let reach = reachability(&adj);
+        let self_dep: BTreeSet<usize> = (0..n).filter(|&i| adj[i].contains(&i)).collect();
+        let no_self: Vec<Vec<usize>> =
+            adj.iter().enumerate().map(|(i, d)| d.iter().copied().filter(|&p| p != i).collect()).collect();
+        let r2 = reachability(&no_self);
+        let mut expected_cycles: BTreeSet<Vec<u32>> = BTreeSet::new();
+        for i in 0..n {
+            let mut comp: Vec<usize> = (0..n).filter(|&j| j == i || (r2[i][j] && r2[j][i])).collect();
+            if comp.len() > 1 {
+                comp.sort_by_key(|&j| rank(j));
+                expected_cycles.insert(comp.iter().map(|&j| names[j]).collect());
+            }
+        }
+
+        match graph.validate_filtered(|e| keep_kind(*e.kind), order) {
+            Ok(dag) => {
+                prop_assert!(kept_unknown.is_empty() && self_dep.is_empty() && expected_cycles.is_empty());
+
+                // `prerequisite_edges` lists every kept edge sorted by prerequisite rank then kind.
+                for i in 0..n {
+                    let ix = dag.index_of(&names[i]).expect("node");
+                    let got: Vec<(usize, u8)> =
+                        dag.prerequisite_edges(ix).iter().map(|&(p, k)| (p.index(), k)).collect();
+                    let mut want: Vec<(usize, u8)> = kept_resolved[i].iter().copied().collect();
+                    want.sort_by_key(|&(p, k)| (rank(p), k));
+                    prop_assert_eq!(got, want);
+                }
+
+                // `ready_by_edge` matches the per-edge oracle, in rank order.
+                let idx_of_key = |k: u32| names.iter().position(|&m| m == k).expect("known key");
+                let got_ready: Vec<usize> = dag
+                    .ready_by_edge(|p, k| sat[idx_of_key(*p)][*k as usize], |node| eligible[idx_of_key(*node)])
+                    .map(NodeIx::index)
+                    .collect();
+                let mut want_ready: Vec<usize> = (0..n)
+                    .filter(|&i| eligible[i] && kept_resolved[i].iter().all(|&(p, k)| sat[p][k as usize]))
+                    .collect();
+                want_ready.sort_by_key(|&i| rank(i));
+                prop_assert_eq!(got_ready, want_ready);
+
+                // `ancestors` over kept edges matches reachability.
+                for i in 0..n {
+                    let root = dag.index_of(&names[i]).expect("node");
+                    let got_ancestors: Vec<usize> = dag.ancestors(&[root]).iter().map(|ix| ix.index()).collect();
+                    let mut want_ancestors: Vec<usize> = (0..n).filter(|&j| reach[i][j]).collect();
+                    want_ancestors.sort_by_key(|&j| rank(j));
+                    prop_assert_eq!(got_ancestors, want_ancestors);
+                }
+
+                // `canonical_edges` matches the brute-force oracle (sorted by key, then (prerequisite key, kind))
+                // and is invariant under declaration order and `Order`.
+                let got_ce: Vec<(u32, Vec<(u32, u8)>)> = dag
+                    .canonical_edges()
+                    .map(|(&k, es)| (k, es.into_iter().map(|(&p, &kind)| (p, kind)).collect()))
+                    .collect();
+                let mut want_ce: Vec<(u32, Vec<(u32, u8)>)> = (0..n)
+                    .map(|i| {
+                        let mut es: Vec<(u32, u8)> =
+                            kept_resolved[i].iter().map(|&(p, k)| (names[p], k)).collect();
+                        es.sort_unstable();
+                        (names[i], es)
+                    })
+                    .collect();
+                want_ce.sort_by_key(|(k, _)| *k);
+                prop_assert_eq!(&got_ce, &want_ce);
+
+                let other_order = if order_is_key { Order::Declaration } else { Order::Key };
+                let reversed = build_kinded(true)
+                    .validate_filtered(|e| keep_kind(*e.kind), other_order)
+                    .expect("same edges are acyclic");
+                let rev_ce: Vec<(u32, Vec<(u32, u8)>)> = reversed
+                    .canonical_edges()
+                    .map(|(&k, es)| (k, es.into_iter().map(|(&p, &kind)| (p, kind)).collect()))
+                    .collect();
+                prop_assert_eq!(got_ce, rev_ce);
+            }
+            Err(v) => {
+                prop_assert!(!v.is_empty());
+                prop_assert_eq!(v.len(), v.as_slice().len());
+                let got_unknown: BTreeSet<u32> = v
+                    .iter()
+                    .filter_map(|x| match x {
+                        Violation::UnknownDependency { dependent, prerequisite } => {
+                            assert_eq!(*prerequisite, ghost);
+                            Some(*dependent)
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                prop_assert_eq!(got_unknown, kept_unknown);
+                let got_self: BTreeSet<u32> = v
+                    .iter()
+                    .filter_map(|x| match x {
+                        Violation::SelfDependency { key } => Some(*key),
+                        _ => None,
+                    })
+                    .collect();
+                prop_assert_eq!(got_self, self_dep.iter().map(|&i| names[i]).collect::<BTreeSet<_>>());
+                let got_cycles: BTreeSet<Vec<u32>> = v
+                    .iter()
+                    .filter_map(|x| match x {
+                        Violation::Cycle(c) => Some(c.members().to_vec()),
+                        _ => None,
+                    })
+                    .collect();
+                prop_assert_eq!(&got_cycles, &expected_cycles);
             }
         }
     }

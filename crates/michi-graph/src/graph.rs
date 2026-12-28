@@ -32,7 +32,8 @@ pub struct Dangling<K, E = ()> {
     pub(crate) seq: usize,
 }
 
-/// One declared edge as an edge filter sees it, including edges whose prerequisite no node has.
+/// One declared edge, as [`Graph::edges`] yields it or an edge filter sees it (including edges whose prerequisite no
+/// node has).
 #[non_exhaustive]
 #[derive(Debug)]
 pub struct EdgeRef<'a, K, E> {
@@ -117,6 +118,13 @@ impl<K: Ord + Clone, E: Ord> Graph<K, E> {
         Q: Ord + ?Sized,
     {
         lookup(&self.keys, &self.by_key, key).map(NodeIx)
+    }
+
+    /// Resolved edges (those whose prerequisite is a node in the graph, self-edges included), deduplicated per
+    /// `(dependent, prerequisite, kind)`, in declaration order. Edges whose prerequisite no node has are in
+    /// [`Graph::dangling`].
+    pub fn edges(&self) -> impl Iterator<Item = EdgeRef<'_, K, E>> + '_ {
+        self.edges.iter().filter_map(|e| self.edge_ref(e))
     }
 
     /// Edges whose prerequisite no node has, in declaration order.
@@ -371,7 +379,7 @@ impl<K: Ord + Clone, E: Ord> Graph<K, E> {
             .map(|e| (e.dependent, e.prerequisite, &e.kind))
             .collect();
         items.sort_by(|a, b| (a.0, rank(a.1), a.2).cmp(&(b.0, rank(b.1), b.2)));
-        let mut offsets = vec![0u32; n + 1];
+        let mut offsets = vec![0usize; n + 1];
         for &(d, _, _) in &items {
             if let Some(o) = offsets.get_mut(d as usize + 1) {
                 *o += 1;
@@ -390,13 +398,13 @@ impl<K: Ord + Clone, E: Ord> Graph<K, E> {
 /// Each node's kept prerequisite edges with their kinds, compressed like [`Csr`].
 #[derive(Debug, Clone)]
 pub(crate) struct EdgeKinds<E> {
-    offsets: Vec<u32>,
+    offsets: Vec<usize>,
     items: Vec<(NodeIx, E)>,
 }
 
 impl<E> EdgeKinds<E> {
     pub(crate) fn of(&self, i: usize) -> &[(NodeIx, E)] {
         let (Some(&start), Some(&end)) = (self.offsets.get(i), self.offsets.get(i + 1)) else { return &[] };
-        self.items.get(start as usize..end as usize).unwrap_or(&[])
+        self.items.get(start..end).unwrap_or(&[])
     }
 }

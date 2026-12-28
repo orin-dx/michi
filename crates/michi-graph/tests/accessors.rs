@@ -76,12 +76,42 @@ fn graph_lookups_and_duplicates() {
 }
 
 #[test]
+fn graph_edges_yields_resolved_edges_in_declaration_order() {
+    let empty = GraphBuilder::<&str, u8>::new().build(UnknownTargets::Error);
+    assert_eq!(empty.edges().count(), 0);
+
+    let mut b = GraphBuilder::<&str, u8>::new();
+    let a = b.node("a");
+    let c = b.node("c");
+    let dup = b.node("a");
+    b.depends_on(c, "a", 2)
+        .depends_on(a, "ghost", 1)
+        .depends_on(c, "a", 1)
+        .depends_on(c, "a", 2)
+        .depends_on(a, "a", 0)
+        .depends_on(dup, "c", 9);
+    let g = b.build(UnknownTargets::Ignore);
+
+    let a_ix = g.index_of("a").expect("a");
+    let c_ix = g.index_of("c").expect("c");
+    let edges: Vec<_> =
+        g.edges().map(|e| (*e.dependent, *e.prerequisite, *e.kind, e.dependent_ix, e.prerequisite_ix)).collect();
+    assert_eq!(
+        edges,
+        [("c", "a", 2, c_ix, Some(a_ix)), ("c", "a", 1, c_ix, Some(a_ix)), ("a", "a", 0, a_ix, Some(a_ix))]
+    );
+    assert_eq!(g.dangling().len(), 1, "dangling edges stay in `dangling`, not `edges`");
+}
+
+#[test]
 fn violations_read_as_one_sentence_per_problem() {
     let v = found(&[("a", &["ghost"]), ("b", &["b"]), ("a", &[]), ("c", &["d"]), ("d", &["c"])]);
     assert_eq!(
         v.to_string(),
         "duplicate node a; a depends on unknown node ghost; b depends on itself; dependency cycle: c depends on d, which depends on c"
     );
+    assert!(!v.is_empty());
+    assert_eq!(v.len(), 4);
     assert_eq!(v.as_slice().len(), 4);
     assert_eq!(v.iter().count(), 4);
     assert_eq!((&v).into_iter().count(), 4);

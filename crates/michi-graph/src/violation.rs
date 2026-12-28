@@ -130,6 +130,18 @@ impl<K> Violations<K> {
         Self { list }
     }
 
+    /// Number of violations. Always at least one.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.list.len()
+    }
+
+    /// Whether there are no violations. Always `false` for a [`Violations`] returned by validation.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.list.is_empty()
+    }
+
     /// The violations.
     #[must_use]
     pub fn as_slice(&self) -> &[Violation<K>] {
@@ -148,9 +160,9 @@ impl<K> Violations<K> {
     }
 
     /// Renders with `key` writing each key, for key types without `Display`.
-    pub fn display_with<F>(&self, key: F) -> impl fmt::Display + '_
+    pub fn display_with<'a, F>(&'a self, key: F) -> impl fmt::Display + 'a
     where
-        F: Fn(&K, &mut fmt::Formatter<'_>) -> fmt::Result + 'static,
+        F: Fn(&K, &mut fmt::Formatter<'_>) -> fmt::Result + 'a,
     {
         DisplayWith { violations: self, key }
     }
