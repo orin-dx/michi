@@ -1,0 +1,59 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ71EK14BR4D2RQ6D13FXPG",
+  "strategy": "manual-commit",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/core-wire-perf-and-napi-hardening.md",
+    "crates/michi-core/src/napi/response.rs",
+    "crates/michi-core/src/resilience.rs",
+    "crates/michi-core/src/response.rs",
+    "crates/michi-core/src/section.rs",
+    "crates/michi-core/src/status.rs",
+    "crates/michi-core/tests/root_keys.rs",
+    "crates/michi-core/tests/scaling.rs",
+    "docs/spec/03-rust-api.md",
+    "packages/michi-node/__test__/index.test.mjs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 58,
+    "cache_creation_tokens": 43092,
+    "cache_read_tokens": 7289592,
+    "output_tokens": 18824,
+    "api_call_count": 29,
+    "subagent_tokens": {
+      "input_tokens": 60,
+      "cache_creation_tokens": 39667,
+      "cache_read_tokens": 6294840,
+      "output_tokens": 17930,
+      "api_call_count": 30
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 72,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 68,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "c64be973183efb86c597b7c052f5c97324239eb2"
+  ]
+}

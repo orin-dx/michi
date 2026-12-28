@@ -1,0 +1,113 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ71EK14BR4D2RQ6D13FXPG",
+  "session_id": "84db4720-8fca-4eeb-9a5a-7154eaa237d5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T20:56:39.631139Z",
+  "checkpoints_count": 1,
+  "save_step_count": 4,
+  "files_touched": [
+    ".changeset/core-wire-perf-and-napi-hardening.md",
+    "crates/michi-core/src/napi/response.rs",
+    "crates/michi-core/src/resilience.rs",
+    "crates/michi-core/src/response.rs",
+    "crates/michi-core/src/section.rs",
+    "crates/michi-core/src/status.rs",
+    "crates/michi-core/tests/root_keys.rs",
+    "crates/michi-core/tests/scaling.rs",
+    "docs/spec/03-rust-api.md",
+    "packages/michi-node/__test__/index.test.mjs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "48cb6286338f",
+  "previous_checkpoint_id": "01MAZ6N34W9XYTC3J26JV9BGJX",
+  "checkpoint_transcript_start": 1841,
+  "transcript_lines_at_start": 1841,
+  "compact_transcript_start": 129,
+  "token_usage": {
+    "input_tokens": 58,
+    "cache_creation_tokens": 43092,
+    "cache_read_tokens": 7289592,
+    "output_tokens": 18824,
+    "api_call_count": 29,
+    "subagent_tokens": {
+      "input_tokens": 60,
+      "cache_creation_tokens": 39667,
+      "cache_read_tokens": 6294840,
+      "output_tokens": 17930,
+      "api_call_count": 30
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 274,
+    "cache_creation_tokens": 245728,
+    "cache_read_tokens": 22477217,
+    "output_tokens": 67423,
+    "api_call_count": 137,
+    "subagent_tokens": {
+      "input_tokens": 244,
+      "cache_creation_tokens": 285317,
+      "cache_read_tokens": 17896259,
+      "output_tokens": 58545,
+      "api_call_count": 121
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 72,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 68,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 4
+  },
+  "summary": {
+    "intent": "Address review findings on PR #167 (michi core wire perf and NAPI hardening) by fixing section-naming behavior for report sections, replacing the auto_named flag with a Label enum, and adding regression tests and docs.",
+    "outcome": "Implemented the Label enum and report-section naming/uniqueness fixes, routed NAPI status/already_done through the report-section commit, and added Rust and Node regression tests verified with mutation checks. Updated the changeset and API spec, and full `just check`, `just test` and `check-api-docs.py` passed (exit 0) before the fixes were committed and pushed.",
+    "learnings": {
+      "repo": [
+        "Repo uses `just check` and `just test` as full verification suites, plus `check-api-docs.py` for API doc consistency.",
+        "Building the NAPI addon modifies `fuzz/Cargo.lock` and pnpm files as side effects; these must be reverted before committing.",
+        "Clippy in this repo restricts HashMap usage; there is an existing allow pattern that must be followed rather than using HashMap freely.",
+        "Rust regression tests for root keys live in `crates/michi-core/tests/root_keys.rs` with scaling tests in `crates/michi-core/tests/scaling.rs`; Node tests are in `packages/michi-node/__test__/index.test.mjs`.",
+        "`StatusItem` should be constructed via `StatusItem::new`.",
+        "Section-name uniqueness rule is documented in the changeset (`.changeset/core-wire-perf-and-napi-hardening.md`) and `docs/spec/03-rust-api.md`.",
+        "Work is done in a worktree at `.claude/worktrees/pr167`; a Track 6 agent branched from the old #167 head and will need these fixes merged in."
+      ],
+      "code": [
+        {
+          "path": "crates/michi-core/src/section.rs",
+          "finding": "auto_named boolean flag replaced by a Label enum to track how section names were assigned."
+        },
+        {
+          "path": "crates/michi-core/src/napi/response.rs",
+          "finding": "NAPI status/already_done now route through the report-section commit path so naming and uniqueness are consistent."
+        }
+      ],
+      "workflow": [
+        "Mutation testing (deliberately breaking the fix, including a library-exemption mutant) was used to confirm both the Rust and Node regression tests actually catch the bug, then the code was restored and rechecked.",
+        "Running the long full suites in the background and waiting on the task notification let other work (docs, task updates) proceed in parallel.",
+        "Check for build side-effect files before committing and revert them to keep the commit clean."
+      ]
+    },
+    "friction": [
+      "Several clippy iterations were needed (placeholder fix, path qualification, HashMap allow pattern) before it was clean.",
+      "Tests initially failed to compile because of the wrong StatusItem constructor, requiring a lookup and rerun.",
+      "NAPI build dirtied fuzz/Cargo.lock and pnpm files, requiring manual reverts."
+    ],
+    "open_items": [
+      "Notify the Track 6 agent after the push so it merges the #167 fixes, since it branched from the old #167 head."
+    ]
+  }
+}
