@@ -333,7 +333,7 @@ mod tests {
             ],
             vec![],
         );
-        let tools: Vec<String> = ps.recovery_hints().into_iter().map(|r| r.tool).collect();
+        let tools: Vec<String> = ps.recovery_hints().into_iter().map(|r| r.tool().to_string()).collect();
         assert_eq!(tools, ["one", "five"]);
     }
 

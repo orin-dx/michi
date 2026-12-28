@@ -75,24 +75,14 @@ pub(crate) fn push_value(out: &mut String, v: &Value) {
     }
 }
 
-/// Append recovery parameters as a JSON object. A repeated key is written once, at its first position, with its last
-/// value -- what [`RecoveryHint::param`] would have produced -- so the object never holds a duplicate key.
+/// Append recovery parameters as a JSON object. [`RecoveryHint::param`] and deserialization guarantee unique keys in
+/// insertion order, so this writes them directly with no intermediate map.
 pub(crate) fn push_params(out: &mut String, params: &[(String, KvValue)]) {
     out.push('{');
-    // Each key's last value, then one pass in order writing a key the first time it is seen: O(P), not O(P²).
-    // Internal lookup state only; the output order comes from `params`.
-    #[allow(clippy::disallowed_types)]
-    let mut last: std::collections::HashMap<&str, &KvValue> = std::collections::HashMap::with_capacity(params.len());
-    for (k, v) in params {
-        last.insert(k.as_str(), v);
-    }
-    let mut first = true;
-    for (k, _) in params {
-        let Some(v) = last.remove(k.as_str()) else { continue };
-        if !first {
+    for (i, (k, v)) in params.iter().enumerate() {
+        if i > 0 {
             out.push(',');
         }
-        first = false;
         push_str(out, k);
         out.push(':');
         push_kv_value(out, v);
@@ -103,10 +93,10 @@ pub(crate) fn push_params(out: &mut String, params: &[(String, KvValue)]) {
 /// Append one recovery hint as `{"tool":…,"params":{…}}`, plus `"reason":…` only when it has one.
 pub(crate) fn push_recovery(out: &mut String, r: &RecoveryHint) {
     out.push_str("{\"tool\":");
-    push_str(out, &r.tool);
+    push_str(out, r.tool());
     out.push_str(",\"params\":");
-    push_params(out, &r.params);
-    if let Some(reason) = &r.reason {
+    push_params(out, r.params());
+    if let Some(reason) = r.get_reason() {
         out.push_str(",\"reason\":");
         push_str(out, reason);
     }

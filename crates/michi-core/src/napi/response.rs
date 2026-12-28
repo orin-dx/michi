@@ -257,7 +257,7 @@ impl JsAgentResponse {
     ) -> napi::Result<()> {
         let outcome = super::outcome::build_partial_success(completed, failed, skipped)?;
         let recoveries = outcome.recovery_hints();
-        let fields = crate::idempotency::FIELDS.map(String::from).to_vec();
+        let fields = crate::partial_success::FIELDS.map(String::from).to_vec();
         let section = crate::section::Section::toon(name, fields, outcome.rows());
         let mut next = self.tracker;
         next.add_section(&section);

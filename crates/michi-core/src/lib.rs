@@ -72,8 +72,6 @@ mod float_wire;
 pub(crate) mod footprint;
 /// Contextual usage hints (`help[]`).
 pub mod hints;
-/// Partial-success state for multi-step operations.
-pub mod idempotency;
 #[cfg(feature = "schemars")]
 mod int_schema;
 mod json;
@@ -85,6 +83,8 @@ pub mod mcp;
 #[cfg(feature = "napi")]
 #[cfg_attr(docsrs, doc(cfg(feature = "napi")))]
 pub mod napi;
+/// Partial-success state for multi-step operations.
+pub mod partial_success;
 /// Pipeline step definitions and run state.
 pub mod pipeline;
 /// Response-level provenance block.
@@ -115,9 +115,9 @@ pub use audience::Audience;
 pub use budget::BudgetSummary;
 pub use error::{DomainError, ErrorClass, ErrorCode, MAY_HAVE_TAKEN_EFFECT_HINT};
 pub use hints::{append_hints, render_hints, Hint};
-pub use idempotency::{CompletedOp, DuplicateOpIndex, FailedOp, PartialSuccess, SkippedOp};
 pub use kv::{render_kv, KvError, KvItem, KvValue};
 pub use mcp::{CallToolResult, ContentBlock, JsonObject, StructuredContentError};
+pub use partial_success::{CompletedOp, DuplicateOpIndex, FailedOp, PartialSuccess, SkippedOp};
 pub use provenance::{ProvenanceBlock, ProvenanceEntry};
 pub use recovery::{append_recovery, render_recovery, RecoveryHint};
 pub use response::{AgentResponse, OutputFormat};

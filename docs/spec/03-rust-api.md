@@ -10,7 +10,7 @@ pub use response::{AgentResponse, OutputFormat};
 pub use kv::{render_kv, KvError, KvItem, KvValue};
 pub use audience::Audience;
 pub use hints::{append_hints, render_hints, Hint};
-pub use idempotency::{CompletedOp, DuplicateOpIndex, FailedOp, PartialSuccess, SkippedOp};
+pub use partial_success::{CompletedOp, DuplicateOpIndex, FailedOp, PartialSuccess, SkippedOp};
 pub use mcp::{CallToolResult, ContentBlock, JsonObject, StructuredContentError};
 pub use recovery::{append_recovery, render_recovery, RecoveryHint};
 pub use status::{Health, StatusItem, StatusResponse};
@@ -135,7 +135,7 @@ pub fn list<T: serde::Serialize>(
 
 Items are serialized to JSON text and read back (so an `f32` field keeps its own shortest digits, `0.1` rather than `0.10000000149011612`) and must produce JSON objects (structs or maps). Non-object items and a reserved `type_name` (the same list `validate` rejects) return `Err(ToonError)`, and so does a key union wider than `MAX_FIELDS` or an `items.len() × fields` table larger than `MAX_CELLS` (checked before any row is built). A key missing from some items renders as `null` in those rows; nested arrays/objects become their compact JSON text, quoted.
 
-## Response Compositor (`error`, `response`, `idempotency`)
+## Response Compositor (`error`, `response`, `partial_success`)
 
 ### `DomainError`
 
@@ -398,7 +398,7 @@ Text order: the sections in call order, `budget:`, `provenance:`, `help[]`, `rec
 ### Idempotency
 
 ```rust
-// In michi_core::idempotency (also at the root: PartialSuccess, CompletedOp, SkippedOp, FailedOp, DuplicateOpIndex)
+// In michi_core::partial_success (also at the root: PartialSuccess, CompletedOp, SkippedOp, FailedOp, DuplicateOpIndex)
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompletedOp {
@@ -506,11 +506,14 @@ pub fn append_hints(out: &mut String, hints: &[Hint]);
 
 // michi_core::recovery
 #[non_exhaustive]
-pub struct RecoveryHint { pub tool: String, pub params: Vec<(String, KvValue)>, pub reason: Option<String> }
+pub struct RecoveryHint { /* private: tool, params, reason */ }
 impl RecoveryHint {
     pub fn new(tool: impl Into<String>) -> Self;
     pub fn param(self, key: impl Into<String>, value: KvValue) -> Self;
     pub fn reason(self, reason: impl Into<String>) -> Self;
+    pub fn tool(&self) -> &str;
+    pub fn params(&self) -> &[(String, KvValue)];
+    pub fn get_reason(&self) -> Option<&str>;
 }
 pub fn render_recovery(hints: &[RecoveryHint]) -> String;    // recovery[N]{tool,params,reason}:
 pub fn append_recovery(out: &mut String, hints: &[RecoveryHint]);

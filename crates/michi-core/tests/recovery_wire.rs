@@ -79,7 +79,7 @@ fn numbers_outside_i64_and_tiny_floats_keep_their_value() {
         (r#"{"tool":"t","params":{"x":5e-324}}"#, 5e-324),
     ] {
         let hint: RecoveryHint = serde_json::from_str(json).unwrap_or_else(|e| panic!("{json}: {e}"));
-        let KvValue::Float(f, _) = hint.params[0].1 else { panic!("{json} read as {:?}", hint.params[0].1) };
+        let KvValue::Float(f, _) = hint.params()[0].1 else { panic!("{json} read as {:?}", hint.params()[0].1) };
         assert_eq!(f.to_bits(), expected.to_bits(), "{json}");
     }
 }

@@ -24,7 +24,7 @@
 | `kv::render_kv()` | Single item as TOON `key: value` lines; no standard Rust equivalent |
 | `status::StatusResponse` | Typed P8 content-first orientation response |
 | `AgentResponse::already_done()` | Canonical already-done report, composed like every other outcome |
-| `idempotency::PartialSuccess` | General partial-success reporting with per-op recovery hints |
+| `partial_success::PartialSuccess` | General partial-success reporting with per-op recovery hints |
 | `resilience::IdempotencyKey` | Canonical key construction with stable hashing |
 | `AgentResponse` builder | One construction API across every consumer |
 | NAPI wrapper | Cross-language bridge — TypeScript authors never write Rust |
@@ -119,7 +119,7 @@ Until 1.0, any public item or rendered string can change in a minor release, and
 | The `schemars` feature | JSON Schemas for MCP `outputSchema`; no consumer yet |
 | `michi-pipeline`: `ExecutionError` variants, `StepObserver`, `DurableObserver`, `ExecOptions` defaults | Nothing runs pipelines yet |
 | `michi-pipeline` `serde` shape of `RunRecord` | Callers persist it, so any change is called out in the changeset and old records are reported, never misread |
-| `RecoveryHint.params` as a list of pairs | A representation choice that may become typed (`structured_content` became `Option<JsonObject>`) |
+| `RecoveryHint` parameter storage | Fields are now private (`tool()`, `params()`, `get_reason()`) so keys stay unique by construction; the getter slice shape may still evolve before 1.0 |
 | The rendered `exit_code: 1` line in error blocks | Constant today; kept as the CLI-facing seam |
 
 **What we try to hold still** (an intention, not a promise until 1.0): the TOON structure of each block (entry names, key order, quoting per TOON 4.4), the `ErrorCode` labels, and the reserved list type names (`totalCount`, `help`, `recovery`, `truncated`).
