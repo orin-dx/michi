@@ -921,6 +921,172 @@ fn push_section_json(out: &mut String, s: &Section) {
     out.push('}');
 }
 
+#[cfg(feature = "schemars")]
+mod wire_schema {
+    use super::AgentResponse;
+    use crate::budget::BudgetSummary;
+    use crate::provenance::ProvenanceBlock;
+    use crate::recovery::RecoveryHint;
+
+    /// Wire form of [`AgentResponse::render`] (`OutputFormat::Json`) and `to_call_tool_result().structured_content`,
+    /// used to publish MCP `outputSchema` via `schemars::schema_for!(AgentResponse)`.
+    #[derive(schemars::JsonSchema)]
+    #[schemars(rename = "AgentResponse")]
+    #[allow(dead_code)]
+    struct AgentResponseWire {
+        /// The TOON 4.4 document body before `help[]` and `recovery[]`.
+        body: String,
+        /// The leading error object (caller `DomainError` or validation failure), omitted when none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(schema_with = "error_schema")]
+        error: Option<ResponseErrorWire>,
+        /// Ordered response sections in typed JSON form, omitted when empty.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(schema_with = "sections_schema")]
+        sections: Option<Vec<SectionWire>>,
+        /// Response-level budget summary, omitted when unset.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(schema_with = "budget_schema")]
+        budget: Option<BudgetSummary>,
+        /// Response-level provenance block, omitted when unset.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[schemars(schema_with = "provenance_schema")]
+        provenance: Option<ProvenanceBlock>,
+        /// Contextual agent hints (`[]` when none).
+        hints: Vec<String>,
+        /// Structured recovery hints (`[]` when none).
+        recovery: Vec<RecoveryHint>,
+        /// Whether this response represents an error on every surface.
+        #[schemars(rename = "isError")]
+        is_error: bool,
+    }
+
+    /// The `error` object of a response's JSON (caller error or michi validation failure).
+    #[derive(schemars::JsonSchema)]
+    #[schemars(rename = "ResponseError")]
+    #[allow(dead_code)]
+    struct ResponseErrorWire {
+        /// Snake-case error code label (an `ErrorCode` label, or `"toon_validation_failed"` /
+        /// `"kv_validation_failed"`).
+        code: String,
+        /// Human-readable message.
+        message: String,
+        /// Underlying causes, outermost first (`[]` when none).
+        causes: Vec<String>,
+        /// Whether calling again is expected to help without repeating an effect.
+        retryable: bool,
+    }
+
+    /// One key-value entry inside a `"kind": "kv"` section.
+    #[derive(schemars::JsonSchema)]
+    #[schemars(rename = "KvSectionItem")]
+    #[allow(dead_code)]
+    struct KvSectionItemWire {
+        /// Field name.
+        key: String,
+        /// Scalar JSON value (`Duration` renders as a string, `Missing` and non-finite floats as `null`).
+        #[schemars(schema_with = "scalar_schema")]
+        value: serde_json::Value,
+    }
+
+    /// One section entry in `AgentResponse`'s JSON `sections` array, discriminated by `kind`.
+    #[derive(schemars::JsonSchema)]
+    #[schemars(rename = "ResponseSection")]
+    #[serde(tag = "kind", rename_all = "snake_case")]
+    #[allow(dead_code)]
+    enum SectionWire {
+        /// Tabular TOON list section.
+        #[serde(rename_all = "camelCase")]
+        Toon {
+            name: String,
+            fields: Vec<String>,
+            #[schemars(schema_with = "rows_schema")]
+            rows: Vec<Vec<serde_json::Value>>,
+            #[schemars(schema_with = "non_neg_int_schema")]
+            returned_count: u64,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            #[schemars(schema_with = "non_neg_int_schema")]
+            total_count: Option<u64>,
+            truncated: bool,
+        },
+        /// Key-value section.
+        #[serde(rename_all = "camelCase")]
+        Kv {
+            name: String,
+            items: Vec<KvSectionItemWire>,
+            #[schemars(schema_with = "non_neg_int_schema")]
+            returned_count: u64,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            #[schemars(schema_with = "non_neg_int_schema")]
+            total_count: Option<u64>,
+            truncated: bool,
+        },
+        /// Single-value text section.
+        #[serde(rename_all = "camelCase")]
+        Text {
+            name: String,
+            text: String,
+            #[schemars(schema_with = "non_neg_int_schema")]
+            returned_count: u64,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            #[schemars(schema_with = "non_neg_int_schema")]
+            total_count: Option<u64>,
+            truncated: bool,
+        },
+    }
+
+    fn error_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        generator.subschema_for::<ResponseErrorWire>()
+    }
+
+    fn sections_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        generator.subschema_for::<Vec<SectionWire>>()
+    }
+
+    fn budget_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        generator.subschema_for::<BudgetSummary>()
+    }
+
+    fn provenance_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        generator.subschema_for::<ProvenanceBlock>()
+    }
+
+    fn non_neg_int_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        crate::int_schema::u64(generator)
+    }
+
+    fn scalar_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({ "type": ["string", "number", "boolean", "null"] })
+    }
+
+    fn rows_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "type": "array",
+            "items": {
+                "type": "array",
+                "items": { "type": ["string", "number", "boolean", "null"] }
+            }
+        })
+    }
+
+    // The schema describes the JSON envelope `render(OutputFormat::Json)` and `to_call_tool_result().structured_content`
+    // emit, so MCP servers can publish `schemars::schema_for!(AgentResponse)` as a tool's `outputSchema`.
+    #[cfg_attr(docsrs, doc(cfg(feature = "schemars")))]
+    impl schemars::JsonSchema for AgentResponse {
+        fn schema_name() -> std::borrow::Cow<'static, str> {
+            AgentResponseWire::schema_name()
+        }
+
+        fn schema_id() -> std::borrow::Cow<'static, str> {
+            AgentResponseWire::schema_id()
+        }
+
+        fn json_schema(generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+            AgentResponseWire::json_schema(generator)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

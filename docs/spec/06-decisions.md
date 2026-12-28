@@ -813,7 +813,7 @@ Sections shipped next to the old single-body slots (`items()`, `kv_items()`, `Re
 - **JSON section shapes the spec left open:** `kind` is `toon`, `kv` or `text`; `kv` carries `items` as `{key, value}` objects, `text` carries `text`; `totalCount` is the declared value when set (text hides it unless it exceeds the count; superseded by "Response consistency": both follow one rule now); rows hold full values, not cell-capped ones. (Superseded: `items()` / `kv_items()` now add sections, which appear in `sections` too.)
 - **JSON stays hand-built** and `serde_json`-free in the default build.
 - **The strict test decoder** learned one-level nested objects (for `budget:` and `provenance:`) and stopped treating a row indented with U+2028 as a `#` comment line. That was a decoder bug, found by the new property test, not a renderer one.
-- **Not built:** the published `outputSchema` of spec 07 section 5 (the `schemars` derives exist), and spec 07 section 4 (`PartialSuccess` index), which lands in its own PR.
+- **Not built (at initial landing):** the published `outputSchema` of spec 07 section 5 (now shipped as `schemars::JsonSchema` on `AgentResponse`), and spec 07 section 4 (`PartialSuccess` index, shipped in 0.11).
 
 ### Resolved 2026-11-16 — Envelope facts have one source
 
