@@ -194,9 +194,25 @@ jobs:
             done < <(jq -r '[.operations[].id.package] | unique[]' "$intent")
           } | jq -s '{platformTargets: (map(.platformTargets) | add // {})}' > "$RUNNER_TEMP/matrix.json"
           # Callisto's hostRunner/useCross as given (aarch64 and musl Linux cross-compile with cargo-zigbuild on
-          # ubuntu-latest; both macOS targets build on macos-latest).
-          matrix=$(jq -c '[.platformTargets[] | select(.kind == "napi") | .targets[]] | unique_by(.artifactName)' \
+          # ubuntu-latest; both macOS targets build on macos-latest). Targets that share a host runner, cross setting
+          # and package build in one leg: both Apple targets then take one macOS runner instead of two, so a release
+          # no longer waits on a second macOS runner that may never come. A Linux runner builds one target per leg.
+          targets=$(jq -c '[.platformTargets[] | select(.kind == "napi") | .targets[]] | unique_by(.artifactName)' \
             "$RUNNER_TEMP/matrix.json")
+          matrix=$(jq -c '
+            group_by([.packageDir, .hostRunner, .useCross,
+              (if (.triple | endswith("-apple-darwin")) then "apple-darwin" else .triple end)])
+            | map({
+                name: (if length > 1 then "apple-darwin" else .[0].triple end),
+                triples: ([.[].triple] | join(" ")),
+                hostRunner: .[0].hostRunner,
+                useCross: .[0].useCross,
+                packageDir: .[0].packageDir
+              })' <<< "$targets")
+          if [[ $(jq '[.[].triples | split(" ")[]] | length' <<< "$matrix") != $(jq length <<< "$targets") ]]; then
+            echo "::error::grouping the napi targets into build legs lost or duplicated a target: $matrix"
+            exit 1
+          fi
           # pack-npm places one package's JS binding; a second addon needs per-package placement. A release with no
           # addon skips the build and placement entirely (the fixed group always includes the npm package today).
           napi_dirs=$(jq -c '[.[].packageDir] | unique' <<< "$matrix")
@@ -228,7 +244,7 @@ jobs:
   # Runs project code (build scripts, the napi CLI) with no registry credential and no OIDC token: the attest job signs
   # what it uploads.
   build:
-    name: Build ${{ matrix.triple }}
+    name: Build ${{ matrix.name }}
     needs: [release-candidate, plan]
     # An empty matrix is an error in GitHub Actions, so a release without an addon skips the job instead.
     if: needs.plan.outputs.has_napi == 'true'
@@ -240,7 +256,7 @@ jobs:
     permissions:
       contents: read
     env:
-      TRIPLE: ${{ matrix.triple }}
+      TRIPLES: ${{ matrix.triples }}
       USE_CROSS: ${{ matrix.useCross }}
     defaults:
       run:
@@ -251,8 +267,11 @@ jobs:
           ref: ${{ needs.release-candidate.outputs.release_source_sha }}
           persist-credentials: false
 
-      - name: Install the Rust target
-        run: rustup target add "$TRIPLE"
+      - name: Install the Rust targets
+        run: |
+          set -euo pipefail
+          read -ra triples <<< "$TRIPLES"
+          rustup target add "${triples[@]}"
 
       # Known gap: this composite runs moonrepo/setup-toolchain@v0 (floating tag, pinned only by the composite's own
       # SHA), which downloads and runs the proto and moon install scripts from moonrepo/moon's master branch
@@ -284,18 +303,26 @@ jobs:
         with:
           tool: cargo-zigbuild
 
-      # --output-dir keeps the checkout clean; napi writes the .node file and
-      # the generated index.js/index.d.ts there.
-      - name: Build the napi addon
+      # --output-dir keeps the checkout clean; napi writes each target's .node file (named per platform, so targets
+      # don't collide) and the generated index.js/index.d.ts there. Every target generates the same loader.
+      - name: Build the napi addons
         run: |
           set -euo pipefail
-          args=(--release --target "$TRIPLE" --output-dir "$RUNNER_TEMP/napi-out")
-          if [[ "$USE_CROSS" == true ]]; then args+=(--cross-compile); fi
-          pnpm build "${args[@]}"
+          read -ra triples <<< "$TRIPLES"
+          for triple in "${triples[@]}"; do
+            args=(--release --target "$triple" --output-dir "$RUNNER_TEMP/napi-out")
+            if [[ "$USE_CROSS" == true ]]; then args+=(--cross-compile); fi
+            pnpm build "${args[@]}"
+          done
+          count=$(find "$RUNNER_TEMP/napi-out" -maxdepth 1 -name '*.node' | wc -l)
+          if [[ "$count" -ne ${#triples[@]} ]]; then
+            echo "::error::expected ${#triples[@]} .node files for $TRIPLES, found $count"
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: napi-${{ matrix.artifactName }}
+          name: napi-${{ matrix.name }}
           path: ${{ runner.temp }}/napi-out/*.node
           if-no-files-found: error
           retention-days: 7
@@ -303,7 +330,7 @@ jobs:
       # index.js and index.d.ts are gitignored build outputs the npm package ships.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: binding-${{ matrix.artifactName }}
+          name: binding-${{ matrix.name }}
           path: |
             ${{ runner.temp }}/napi-out/index.js
             ${{ runner.temp }}/napi-out/index.d.ts
