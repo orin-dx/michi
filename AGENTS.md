@@ -47,7 +47,7 @@
 - `packages/michi-node/` — thin NAPI cdylib shim (`publish = false`), npm package name `@orin-dx/michi`; the exports themselves live in `crates/michi-core/src/napi/` (module root `napi.rs`) behind michi-core's `napi` feature and are re-exported via `pub use michi_core::napi::*;`
 - Published crates: `michi-core`, `michi-pipeline` and `michi-graph`. There is no `michi` crate (the name on crates.io belongs to an unrelated project)
 - Feature flags (on `michi-core`): `napi`, `serde` (opt-in Serialize/Deserialize + `toon::list()`), `schemars`, `miette`. Execution layers (`pipeline`, `fuzzy`, `cache`, `cli`) land as separate crates, never as features here — `michi-pipeline` shipped this way (see above); `fuzzy`/`cache`/`cli` are not built anywhere. See `docs/spec/01-overview-and-setup.md`'s Cargo.toml section for the current split.
-- See `docs/spec/06-decisions.md` and `docs/adr/README.md` for decisions (`docs/superpowers/` is historical)
+- See `docs/spec/06-decisions.md` and `docs/adr/README.md` for decisions
 - See `docs/spec/` for full module API reference
 
 ## Module guide
