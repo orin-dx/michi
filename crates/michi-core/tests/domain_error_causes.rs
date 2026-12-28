@@ -281,3 +281,27 @@ fn from_error_with_causes_is_from_error_plus_the_chain() {
     assert!(plain.causes().is_empty());
     assert_eq!(causes(&full), ["io error", "permission denied"]);
 }
+
+#[test]
+fn from_error_with_causes_redacts_bearer_and_json_password_in_nested_sources() {
+    #[derive(Debug, thiserror::Error)]
+    #[error(r#"body {{"user":"alice","password":"super-secret-password"}}"#)]
+    struct JsonBody;
+
+    #[derive(Debug, thiserror::Error)]
+    #[error("rejected header BEARER  eyJhbGciOiJIUzI1NiJ9.secret.sig")]
+    struct AuthHeader(#[source] JsonBody);
+
+    #[derive(Debug, thiserror::Error)]
+    #[error("request failed")]
+    struct Outer(#[source] AuthHeader);
+
+    let e = DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &Outer(AuthHeader(JsonBody)));
+    assert_eq!(causes(&e), ["rejected header BEARER  [REDACTED]", r#"body {"user":"alice","password":"[REDACTED]"}"#]);
+    let text = e.render(OutputFormat::Text);
+    let json = e.render(OutputFormat::Json);
+    for secret in ["eyJhbGciOiJIUzI1NiJ9.secret.sig", "super-secret-password"] {
+        assert!(!text.contains(secret), "leaked in text: {text}");
+        assert!(!json.contains(secret), "leaked in json: {json}");
+    }
+}
