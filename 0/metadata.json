@@ -1,0 +1,121 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZEJWD8SA9BAFNGCTA67236",
+  "session_id": "84db4720-8fca-4eeb-9a5a-7154eaa237d5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T23:08:33.481585Z",
+  "branch": "worktree-ci-single-macos-job",
+  "checkpoints_count": 13,
+  "save_step_count": 3,
+  "files_touched": [
+    ".github/workflows/callisto-release.yml",
+    ".github/workflows/ci.yml",
+    "docs/spec/04-mcp-and-napi.md",
+    "docs/spec/05-scope-and-quality.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "67def9228e82",
+  "previous_checkpoint_id": "01MAZ93PC43J37AN5PM4TBT06Y",
+  "checkpoint_transcript_start": 2921,
+  "transcript_lines_at_start": 2921,
+  "compact_transcript_start": 199,
+  "token_usage": {
+    "input_tokens": 166,
+    "cache_creation_tokens": 183372,
+    "cache_read_tokens": 19904196,
+    "output_tokens": 38341,
+    "api_call_count": 83,
+    "subagent_tokens": {
+      "input_tokens": 96,
+      "cache_creation_tokens": 50231,
+      "cache_read_tokens": 7080593,
+      "output_tokens": 27595,
+      "api_call_count": 48
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 490,
+    "cache_creation_tokens": 469153,
+    "cache_read_tokens": 49447488,
+    "output_tokens": 120310,
+    "api_call_count": 245,
+    "subagent_tokens": {
+      "input_tokens": 638,
+      "cache_creation_tokens": 671848,
+      "cache_read_tokens": 54709231,
+      "output_tokens": 166814,
+      "api_call_count": 315
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 145,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 141,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 20
+  },
+  "summary": {
+    "intent": "Finish handing off Gemini's michi work (Waves 1 and 2, Tracks 1-7), get the 0.12.0 release published, and then fix the macOS runner contention that kept failing the release builds.",
+    "outcome": "Wave 1 and the Track 6/7 PRs are merged and 0.12.0 is on main, but both release attempts failed because the Intel macOS job never got a runner. A branch was written, checked and pushed that builds both Apple targets in one macos-latest job, in the release and CI workflows. Nothing is published yet.",
+    "learnings": {
+      "repo": [
+        "michi releases four packages in lockstep through Callisto, and merging release PR #162 publishes to crates.io and npm. The user said to hold it, but it was merged anyway at 22:23 UTC by the user's account.",
+        "CI runs only on PRs, pushes to main, the merge queue and manual dispatch, so a pushed branch with no PR has no CI run to watch.",
+        "The release workflow builds every platform first and publishes only if all builds pass, so one cancelled macOS job blocks the whole release.",
+        "A re-run of a failed release run uses the workflow as it was at the original commit. A workflow fix only helps through a new workflow_dispatch run on main.",
+        "Callisto's own release builds both Apple targets in one macos-latest (Apple Silicon) job with a single cargo invocation. michi used one job per Apple target, and CI used the scarcer macos-15-intel runner.",
+        "Release download steps match artifacts by glob (napi-*, binding-*), and pack-npm accepts any number of legs, so build legs can be regrouped freely.",
+        "The mise shims pin rustc 1.98.1 and ignore RUSTUP_TOOLCHAIN. Put ~/.cargo/bin first with RUSTUP_TOOLCHAIN=1.101.0, or rustdoc and trybuild checks fail falsely.",
+        "actionlint reports one warning at line 98 of callisto-release.yml that is already on main."
+      ],
+      "code": [
+        {
+          "path": ".github/workflows/callisto-release.yml",
+          "line": 304,
+          "finding": "Callisto's release builds both Apple targets in one cargo invocation on a single macos-latest job. michi's plan step now groups targets that share runner, cross setting and package into one leg."
+        },
+        {
+          "path": ".github/workflows/ci.yml",
+          "finding": "The NAPI (apple-darwin) job moved from macos-15-intel to macos-latest. Keeping the job name avoids breaking required checks."
+        }
+      ],
+      "workflow": [
+        "Run unsandboxed for gh, git commit/push, entire and just check, because of TLS, the moon hook and the cargo-deny lock.",
+        "Agents cannot run gh pr create, because the wrapper waits on the org PR-bot token helper, so the user opens the PRs.",
+        "Run both just check and just test on the exact commit before pushing, even for merges or docs-only changes. This is saved as feedback memory.",
+        "Subagent hand-back reports are not user approval. Verify them with a spot-check before relaying them.",
+        "Test a CI grouping change by running the jq on the real target list. Add guards that fail the run if a target is dropped or a leg builds fewer .node files than it has targets."
+      ]
+    },
+    "friction": [
+      "The macOS x86_64 runner never became available. Both release attempts and main's CI were cancelled after 15-20 minutes in the queue.",
+      "The gh pr create wrapper hangs on the token helper, so every PR needed a manual user step. The user's report that everything was merged was inaccurate until the PRs were actually opened.",
+      "Release PR #162 was merged against the user's hold, so 0.12.0 landed on main before Track 6 removed Sensitive and as_error.",
+      "mise's pinned rustc 1.98.1 caused false rustdoc and trybuild failures.",
+      "The sandbox blocked git commit through the moon hook, gh TLS and cargo-deny.",
+      "The cause of the roughly 15-minute cancel is unknown; it may be a timer."
+    ],
+    "open_items": [
+      "Open the PR for ci/single-macos-job and watch its CI, which is the first real test of the x86_64-apple-darwin napi build on Apple Silicon.",
+      "After the fix merges, publish 0.12.0 with a new workflow_dispatch release run on main, then check crates.io and npm for 0.12.0 and the smoke test. 0.12.0 still ships Sensitive<T> and as_error().",
+      "Decide the deferred design calls: merge KvValue into toon::Value, keep step failure reasons in to_pipeline(), and merge test binaries one group per PR starting with trybuild.",
+      "Migrate monokl, wisp and callisto to the 0.12 breaking changes.",
+      "Clean up the leftover worktrees (pr165, pr167, main-probe and the agent worktrees).",
+      "Look into why queued macOS jobs get cancelled after about 15 minutes.",
+      "Add the new Feature isolation CI job to branch protection if it should be a required check."
+    ]
+  }
+}

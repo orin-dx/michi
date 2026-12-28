@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZEJWD8SA9BAFNGCTA67236",
+  "strategy": "manual-commit",
+  "branch": "worktree-ci-single-macos-job",
+  "checkpoints_count": 13,
+  "files_touched": [
+    ".github/workflows/callisto-release.yml",
+    ".github/workflows/ci.yml",
+    "docs/spec/04-mcp-and-napi.md",
+    "docs/spec/05-scope-and-quality.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 166,
+    "cache_creation_tokens": 183372,
+    "cache_read_tokens": 19904196,
+    "output_tokens": 38341,
+    "api_call_count": 83,
+    "subagent_tokens": {
+      "input_tokens": 96,
+      "cache_creation_tokens": 50231,
+      "cache_read_tokens": 7080593,
+      "output_tokens": 27595,
+      "api_call_count": 48
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 145,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 141,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "e58408ce6dc52aee040b5317ed726b24aa231ad0"
+  ]
+}
