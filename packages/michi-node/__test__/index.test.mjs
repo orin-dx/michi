@@ -1310,6 +1310,33 @@ void describe('output size at the render cap', () => {
   const MAX_RENDER = 256 * 1024 * 1024
   const mib = 1_048_576
 
+  const copySlice = (s, start, end) => Buffer.from(s.slice(start, end), 'utf8').toString('utf8')
+
+  const checkFormats = (r) => {
+    let textLen = 0
+    let textHead = ''
+    let textTail = ''
+    {
+      const text = r.renderText()
+      assert.ok(text.length <= MAX_RENDER, `text is ${text.length} chars`)
+      assert.ok(text.length < V8_MAX_STRING)
+      textLen = text.length
+      // Copy out short slices so V8 SlicedString does not retain the ~220 MiB parent string across renderJson / toCallToolResult.
+      textHead = copySlice(text, 0, 128)
+      textTail = copySlice(text, text.length - 128, text.length)
+    }
+    {
+      const json = r.renderJson()
+      assert.ok(json.length <= MAX_RENDER, `json is ${json.length} chars`)
+      assert.ok(json.length < V8_MAX_STRING)
+    }
+    const result = r.toCallToolResult()
+    assert.strictEqual(result.content[0].text.length, textLen)
+    assert.strictEqual(copySlice(result.content[0].text, 0, 128), textHead)
+    assert.strictEqual(copySlice(result.content[0].text, result.content[0].text.length - 128, result.content[0].text.length), textTail)
+    return Object.keys(result.structuredContent)
+  }
+
   void it('renders the largest accepted control-character response in every format, or rejects it up front', () => {
     const control = '\u0001'.repeat(mib)
     const r = new AgentResponse('t')
@@ -1325,15 +1352,7 @@ void describe('output size at the render cap', () => {
     )
     // 19 x 1 MiB control values render to 19 * 13 MiB = 247 MiB JSON; the 20th would hit 260 MiB > 256 MiB.
     assert.strictEqual(accepted, 19)
-
-    const text = r.renderText()
-    const json = r.renderJson()
-    const result = r.toCallToolResult()
-    assert.ok(text.length <= MAX_RENDER, `text is ${text.length} chars`)
-    assert.ok(json.length <= MAX_RENDER, `json is ${json.length} chars`)
-    assert.ok(Math.max(text.length, json.length) < V8_MAX_STRING)
-    assert.strictEqual(result.content[0].text, text)
-    assert.deepStrictEqual(Object.keys(result.structuredContent), ['body', 'sections', 'hints', 'recovery', 'isError'])
+    assert.deepStrictEqual(checkFormats(r), ['body', 'sections', 'hints', 'recovery', 'isError'])
   })
 
   void it('rejects a single call over the cap with a clear error, without rendering', () => {
@@ -1345,9 +1364,10 @@ void describe('output size at the render cap', () => {
   // cell. Core's footprint counts every repeated name directly against the 256 MiB render cap, rejecting hostile
   // tables up front before rendering.
   const longName = '\u0001'.repeat(4096)
-  const cut = (n) => Array.from({ length: n }, () => [{ type: 'str', strVal: 'a'.repeat(201) }])
-  const cutSteps = (n) =>
-    Array.from({ length: n }, () => ({ id: 'a'.repeat(201), name: 'n', status: 'completed' }))
+  const cutRow = [{ type: 'str', strVal: 'a'.repeat(201) }]
+  const cut = (n) => Array.from({ length: n }, () => cutRow)
+  const cutStep = { id: 'a'.repeat(201), name: 'n', status: 'completed' }
+  const cutSteps = (n) => Array.from({ length: n }, () => cutStep)
 
   // The most of `n` that `accepts` takes: `accepts(n)` is true for the result and false for one more.
   const largest = (accepts, hi) => {
@@ -1393,21 +1413,16 @@ void describe('output size at the render cap', () => {
     const n = largest(accepts(build), 12_000)
     // 256 MiB / (4 KiB x 7 JSON-body bytes per cut row + row bytes) is around 9,000 rows.
     assert.ok(n > 8500 && n < 9500, `${n} rows accepted`)
-    const r = build(n)
-    const text = r.renderText()
-    const json = r.renderJson()
-    const result = r.toCallToolResult()
-    assert.ok(text.length <= MAX_RENDER, `text is ${text.length} chars`)
-    assert.ok(json.length <= MAX_RENDER, `json is ${json.length} chars`)
-    assert.ok(Math.max(text.length, json.length) < V8_MAX_STRING)
-    assert.strictEqual(result.content[0].text, text)
+    checkFormats(build(n))
 
     const toon = (rows) => renderToon({ typeName: 't', fields: [longName], rows: cut(rows) })
     // `renderToon` writes text only (6x per control char): 10,500 rows render cleanly under 256 MiB, while 11,200 are
     // rejected up front before rendering.
-    const out = toon(10_500)
-    assert.ok(out.length <= MAX_RENDER, `out is ${out.length} chars`)
-    assert.ok(out.length < V8_MAX_STRING)
+    {
+      const out = toon(10_500)
+      assert.ok(out.length <= MAX_RENDER, `out is ${out.length} chars`)
+      assert.ok(out.length < V8_MAX_STRING)
+    }
     assert.throws(() => toon(11_200), /^Error: output would render up to \d+ bytes, maximum 268435456$/)
   })
 
@@ -1421,13 +1436,7 @@ void describe('output size at the render cap', () => {
     const n = largest(accepts(build), 10_000)
     // 256 MiB / (4 KiB x 7 JSON-body bytes per cut step + row bytes) is around 9,000 steps.
     assert.ok(n > 8500 && n < 9500, `${n} steps accepted`)
-    const r = build(n)
-    const text = r.renderText()
-    const json = r.renderJson()
-    assert.ok(text.length <= MAX_RENDER, `text is ${text.length} chars`)
-    assert.ok(json.length <= MAX_RENDER, `json is ${json.length} chars`)
-    assert.ok(Math.max(text.length, json.length) < V8_MAX_STRING)
-    assert.strictEqual(r.toCallToolResult().content[0].text, text)
+    checkFormats(build(n))
   })
 })
 
