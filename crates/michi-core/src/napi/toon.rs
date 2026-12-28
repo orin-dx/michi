@@ -3,7 +3,6 @@
 use napi::bindgen_prelude::Unknown;
 use napi_derive::napi;
 
-use super::cost;
 use super::input::{self, Budget, List, MAX_FIELDS, MAX_NAME_BYTES, MAX_ROWS};
 use super::value::{JsKvItem, JsToonValue};
 
@@ -55,8 +54,6 @@ pub fn render_toon(opts: Unknown<'_>) -> napi::Result<String> {
         fields: budget.strings(&fields, "fields", MAX_FIELDS, "field name", MAX_NAME_BYTES)?,
         rows: budget.rows(&rows, MAX_ROWS, MAX_FIELDS, "maximum fields per row")?,
     };
-    // The `truncated` block writes a field name again for every cut cell of its column.
-    budget.charge_bytes(cost::table_repeats(&opts.rows, &opts.fields, 0))?;
     toon_document(opts)
 }
 
@@ -68,7 +65,16 @@ fn toon_document(opts: JsToonOptions) -> napi::Result<String> {
         .map(|row| row.into_iter().map(|v| Ok(v.into_cell()?.into())).collect::<napi::Result<Vec<_>>>())
         .collect::<napi::Result<Vec<_>>>()?;
     let toon_opts = crate::toon::ToonOptions::new(opts.type_name, opts.fields, rows);
-    crate::toon::render_toon(&toon_opts).map_err(|e| napi::Error::from_reason(format!("toon_validation_failed: {e}")))
+    let doc = crate::toon::ToonDocument::validate(&toon_opts)
+        .map_err(|e| napi::Error::from_reason(format!("toon_validation_failed: {e}")))?;
+    let render_bound = crate::footprint::toon_text_bound(&toon_opts);
+    if render_bound > input::MAX_RENDER_BYTES {
+        return Err(napi::Error::from_reason(format!(
+            "output would render up to {render_bound} bytes, maximum {}",
+            input::MAX_RENDER_BYTES
+        )));
+    }
+    Ok(doc.render())
 }
 
 /// Render key-value pairs as a TOON 4.4 root object: `key: value` lines.

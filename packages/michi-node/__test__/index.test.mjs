@@ -620,30 +620,27 @@ void describe('parseRetryAfter follows RFC 9110', () => {
   })
 })
 
-void describe('AgentResponse cumulative byte budget', () => {
+void describe('AgentResponse footprint limits', () => {
   const mib = 'x'.repeat(1_048_576)
 
-  void it('caps hints at 16 MiB across calls, not per call', () => {
-    // 65 separate 1 MiB hints were all accepted and rendered 68 MB synchronously (at a 64 MiB cap).
+  void it('caps held memory across calls, not per call', () => {
     const r = new AgentResponse('t')
     let accepted = 0
     assert.throws(
       () => {
-        for (let i = 0; i < 17; i++) {
+        for (let i = 0; i < 33; i++) {
           r.hint(mib)
           accepted++
         }
       },
-      // Strings are capped at 16 MiB; the type name and each hint's allowance for its punctuation are structure.
-      (err) => err.message === `cumulative byte total ${17 * 1_048_576} exceeds maximum of 16777216`
+      (err) => /^response would hold \d+ bytes, maximum 33554432$/.test(err.message)
     )
-    assert.strictEqual(accepted, 16, '16 full hints are exactly 16 MiB of strings, so the 17th passes it')
-    assert.ok(r.renderText().length < 16_777_216 + 4096)
+    assert.strictEqual(accepted, 31, '31 one-MiB hints fit in 32 MiB held, and the 32nd passes it')
+    assert.ok(r.renderText().length < 33_554_432 + 4096)
   })
 
   void it('fits any one report a single call accepts', () => {
-    // 10,000 pending steps with 1,660-byte names: 16.7 MB of strings, under the call's 16 MiB, plus the rows' storage
-    // and the cut names' bookkeeping. With one 16 MiB cap for both, this threw on a fresh AgentResponse.
+    // 10,000 pending steps with 1,660-byte names: 16.7 MB of strings, under the call's 16 MiB, plus the rows' storage.
     const steps = Array.from({ length: 10_000 }, (_, i) => ({
       id: `s${String(i).padStart(4, '0')}`,
       name: 'n'.repeat(1_660),
@@ -655,8 +652,7 @@ void describe('AgentResponse cumulative byte budget', () => {
   })
 
   void it('keeps the section name out of the call budget', () => {
-    // Exactly 16 MiB of step strings (16 x (5 + 1,048,564 + 7)), which the removed renderPipeline accepted. The name
-    // `step` is checked on its own, so it does not push the call over its budget.
+    // Exactly 16 MiB of step strings (16 x (5 + 1,048,564 + 7)), which the removed renderPipeline accepted.
     const steps = Array.from({ length: 16 }, (_, i) => ({
       id: `s${String(i).padStart(4, '0')}`,
       name: 'n'.repeat(1_048_564),
@@ -672,17 +668,15 @@ void describe('AgentResponse cumulative byte budget', () => {
     new AgentResponse('t').partialSuccess('partial_success', [], failed, [])
   })
 
-  void it('charges recovery hints, items and kvItems to the same total', () => {
+  void it('charges recovery hints, items and kvItems to the same footprint', () => {
     const r = new AgentResponse('t')
-    for (let i = 0; i < 10; i++) r.recoveryHint('retry', mib)
+    for (let i = 0; i < 16; i++) r.recoveryHint('retry', mib)
     const rows = Array.from({ length: 10 }, () => [{ type: 'str', strVal: mib }])
-    assert.throws(() => r.items(rows, ['v']), /^Error: cumulative byte total \d+ exceeds maximum of 16777216$/)
-    assert.ok(r.renderText().startsWith('t: []'), 'the builder is unchanged on error')
-    r.items(rows.slice(0, 4), ['v'])
-    // Every items call adds a section, so a second 4 MiB list adds to the first: 10 + 4 + 4 passes 16 MiB.
-    assert.throws(() => r.items(rows.slice(0, 4), ['v']), /cumulative byte total/)
-    const kv = Array.from({ length: 5 }, (_, i) => ({ key: `k${i}`, value: { type: 'str', strVal: mib } }))
-    assert.throws(() => r.kvItems(kv), /cumulative byte total/, '10 + 4 + 5 MiB passes 16 MiB')
+    r.items(rows, ['v'])
+    assert.throws(() => r.items(rows, ['v']), /^Error: response would hold \d+ bytes, maximum 33554432$/)
+    assert.ok(r.renderText().startsWith('t[10]{v}:'), 'the builder is unchanged on error')
+    const kv = Array.from({ length: 10 }, (_, i) => ({ key: `k${i}`, value: { type: 'str', strVal: mib } }))
+    assert.throws(() => r.kvItems(kv), /^Error: response would hold \d+ bytes, maximum 33554432$/)
     r.kvItems(kv.slice(0, 1))
   })
 
@@ -1307,14 +1301,13 @@ void describe('count caps', () => {
   })
 })
 
-// The caps bound the output as well as the input. Rendering writes a control character as `\u0001` in the text,
-// again escaped in the JSON, and the JSON again beside the text in toCallToolResult, so a render is at most 19 times
-// the bytes held (strings and structure, at most 26 MiB). That is 494 MiB, under V8's string limit (2^29 - 24
-// characters). At the old 64 MiB cap a
-// maximal response produced 377 MB of text, a renderJson string V8 could not hold (GenericFailure after rendering it),
-// and a toCallToolResult that took 25 s and 3 GiB.
-void describe('output size at the byte cap', () => {
+// Core's Footprint bounds both memory held (32 MiB) and every render surface's output (256 MiB, half of V8's
+// 2^29 - 24 string limit) before anything is rendered. Control characters expand 6x in text and 13x in JSON (7x in
+// `body` + 6x in `sections`), so 19 one-MiB control-character values fit in 256 MiB JSON and the 20th is rejected up
+// front with a clear render-bound error.
+void describe('output size at the render cap', () => {
   const V8_MAX_STRING = 2 ** 29 - 24
+  const MAX_RENDER = 256 * 1024 * 1024
   const mib = 1_048_576
 
   void it('renders the largest accepted control-character response in every format, or rejects it up front', () => {
@@ -1323,22 +1316,21 @@ void describe('output size at the byte cap', () => {
     let accepted = 0
     assert.throws(
       () => {
-        for (let i = 0; i < 17; i++) {
+        for (let i = 0; i < 25; i++) {
           r.kvItems([{ key: `k${i}`, value: { type: 'str', strVal: control } }])
           accepted++
         }
       },
-      (err) => /^cumulative byte total \d+ exceeds maximum of 16777216$/.test(err.message)
+      (err) => /^response would render up to \d+ bytes, maximum 268435456$/.test(err.message)
     )
-    // Each value takes 1 MiB plus its key and storage, so 15 fit and the 16th is rejected before anything renders.
-    assert.strictEqual(accepted, 15)
+    // 19 x 1 MiB control values render to 19 * 13 MiB = 247 MiB JSON; the 20th would hit 260 MiB > 256 MiB.
+    assert.strictEqual(accepted, 19)
 
     const text = r.renderText()
     const json = r.renderJson()
     const result = r.toCallToolResult()
-    const held = 15 * mib
-    assert.ok(text.length <= 6 * held + 4096, `text is ${text.length} chars`)
-    assert.ok(json.length <= 13 * held + 4096, `json is ${json.length} chars`)
+    assert.ok(text.length <= MAX_RENDER, `text is ${text.length} chars`)
+    assert.ok(json.length <= MAX_RENDER, `json is ${json.length} chars`)
     assert.ok(Math.max(text.length, json.length) < V8_MAX_STRING)
     assert.strictEqual(result.content[0].text, text)
     assert.deepStrictEqual(Object.keys(result.structuredContent), ['body', 'sections', 'hints', 'recovery', 'isError'])
@@ -1350,9 +1342,8 @@ void describe('output size at the byte cap', () => {
   })
 
   // A `truncated` row writes the field name, and, beside another cut section, the section name, again for every cut
-  // cell, so those names are charged for every cell longer than 200 chars. A 4 KiB control-character field name with
-  // 1,000 rows of one 201-char cell used to hold 261 KB and render to 95 times that in text and 112 times in JSON; at
-  // 60,000 rows the input was under the cap and `renderText()` failed to hand V8 a string it could not hold.
+  // cell. Core's footprint counts every repeated name directly against the 256 MiB render cap, rejecting hostile
+  // tables up front before rendering.
   const longName = '\u0001'.repeat(4096)
   const cut = (n) => Array.from({ length: n }, () => [{ type: 'str', strVal: 'a'.repeat(201) }])
   const cutSteps = (n) =>
@@ -1375,7 +1366,7 @@ void describe('output size at the byte cap', () => {
     } catch (err) {
       assert.match(
         err.message,
-        /^((cumulative|input) byte total \d+ exceeds maximum of 16777216|cumulative held total \d+ exceeds maximum of 27262976)$/
+        /^(response|output) would render up to \d+ bytes, maximum 268435456$/
       )
       return false
     }
@@ -1383,14 +1374,13 @@ void describe('output size at the byte cap', () => {
 
   void it('rejects the 60,000-row table whose field name a truncated row would write 60,000 times', () => {
     const r = new AgentResponse('t')
-    // Its strings fit the 16 MiB; the field name it could write again for every cut cell does not fit the 26 MiB held.
     assert.throws(
       () => r.items(cut(60_000), [longName]),
-      /^Error: cumulative held total \d+ exceeds maximum of 27262976$/
+      /^Error: response would render up to \d+ bytes, maximum 268435456$/
     )
     assert.throws(
       () => renderToon({ typeName: 't', fields: [longName], rows: cut(60_000) }),
-      /^Error: input byte total \d+ exceeds maximum of 16777216$/
+      /^Error: output would render up to \d+ bytes, maximum 268435456$/
     )
   })
 
@@ -1400,25 +1390,25 @@ void describe('output size at the byte cap', () => {
       r.items(cut(n), [longName])
       return r
     }
-    const n = largest(accepts(build), 10_000)
-    // About 26 MiB / (4 KiB name + the cell and its storage) rows: far fewer than the 60,000 once accepted.
-    assert.ok(n > 6000 && n < 6500, `${n} rows accepted`)
+    const n = largest(accepts(build), 12_000)
+    // 256 MiB / (4 KiB x 7 JSON-body bytes per cut row + row bytes) is around 9,000 rows.
+    assert.ok(n > 8500 && n < 9500, `${n} rows accepted`)
     const r = build(n)
     const text = r.renderText()
     const json = r.renderJson()
     const result = r.toCallToolResult()
-    // The name and the cell are held at least once per row, so the output stays under 19 times that.
-    const held = n * (4096 + 201)
-    assert.ok(text.length + json.length <= 19 * held, `${text.length + json.length} chars for ${held} held`)
+    assert.ok(text.length <= MAX_RENDER, `text is ${text.length} chars`)
+    assert.ok(json.length <= MAX_RENDER, `json is ${json.length} chars`)
     assert.ok(Math.max(text.length, json.length) < V8_MAX_STRING)
     assert.strictEqual(result.content[0].text, text)
 
     const toon = (rows) => renderToon({ typeName: 't', fields: [longName], rows: cut(rows) })
-    const m = largest(accepts(toon), 5000)
-    assert.ok(m > 3000 && m < 4500, `${m} rows accepted`)
-    const out = toon(m)
-    assert.ok(out.length <= 19 * m * (4096 + 201), `${out.length} chars for ${m} rows`)
+    // `renderToon` writes text only (6x per control char): 10,500 rows render cleanly under 256 MiB, while 11,200 are
+    // rejected up front before rendering.
+    const out = toon(10_500)
+    assert.ok(out.length <= MAX_RENDER, `out is ${out.length} chars`)
     assert.ok(out.length < V8_MAX_STRING)
+    assert.throws(() => toon(11_200), /^Error: output would render up to \d+ bytes, maximum 268435456$/)
   })
 
   void it('renders the largest table it accepts beside another cut section with a long name', () => {
@@ -1429,12 +1419,13 @@ void describe('output size at the byte cap', () => {
       return r
     }
     const n = largest(accepts(build), 10_000)
-    assert.ok(n > 6000 && n < 6500, `${n} steps accepted`)
+    // 256 MiB / (4 KiB x 7 JSON-body bytes per cut step + row bytes) is around 9,000 steps.
+    assert.ok(n > 8500 && n < 9500, `${n} steps accepted`)
     const r = build(n)
     const text = r.renderText()
     const json = r.renderJson()
-    const held = n * (4096 + 201)
-    assert.ok(text.length + json.length <= 19 * held, `${text.length + json.length} chars for ${held} held`)
+    assert.ok(text.length <= MAX_RENDER, `text is ${text.length} chars`)
+    assert.ok(json.length <= MAX_RENDER, `json is ${json.length} chars`)
     assert.ok(Math.max(text.length, json.length) < V8_MAX_STRING)
     assert.strictEqual(r.toCallToolResult().content[0].text, text)
   })

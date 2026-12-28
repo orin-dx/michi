@@ -1,14 +1,14 @@
-//! `AgentResponse`: the builder class, its cumulative byte accounting, and `toCallToolResult`.
+//! `AgentResponse`: the builder class, footprint acceptance checks, and `toCallToolResult`.
 
 use napi::bindgen_prelude::Unknown;
 use napi_derive::napi;
 
-use super::cost;
 use super::input::{self, Budget, List, MAX_FIELDS, MAX_HINTS, MAX_NAME_BYTES, MAX_ROWS, MAX_STEPS, MAX_STRING_BYTES};
 use super::num::JsCount;
 use super::outcome::{JsCompletedOp, JsFailedOp, JsPipelineStep, JsSkippedOp};
 use super::toon::JsStatusItem;
-use super::value::{cell_bytes, JsKvItem, JsToonValue};
+use super::value::{JsKvItem, JsToonValue};
+use crate::footprint::{Footprint, FootprintTracker};
 
 /// MCP content-block annotations (JavaScript-friendly). Currently carries
 /// only `audience` — michi has no concept of MCP's optional `priority`.
@@ -49,165 +49,37 @@ pub struct JsCallToolResult {
     pub structured_content: serde_json::Value,
 }
 
-/// Bytes charged to a response's total for each section beyond its strings: roughly the size of the `Section` itself.
-const SECTION_OVERHEAD: usize = 64;
-
-/// Bytes charged for an error beyond its message and causes: the code, the struct, and the verify-first hint a
-/// timeout carries.
-const ERROR_OVERHEAD: usize = 256;
-
-/// What one call or slot holds: the caller's string bytes, and the structure charged beside them (the storage rows,
-/// cells and sections keep, the punctuation a fixed allowance pays for, the type name, and the names a writer can
-/// write again). Strings are capped at [`input::MAX_INPUT_BYTES`] across calls, the cap each call already has, so one
-/// call's strings always fit a fresh builder; strings and structure together are capped at [`input::MAX_HELD_BYTES`],
-/// which bounds both what the builder keeps and what it renders.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-struct Charge {
-    strings: usize,
-    structure: usize,
-}
-
-impl Charge {
-    fn new(strings: usize, structure: usize) -> Self {
-        Self { strings, structure }
+/// The single acceptance check for every [`JsAgentResponse`] mutation: held memory must fit within
+/// [`input::MAX_HELD_BYTES`] and every render surface's upper bound within [`input::MAX_RENDER_BYTES`].
+fn check_footprint(fp: Footprint) -> napi::Result<()> {
+    if fp.held_bytes > input::MAX_HELD_BYTES {
+        return Err(napi::Error::from_reason(format!(
+            "response would hold {} bytes, maximum {}",
+            fp.held_bytes,
+            input::MAX_HELD_BYTES
+        )));
     }
-
-    fn plus(self, other: Self) -> Self {
-        Self {
-            strings: self.strings.saturating_add(other.strings),
-            structure: self.structure.saturating_add(other.structure),
-        }
+    let render = fp.max_string_bytes();
+    if render > input::MAX_RENDER_BYTES {
+        return Err(napi::Error::from_reason(format!(
+            "response would render up to {render} bytes, maximum {}",
+            input::MAX_RENDER_BYTES
+        )));
     }
-
-    fn minus(self, other: Self) -> Self {
-        Self {
-            strings: self.strings.saturating_sub(other.strings),
-            structure: self.structure.saturating_sub(other.structure),
-        }
-    }
-
-    /// Strings and structure together: what the output bound is a multiple of.
-    fn total(self) -> usize {
-        self.strings.saturating_add(self.structure)
-    }
-}
-
-/// What one [`JsAgentResponse`] holds, per slot. A slot that a call replaces (`truncationHint`, `humanContent`,
-/// `error`) gives its old charge back; `items`, `kvItems`, `hint`, `recoveryHint` and the outcome sections
-/// (`partialSuccess`, `pipeline`, `status`, `alreadyDone`) each add a block, so they only add.
-#[derive(Debug, Default)]
-struct HeldBytes {
-    type_name: Charge,
-    items: Charge,
-    kv_items: Charge,
-    hints: Charge,
-    recovery: Charge,
-    truncation_hint: Charge,
-    human_content: Charge,
-    error: Charge,
-    outcomes: Charge,
-}
-
-impl HeldBytes {
-    fn sum(&self) -> Charge {
-        [
-            self.type_name,
-            self.items,
-            self.kv_items,
-            self.hints,
-            self.recovery,
-            self.truncation_hint,
-            self.human_content,
-            self.error,
-            self.outcomes,
-        ]
-        .iter()
-        .fold(Charge::default(), |acc, c| acc.plus(*c))
-    }
-
-    /// Strings and structure held in all.
-    #[cfg(test)]
-    fn total(&self) -> usize {
-        self.sum().total()
-    }
-
-    /// An error if replacing a slot holding `old` with `new` would take the strings past [`input::MAX_INPUT_BYTES`],
-    /// or strings and structure together past [`input::MAX_HELD_BYTES`]. Changes nothing: the caller stores the new
-    /// slot once its call succeeds.
-    fn check_replace(&self, old: Charge, new: Charge) -> napi::Result<()> {
-        let held = self.sum().minus(old).plus(new);
-        if held.strings > input::MAX_INPUT_BYTES {
-            return Err(napi::Error::from_reason(format!(
-                "cumulative byte total {} exceeds maximum of {}",
-                held.strings,
-                input::MAX_INPUT_BYTES
-            )));
-        }
-        if held.total() > input::MAX_HELD_BYTES {
-            return Err(napi::Error::from_reason(format!(
-                "cumulative held total {} exceeds maximum of {}",
-                held.total(),
-                input::MAX_HELD_BYTES
-            )));
-        }
-        Ok(())
-    }
-}
-
-/// What one row costs beyond its cells: the row vector. `Array(100000).fill([])` has no cells and still keeps
-/// 100,000 of these.
-const ROW_OVERHEAD: usize = std::mem::size_of::<Vec<crate::toon::Value>>();
-
-/// What one string keeps beyond its bytes: the `String` that holds it.
-const STRING_OVERHEAD: usize = std::mem::size_of::<String>();
-
-/// What one cell keeps beyond its string: the [`crate::toon::Value`] every cell stores, whatever its type, so a table
-/// of numbers or nulls is not free.
-const CELL_OVERHEAD: usize = std::mem::size_of::<crate::toon::Value>();
-
-/// What one row of a four-column outcome table (`partialSuccess`, `pipeline`, `status`) keeps beyond its strings.
-const OUTCOME_ROW: usize = ROW_OVERHEAD + 4 * CELL_OVERHEAD;
-
-/// What a named outcome section costs before its rows, all as structure: its name (written in its header and again in
-/// the `totalCount` table), the `String` that holds it, and the section itself. The name is michi's label for the
-/// block, like the type name, so it stays out of the string cap: a report that is a full 16 MiB of strings still
-/// fits, as it did under the standalone renderers, which took no name.
-fn outcome_section_cost(name: &str) -> Charge {
-    Charge::new(0, sum([STRING_OVERHEAD, name.len(), name.len(), SECTION_OVERHEAD]))
-}
-
-/// The sum of `costs`, saturating.
-fn sum(costs: impl IntoIterator<Item = usize>) -> usize {
-    costs.into_iter().fold(0, usize::saturating_add)
+    Ok(())
 }
 
 /// NAPI wrapper around [`crate::response::AgentResponse`].
 ///
-/// Besides each call's own limits, one object keeps two totals across all its calls:
+/// Besides each call's own input caps (see `input`), every mutation is checked against `michi-core`'s own
+/// `Footprint`:
 ///
-/// - **Strings**, at most 16 MiB ([`input::MAX_INPUT_BYTES`]): the caller strings it holds (fields, cells, keys,
-///   hints, causes, recovery hints, outcome names and text, truncation hint and human content). Each call is capped at
-///   the same 16 MiB, so one call's strings always fit a fresh builder.
-/// - **Held**, at most 26 MiB ([`input::MAX_HELD_BYTES`]): those strings plus the structure charged beside them. That
-///   is the storage rows, cells and sections keep (so a table of empty rows, numbers or nulls is charged), the type
-///   name and its copy in every section, a fixed allowance for the punctuation around each hint, cause and recovery
-///   hint, and every extra place a writer can put a name (see below). The 10 MiB above the string cap is room for one
-///   call's structure: a full 16 MiB report of 10,000 pipeline steps or 30,000 partial-success entries fits.
+/// - **Held memory**, at most 32 MiB (`input::MAX_HELD_BYTES`): `response would hold N bytes, maximum 33554432`.
+/// - **Rendered output**, at most 256 MiB on every surface (`input::MAX_RENDER_BYTES`): `response would render up to
+///   N bytes, maximum 268435456`.
 ///
-/// A call that would pass either total is rejected and leaves the builder unchanged (`cumulative byte total N exceeds
-/// maximum of 16777216`, `cumulative held total N exceeds maximum of 27262976`); replacing `truncationHint`,
-/// `humanContent` or `error` gives the old value's charge back first. Every `items` and `kvItems` call adds a section,
-/// so their charges add up; each section is also charged the type name's bytes plus 64, so empty calls are not free.
-///
-/// The held total bounds the output: a render is at most 19 times the bytes held, plus 4 KiB, on every surface (text,
-/// JSON, `toCallToolResult`), so at most 19 × 26 MiB + 4 KiB (494 MiB), under V8's string limit of about 512 MiB;
-/// see [`input::MAX_HELD_BYTES`]. Control characters, which escape to six bytes in the text and again in the JSON,
-/// are the worst case for a string. A name can be written more often than a string, so each is charged for every
-/// place it can be written: a field name, and the type name or an outcome section's name, once for every cell of the
-/// table that is longer than 200 chars (a `truncated` row repeats them for every cut cell), a section's name twice
-/// (its header and the `totalCount` table), and each hint and recovery hint a few bytes for the row or object that
-/// holds it. Those repeats are why the held cap, and not a call's own checks, decides whether a table with long names
-/// and many cut cells fits: a 4 KiB section name over 20,000 cut cells could write 82 MB of names again.
+/// A call that would pass either cap is rejected and leaves the builder unchanged; replacing `truncationHint`,
+/// `humanContent` or `error` gives the old value's footprint back. Every `items` and `kvItems` call adds a section.
 ///
 /// Both methods name their section for the type name, and a section is a root key in the rendered document. Two
 /// `items` calls, or a `kvItems` key equal to the type name, therefore render the `toon_validation_failed` error
@@ -216,31 +88,15 @@ fn sum(costs: impl IntoIterator<Item = usize>) -> usize {
 #[derive(Debug)]
 pub struct JsAgentResponse {
     inner: Option<crate::response::AgentResponse>,
-    /// The type name, which names the sections `items` and `kvItems` append.
-    name: String,
     /// Cumulative count of [`Self::hint`] calls, capped at [`MAX_HINTS`].
     hint_count: usize,
     /// Cumulative count of [`Self::recovery_hint`] calls, capped at [`MAX_HINTS`].
     recovery_count: usize,
-    /// What this response holds: strings capped at [`input::MAX_INPUT_BYTES`], strings and structure together at
-    /// [`input::MAX_HELD_BYTES`].
-    held: HeldBytes,
+    /// Core-owned incremental memory and render-bound tracker; always matches `self.inner.footprint()`.
+    tracker: FootprintTracker,
 }
 
 impl JsAgentResponse {
-    /// What every section costs before its own strings, all structure: a copy of the type name, which names it, plus
-    /// a fixed allowance for the section itself. Without it an empty `items` or `kvItems` call would be free, and a
-    /// loop of them would grow the response past the cap.
-    ///
-    /// A list writes its name in its header and again in the `totalCount` table, a KV section only in the table, and
-    /// each also writes it once in the JSON `sections`. That is two writes of the name per section, and the name is
-    /// charged twice: here, and once when the response is built (`HeldBytes::type_name`). Only one list can carry the
-    /// type name, since a second is a root-key collision that replaces the body with a short error, and every KV
-    /// section writes it at most once in the body.
-    fn section_cost(&self) -> usize {
-        self.name.len().saturating_add(SECTION_OVERHEAD)
-    }
-
     fn take(&mut self) -> napi::Result<crate::response::AgentResponse> {
         self.inner.take().ok_or_else(consumed)
     }
@@ -250,64 +106,42 @@ impl JsAgentResponse {
     }
 
     /// Append a TOON list section. The caller has bounded `rows`, `fields` and every row's length (see
-    /// [`Self::items`]); this charges what they keep, then converts, so the builder is unchanged on error.
+    /// [`Self::items`]); this converts, checks the resulting footprint, and commits only if accepted.
     fn add_items(
         &mut self,
         rows: Vec<Vec<JsToonValue>>,
         fields: Vec<String>,
         total_count: Option<JsCount>,
     ) -> napi::Result<()> {
-        let cells = sum(rows.iter().map(Vec::len));
-        let strings = sum(fields.iter().map(String::len).chain(rows.iter().flat_map(|row| row.iter().map(cell_bytes))));
-        let structure = sum([
-            self.section_cost(),
-            fields.len().saturating_mul(STRING_OVERHEAD),
-            rows.len().saturating_mul(ROW_OVERHEAD),
-            cells.saturating_mul(CELL_OVERHEAD),
-            cost::table_repeats(&rows, &fields, self.name.len()),
-        ]);
-        let charge = Charge::new(strings, structure);
-        self.held.check_replace(Charge::default(), charge)?;
         let converted: Vec<Vec<crate::toon::Value>> = rows
             .into_iter()
             .map(|row| row.into_iter().map(|v| Ok(v.into_cell()?.into())).collect::<napi::Result<Vec<_>>>())
             .collect::<napi::Result<Vec<_>>>()?;
+        let name = self.built()?.name_str().to_string();
+        let section = crate::section::Section::toon(name, fields, converted).total_count(total_count.map(JsCount::get));
+        let mut next = self.tracker;
+        next.add_section(&section);
+        check_footprint(next.footprint())?;
         let b = self.take()?;
-        let section = crate::section::Section::toon(self.name.clone(), fields, converted)
-            .total_count(total_count.map(JsCount::get));
         self.inner = Some(b.section(section));
-        self.held.items = self.held.items.plus(charge);
+        self.tracker = next;
         Ok(())
     }
 
-    /// Append a KV section: the same accounting as [`Self::add_items`].
+    /// Append a KV section: the same footprint acceptance rule as [`Self::add_items`].
     fn add_kv_items(&mut self, items: Vec<JsKvItem>, total_count: Option<JsCount>) -> napi::Result<()> {
-        let strings = sum(items.iter().map(|i| i.key.len().saturating_add(cell_bytes(&i.value))));
-        let structure = sum([self.section_cost(), items.len().saturating_mul(STRING_OVERHEAD + CELL_OVERHEAD)]);
-        let charge = Charge::new(strings, structure);
-        self.held.check_replace(Charge::default(), charge)?;
         let converted = items
             .into_iter()
             .map(|i| Ok(crate::kv::KvItem::new(i.key, i.value.into_cell()?.into())))
             .collect::<napi::Result<Vec<_>>>()?;
+        let name = self.built()?.name_str().to_string();
+        let section = crate::section::Section::kv(name, converted).total_count(total_count.map(JsCount::get));
+        let mut next = self.tracker;
+        next.add_section(&section);
+        check_footprint(next.footprint())?;
         let b = self.take()?;
-        let section =
-            crate::section::Section::kv(self.name.clone(), converted).total_count(total_count.map(JsCount::get));
         self.inner = Some(b.section(section));
-        self.held.kv_items = self.held.kv_items.plus(charge);
-        Ok(())
-    }
-
-    /// Charge `charge` to the outcome slot, then apply `add` to the builder. The builder is unchanged on error.
-    fn add_outcome(
-        &mut self,
-        charge: Charge,
-        add: impl FnOnce(crate::response::AgentResponse) -> crate::response::AgentResponse,
-    ) -> napi::Result<()> {
-        self.held.check_replace(Charge::default(), charge)?;
-        let b = self.take()?;
-        self.inner = Some(add(b));
-        self.held.outcomes = self.held.outcomes.plus(charge);
+        self.tracker = next;
         Ok(())
     }
 
@@ -319,20 +153,16 @@ impl JsAgentResponse {
         causes: Vec<String>,
         retryable: Option<bool>,
     ) -> napi::Result<()> {
-        // A cause is written like a hint (its text plus a quote or separator per surface), so it is charged like one.
-        // Charging the `String` that holds it as well cut the capacity of one error report below what the per-call
-        // string cap allows.
-        let strings = sum(causes.iter().map(String::len).chain([message.len()]));
-        let structure = causes.len().saturating_mul(cost::HINT_OVERHEAD).saturating_add(ERROR_OVERHEAD);
-        let charge = Charge::new(strings, structure);
-        self.held.check_replace(self.held.error, charge)?;
         let mut err = super::outcome::build_domain_error(code, message, causes)?;
         if let Some(retryable) = retryable {
             err = err.retryable(retryable);
         }
+        let mut next = self.tracker;
+        next.set_error(&err);
+        check_footprint(next.footprint())?;
         let b = self.take()?;
         self.inner = Some(b.error(err));
-        self.held.error = charge;
+        self.tracker = next;
         Ok(())
     }
 
@@ -344,66 +174,63 @@ impl JsAgentResponse {
         failed: Vec<JsFailedOp>,
         skipped: Vec<JsSkippedOp>,
     ) -> napi::Result<()> {
-        let rows = completed.len() + failed.len() + skipped.len();
-        let recoveries = failed.iter().filter_map(|o| o.recovery.as_ref());
-        let strings = sum(completed
-            .iter()
-            .map(|o| o.operation.len())
-            .chain(failed.iter().map(|o| o.operation.len() + o.reason.len()))
-            .chain(recoveries.clone().map(|r| r.tool.len() + r.reason.as_ref().map_or(0, String::len)))
-            .chain(skipped.iter().map(|o| o.operation.len() + o.reason.as_ref().map_or(0, String::len))));
-        let cut = cost::cut_count(
-            completed
-                .iter()
-                .map(|o| o.operation.as_str())
-                .chain(failed.iter().flat_map(|o| [o.operation.as_str(), o.reason.as_str()]))
-                .chain(skipped.iter().flat_map(|o| [o.operation.as_str(), o.reason.as_deref().unwrap_or("")])),
-        );
-        let structure = sum([
-            rows.saturating_mul(OUTCOME_ROW),
-            recoveries.count().saturating_mul(SECTION_OVERHEAD),
-            cost::fixed_table_repeats(cut, name.len()),
-        ]);
-        let charge = outcome_section_cost(&name).plus(Charge::new(strings, structure));
         let outcome = super::outcome::build_partial_success(completed, failed, skipped)?;
-        self.add_outcome(charge, |b| b.partial_success(name, outcome))
+        let recoveries = outcome.recovery_hints();
+        let fields = crate::idempotency::FIELDS.map(String::from).to_vec();
+        let section = crate::section::Section::toon(name, fields, outcome.rows());
+        let mut next = self.tracker;
+        next.add_section(&section);
+        for r in &recoveries {
+            next.add_recovery(r);
+        }
+        check_footprint(next.footprint())?;
+        let mut b = self.take()?;
+        for r in recoveries {
+            b = b.recovery_hint(r);
+        }
+        self.inner = Some(b.section(section));
+        self.tracker = next;
+        Ok(())
     }
 
     /// Append the pipeline table; see [`Self::pipeline`].
     fn add_pipeline(&mut self, name: String, steps: Vec<JsPipelineStep>) -> napi::Result<()> {
-        let strings = sum(steps.iter().map(|s| s.id.len() + s.name.len()));
-        let cut = cost::cut_count(steps.iter().flat_map(|s| [s.id.as_str(), s.name.as_str()]));
-        let structure =
-            steps.len().saturating_mul(OUTCOME_ROW).saturating_add(cost::fixed_table_repeats(cut, name.len()));
-        let charge = outcome_section_cost(&name).plus(Charge::new(strings, structure));
         let pipeline = super::outcome::build_pipeline(steps)?;
-        self.add_outcome(charge, |b| b.pipeline(name, pipeline))
+        let fields = crate::pipeline::FIELDS.map(String::from).to_vec();
+        let section = crate::section::Section::toon(name, fields, pipeline.rows());
+        let mut next = self.tracker;
+        next.add_section(&section);
+        check_footprint(next.footprint())?;
+        let b = self.take()?;
+        self.inner = Some(b.section(section));
+        self.tracker = next;
+        Ok(())
     }
 
     /// Append the status sections; see [`Self::status`].
     fn add_status(&mut self, tool_name: String, description: String, items: Vec<JsStatusItem>) -> napi::Result<()> {
-        let strings = sum(items
-            .iter()
-            .map(|i| i.key.len() + cell_bytes(&i.value) + i.health.as_ref().map_or(0, String::len))
-            .chain([tool_name.len(), description.len()]));
-        let cut = cost::cut_count(items.iter().flat_map(|i| {
-            [i.key.as_str(), i.value.str_val.as_deref().unwrap_or(""), i.health.as_deref().unwrap_or("")]
-        }));
-        let structure = sum([
-            2 * SECTION_OVERHEAD,
-            items.len().saturating_mul(OUTCOME_ROW + CELL_OVERHEAD),
-            cost::fixed_table_repeats(cut, "items".len()),
-        ]);
         let status = super::toon::build_status(tool_name, description, items)?;
-        self.add_outcome(Charge::new(strings, structure), |b| b.status(status))
+        let [head, items_section] = status.sections();
+        let mut next = self.tracker;
+        next.add_section(&head);
+        next.add_section(&items_section);
+        check_footprint(next.footprint())?;
+        let b = self.take()?;
+        self.inner = Some(b.section(head).section(items_section));
+        self.tracker = next;
+        Ok(())
     }
 
-    /// Append the already-done section; see [`Self::already_done`]. Its section name is michi's own, so the whole
-    /// section cost is structure.
+    /// Append the already-done section; see [`Self::already_done`].
     fn add_already_done(&mut self, operation: String, summary: String) -> napi::Result<()> {
-        let strings = operation.len().saturating_add(summary.len());
-        let structure = outcome_section_cost("already_done").total().saturating_add(3 * OUTCOME_ROW);
-        self.add_outcome(Charge::new(strings, structure), |b| b.already_done(operation, summary))
+        let section = crate::resilience::already_done_section(operation, summary);
+        let mut next = self.tracker;
+        next.add_section(&section);
+        check_footprint(next.footprint())?;
+        let b = self.take()?;
+        self.inner = Some(b.section(section));
+        self.tracker = next;
+        Ok(())
     }
 }
 
@@ -421,11 +248,9 @@ impl JsAgentResponse {
     #[napi(constructor, catch_unwind)]
     pub fn new(type_name: String) -> napi::Result<Self> {
         input::check_bytes("typeName", &type_name, MAX_NAME_BYTES)?;
-        // The type name is structure: it is written as a name, and charging it as a string would leave a fresh builder
-        // less than the 16 MiB of strings one call may pass.
-        let held = HeldBytes { type_name: Charge::new(0, type_name.len()), ..HeldBytes::default() };
-        let inner = Some(crate::response::AgentResponse::new(type_name.clone()));
-        Ok(Self { inner, name: type_name, hint_count: 0, recovery_count: 0, held })
+        let tracker = FootprintTracker::new(&type_name, crate::response::DEFAULT_TRUNCATE_CELLS);
+        let inner = Some(crate::response::AgentResponse::new(type_name));
+        Ok(Self { inner, hint_count: 0, recovery_count: 0, tracker })
     }
 
     /// Append a TOON list section named for the response's type. Every call adds a section, rendered in call order;
@@ -610,12 +435,14 @@ impl JsAgentResponse {
             return Err(napi::Error::from_reason(format!("cumulative hint count exceeds maximum of {MAX_HINTS}")));
         }
         input::check_bytes("hint", &hint, MAX_STRING_BYTES)?;
-        let charge = Charge::new(hint.len(), cost::HINT_OVERHEAD);
-        self.held.check_replace(Charge::default(), charge)?;
+        let h = crate::hints::Hint::new(hint);
+        let mut next = self.tracker;
+        next.add_hint(&h);
+        check_footprint(next.footprint())?;
         let b = self.take()?;
-        self.inner = Some(b.hint(hint));
+        self.inner = Some(b.hint(h.0));
         self.hint_count += 1;
-        self.held.hints = self.held.hints.plus(charge);
+        self.tracker = next;
         Ok(())
     }
 
@@ -624,7 +451,7 @@ impl JsAgentResponse {
     /// # Errors
     ///
     /// Rejects a `tool` over 4 KiB, a `reason` over 1 MiB, any recovery hint after the 10,000th, and one that would
-    /// take the response past its 16 MiB total.
+    /// push the response past its held or rendered limit.
     #[napi(catch_unwind)]
     pub fn recovery_hint(&mut self, tool: String, reason: Option<String>) -> napi::Result<()> {
         if self.recovery_count >= MAX_HINTS {
@@ -636,17 +463,17 @@ impl JsAgentResponse {
         if let Some(reason) = &reason {
             input::check_bytes("reason", reason, MAX_STRING_BYTES)?;
         }
-        let charge =
-            Charge::new(tool.len().saturating_add(reason.as_ref().map_or(0, String::len)), cost::RECOVERY_OVERHEAD);
-        self.held.check_replace(Charge::default(), charge)?;
-        let b = self.take()?;
         let mut hint = crate::recovery::RecoveryHint::new(tool);
         if let Some(reason) = reason {
             hint = hint.reason(reason);
         }
+        let mut next = self.tracker;
+        next.add_recovery(&hint);
+        check_footprint(next.footprint())?;
+        let b = self.take()?;
         self.inner = Some(b.recovery_hint(hint));
         self.recovery_count += 1;
-        self.held.recovery = self.held.recovery.plus(charge);
+        self.tracker = next;
         Ok(())
     }
 
@@ -656,17 +483,18 @@ impl JsAgentResponse {
     ///
     /// # Errors
     ///
-    /// Rejects a hint over 4 KiB, or one that would take the response past its 16 MiB total. A hint over 256 chars is
-    /// accepted here but renders as a `toon_validation_failed` error block, like any other options michi-core's TOON
-    /// validation rejects.
+    /// Rejects a hint over 4 KiB, or one that would push the response past its held or rendered limit. A hint over
+    /// 256 chars is accepted here but renders as a `toon_validation_failed` error block, like any other options
+    /// michi-core's TOON validation rejects.
     #[napi(catch_unwind)]
     pub fn truncation_hint(&mut self, hint: String) -> napi::Result<()> {
         input::check_bytes("truncationHint", &hint, MAX_NAME_BYTES)?;
-        let charge = Charge::new(hint.len(), 0);
-        self.held.check_replace(self.held.truncation_hint, charge)?;
+        let mut next = self.tracker;
+        next.set_truncation_hint(&hint);
+        check_footprint(next.footprint())?;
         let b = self.take()?;
         self.inner = Some(b.truncation_hint(hint));
-        self.held.truncation_hint = charge;
+        self.tracker = next;
         Ok(())
     }
 
@@ -686,16 +514,17 @@ impl JsAgentResponse {
     ///
     /// # Errors
     ///
-    /// Rejects text over 1 MiB, or text that would take the response past its 16 MiB total. The builder is unchanged
-    /// on error.
+    /// Rejects text over 1 MiB, or text that would push the response past its held or rendered limit. The builder is
+    /// unchanged on error.
     #[napi(catch_unwind)]
     pub fn human_content(&mut self, text: String) -> napi::Result<()> {
         input::check_bytes("humanContent", &text, MAX_STRING_BYTES)?;
-        let charge = Charge::new(text.len(), 0);
-        self.held.check_replace(self.held.human_content, charge)?;
+        let mut next = self.tracker;
+        next.set_human_content(&text);
+        check_footprint(next.footprint())?;
         let b = self.take()?;
         self.inner = Some(b.human_content(text));
-        self.held.human_content = charge;
+        self.tracker = next;
         Ok(())
     }
 
@@ -1028,7 +857,7 @@ mod tests {
         assert!(result.is_err(), "expected error after exceeding MAX_HINTS cumulative recovery hints");
     }
 
-    // --- Cumulative byte budget: the per-call byte cap also bounds what one AgentResponse keeps across calls. ---
+    // --- Footprint caps: held memory (32 MiB) and render output (256 MiB) bound one AgentResponse across calls. ---
 
     fn big(len: usize) -> String {
         "x".repeat(len)
@@ -1043,23 +872,22 @@ mod tests {
                 Ok(()) => accepted += 1,
                 Err(e) => break e,
             }
-            assert!(accepted <= 16, "17 one-MiB hints were accepted; the budget is per call only");
+            assert!(accepted <= 32, "33 one-MiB hints were accepted; held cap did not trigger");
         };
-        // The type name and each hint's one-byte allowance are structure, so 16 full hints are exactly the 16 MiB of
-        // strings and the 17th passes it.
-        assert_eq!(accepted, 16);
-        assert!(err.reason.starts_with("cumulative byte total "), "{}", err.reason);
-        assert!(err.reason.ends_with(&format!("exceeds maximum of {}", input::MAX_INPUT_BYTES)), "{}", err.reason);
+        // Each 1 MiB hint holds 1 MiB + struct overhead, so 31 fit in 32 MiB and the 32nd passes it.
+        assert_eq!(accepted, 31);
+        assert!(err.reason.starts_with("response would hold "), "{}", err.reason);
+        assert!(err.reason.ends_with(&format!(", maximum {}", input::MAX_HELD_BYTES)), "{}", err.reason);
         let rendered = r.render_text().expect("still usable after the rejected hint");
-        assert!(rendered.len() < input::MAX_INPUT_BYTES + 4096, "rendered {} bytes", rendered.len());
-        r.hint(String::new()).expect("an empty hint holds no string and still fits");
+        assert!(rendered.len() <= input::MAX_HELD_BYTES + 4096, "rendered {} bytes", rendered.len());
+        r.hint(String::new()).expect("an empty hint still fits under the remaining headroom");
     }
 
     #[test]
     fn agent_response_recovery_bytes_share_the_budget() {
         let mut r = new_response("t".to_string());
-        for _ in 0..10 {
-            r.hint(big(MAX_STRING_BYTES)).expect("10 MiB of hints fit");
+        for _ in 0..20 {
+            r.hint(big(MAX_STRING_BYTES)).expect("20 MiB of hints fit");
         }
         let mut accepted = 0;
         let err = loop {
@@ -1067,10 +895,10 @@ mod tests {
                 Ok(()) => accepted += 1,
                 Err(e) => break e,
             }
-            assert!(accepted <= 16, "recovery hints are not charged to the response's byte total");
+            assert!(accepted <= 32, "recovery hints are not charged to the response's footprint");
         };
-        assert_eq!(accepted, 5, "10 MiB of hints + 5 recovery reasons (+ tool names) leave less than 1 MiB");
-        assert!(err.reason.starts_with("cumulative byte total "), "{}", err.reason);
+        assert_eq!(accepted, 11, "20 MiB of hints + 11 recovery reasons leave less than 1 MiB");
+        assert!(err.reason.starts_with("response would hold "), "{}", err.reason);
     }
 
     #[test]
@@ -1083,7 +911,7 @@ mod tests {
         );
         assert!(!r.has_human_content().expect("usable"), "the builder is unchanged on error");
         r.human_content(big(MAX_STRING_BYTES)).expect("exactly 1 MiB is accepted");
-        r.human_content("short".to_string()).expect("replacing returns the old bytes to the budget");
+        r.human_content("short".to_string()).expect("replacing returns the old bytes to the footprint");
         assert_eq!(r.render_for("user".to_string()).expect("renders"), "short");
     }
 
@@ -1092,22 +920,24 @@ mod tests {
         let cell = |len: usize| JsToonValue { str_val: Some(big(len)), ..value("str") };
         let rows = |n: usize| (0..n).map(|_| vec![cell(MAX_STRING_BYTES)]).collect::<Vec<_>>();
         let mut r = new_response("t".to_string());
-        r.add_items(rows(10), vec!["v".to_string()], None).expect("10 MiB of cells fit");
-        let err = r
-            .add_items(rows(10), vec!["v".to_string()], None)
-            .expect_err("every items call adds a section, so its bytes add to the first call's");
-        assert!(err.reason.starts_with("cumulative byte total "), "{}", err.reason);
+        r.add_items(rows(16), vec!["v".to_string()], None).expect("16 MiB of cells fit");
+        r.add_items(rows(10), vec!["v".to_string()], None).expect("16 + 10 MiB fit");
+        let err =
+            r.add_items(rows(10), vec!["v".to_string()], None).expect_err("26 + 10 MiB passes the 32 MiB held cap");
+        assert!(err.reason.starts_with("response would hold "), "{}", err.reason);
         r.add_items(rows(4), vec!["v".to_string()], None)
-            .expect("10 + 4 MiB still fit: the rejected call changed nothing");
+            .expect("26 + 4 MiB still fit: the rejected call changed nothing");
         let kv = |n: usize| {
             (0..n).map(|i| JsKvItem { key: format!("k{i}"), value: cell(MAX_STRING_BYTES) }).collect::<Vec<_>>()
         };
-        let err = r.add_kv_items(kv(3), None).expect_err("14 MiB of rows + 3 MiB of KV values pass 16 MiB");
-        assert!(err.reason.starts_with("cumulative byte total "), "{}", err.reason);
+        let err = r.add_kv_items(kv(3), None).expect_err("30 MiB of rows + 3 MiB of KV values pass 32 MiB");
+        assert!(err.reason.starts_with("response would hold "), "{}", err.reason);
         r.add_kv_items(kv(1), None).expect("1 more MiB fits");
-        // A replaced slot still gives its old bytes back.
+        // A replaced slot gives its old bytes back.
         r.truncation_hint("a".repeat(2000)).expect("fits");
-        r.truncation_hint("b".to_string()).expect("replacing returns the old bytes to the budget");
+        let after_first = r.tracker.footprint().held_bytes;
+        r.truncation_hint("b".to_string()).expect("replacing returns the old bytes");
+        assert!(r.tracker.footprint().held_bytes < after_first);
     }
 
     #[test]
@@ -1123,17 +953,15 @@ mod tests {
                 }
                 accepted += 1;
             }
-            // 26 MiB / (4 KiB name + overhead) is about 6.5k sections; uncharged, the loop would run past a million.
-            assert!(accepted < 7_000, "{accepted} empty sections accepted (kv: {kv})");
-            assert!(accepted > 5_000, "{accepted} empty sections accepted (kv: {kv}): overhead too large");
+            // 32 MiB / (4 KiB name + Section struct) is about 8k sections; uncharged, the loop would run past a million.
+            assert!(accepted < 9_000, "{accepted} empty sections accepted (kv: {kv})");
+            assert!(accepted > 7_000, "{accepted} empty sections accepted (kv: {kv}): overhead too large");
         }
     }
 
     #[test]
     fn agent_response_rows_and_non_string_cells_are_charged_for_the_storage_they_keep() {
-        // `Array(100000).fill([])`: no strings at all, yet every call keeps 100,000 row vectors. Charging string
-        // bytes only let a loop of these retain gigabytes, since each call now appends a section instead of
-        // replacing the rows.
+        // `Array(100000).fill([])`: no strings at all, yet every call keeps 100,000 row vectors.
         let empty_rows = || vec![Vec::<JsToonValue>::new(); MAX_ROWS];
         let mut r = new_response("t".to_string());
         let mut accepted = 0usize;
@@ -1144,11 +972,10 @@ mod tests {
             }
             assert!(accepted < 1_000, "{accepted} calls of {MAX_ROWS} empty rows accepted: rows are not charged");
         };
-        // 26 MiB / (100,000 rows * 24 bytes) is about 11 calls. Uncharged, the loop would run to its cap. No string is
-        // held, so the held cap is the one that stops it.
-        assert!((4..20).contains(&accepted), "{accepted} calls of {MAX_ROWS} empty rows accepted");
-        assert!(err.reason.starts_with("cumulative held total "), "{}", err.reason);
-        assert!(err.reason.ends_with(&format!("exceeds maximum of {}", input::MAX_HELD_BYTES)), "{}", err.reason);
+        // 32 MiB / (100,000 rows * 24 bytes) is about 13 calls.
+        assert!((8..20).contains(&accepted), "{accepted} calls of {MAX_ROWS} empty rows accepted");
+        assert!(err.reason.starts_with("response would hold "), "{}", err.reason);
+        assert!(err.reason.ends_with(&format!(", maximum {}", input::MAX_HELD_BYTES)), "{}", err.reason);
 
         // A cell that is not a string also keeps a `Value`, so a number-only table is not free either.
         let null_cell = || JsToonValue { r#type: "null".to_string(), ..JsToonValue::default() };
@@ -1164,8 +991,8 @@ mod tests {
             }
             accepted += 1;
         }
-        // 300,000 cells * 24 bytes = 7.2 MB a call, so two fit in 16 MiB; uncharged, the loop would run to its cap.
-        assert!((1..10).contains(&accepted), "{accepted} calls of 300,000 non-string cells accepted");
+        // 300,000 cells * 24 bytes = 7.2 MB a call, so 4 fit in 32 MiB.
+        assert!((2..10).contains(&accepted), "{accepted} calls of 300,000 non-string cells accepted");
     }
 
     // --- AC-026: hint() and recovery_hint() are independently capped;
@@ -1375,6 +1202,7 @@ mod tests {
     fn outcome_inputs_are_checked_and_leave_the_builder_unchanged() {
         let mut r = new_response("t");
         let before = r.render_text().expect("renders");
+        let before_fp = r.tracker.footprint();
         let err = r.set_error("bogus", "m".into(), vec![], None).expect_err("unknown code");
         assert!(err.reason.starts_with("unknown error code \"bogus\""), "{}", err.reason);
         let twice = vec![JsCompletedOp { index: count(0), operation: "a".into() }];
@@ -1384,18 +1212,18 @@ mod tests {
         let bad = JsPipelineStep { id: "a".into(), name: "A".into(), status: "skipped".into(), reason: None };
         r.add_pipeline("step".into(), vec![bad]).expect_err("skipped needs a reason");
         assert_eq!(r.render_text().expect("renders"), before);
-        assert_eq!(r.held.total(), "t".len(), "nothing was charged");
+        assert_eq!(r.tracker.footprint(), before_fp, "nothing was charged");
     }
 
     #[test]
     fn a_second_error_gives_back_the_first_errors_bytes() {
         let mut r = new_response("t");
         r.set_error("not_found", "x".repeat(1000), vec![], None).expect("fits");
-        let first = r.held.total();
+        let first = r.tracker.footprint().held_bytes;
         r.set_error("not_found", "x".repeat(1000), vec![], None).expect("fits");
-        assert_eq!(r.held.total(), first, "replacing the error does not add up");
+        assert_eq!(r.tracker.footprint().held_bytes, first, "replacing the error does not add up");
         r.add_already_done("op".into(), "s".into()).expect("fits");
-        assert!(r.held.total() > first, "an outcome section adds");
+        assert!(r.tracker.footprint().held_bytes > first, "an outcome section adds");
     }
 
     // The TypeScript type of `error`'s `code` lists every ErrorCode label (napi-derive cannot read it from the enum).
@@ -1409,24 +1237,12 @@ mod tests {
         }
     }
 
-    // --- Output bound: a render is at most MAX_OUTPUT_FACTOR times the string bytes held, for every ASCII byte. ---
-
-    /// The three outputs a response can produce, as the byte counts JS receives: the text, the JSON string, and
-    /// `toCallToolResult` (its text plus its parsed JSON, re-serialized).
-    fn output_sizes(r: &JsAgentResponse) -> [usize; 3] {
-        let tool = r.to_call_tool_result().expect("builds");
-        [
-            r.render_text().expect("renders").len(),
-            r.render_json().expect("renders").len(),
-            tool.content.iter().map(|c| c.text.len()).sum::<usize>() + tool.structured_content.to_string().len(),
-        ]
-    }
+    // --- Footprint bound: every surface stays within core's Footprint for every ASCII byte. ---
 
     #[test]
-    fn rendered_output_is_at_most_the_documented_factor_of_the_bytes_held() {
-        let mut worst_tenths = 0;
+    fn rendered_output_is_within_core_footprint_for_every_ascii_byte() {
         for byte in 0u8..0x80 {
-            let text = char::from(byte).to_string().repeat(1024);
+            let text = char::from(byte).to_string().repeat(256);
             let kv = |name: &str| {
                 let mut r = new_response(name);
                 let value = JsToonValue { str_val: Some(text.clone()), ..value("str") };
@@ -1458,23 +1274,33 @@ mod tests {
                 r
             };
             for r in [kv("t"), table("t"), outcomes()] {
-                let held = r.held.total();
-                for out in output_sizes(&r) {
-                    assert!(
-                        out <= input::MAX_OUTPUT_FACTOR * held,
-                        "byte {byte:#04x}: {out} output bytes for {held} held (limit {}x)",
-                        input::MAX_OUTPUT_FACTOR
-                    );
-                    worst_tenths = worst_tenths.max(out * 10 / held);
-                }
+                let fp = r.tracker.footprint();
+                assert_eq!(fp, r.built().expect("built").footprint());
+                let text_out = r.render_text().expect("renders");
+                let json_out = r.render_json().expect("renders");
+                let tool = r.to_call_tool_result().expect("builds");
+                assert!(
+                    text_out.len() <= fp.text_bytes,
+                    "byte {byte:#04x}: text {} > {}",
+                    text_out.len(),
+                    fp.text_bytes
+                );
+                assert!(
+                    json_out.len() <= fp.json_bytes,
+                    "byte {byte:#04x}: json {} > {}",
+                    json_out.len(),
+                    fp.json_bytes
+                );
+                let tool_total = tool.content.iter().map(|c| c.text.len()).sum::<usize>()
+                    + tool.structured_content.to_string().len();
+                assert!(
+                    tool_total <= fp.call_tool_result_bytes,
+                    "byte {byte:#04x}: tool {} > {}",
+                    tool_total,
+                    fp.call_tool_result_bytes
+                );
             }
         }
-        // The factor is tight for control characters, not just an upper bound nobody reaches.
-        assert!(
-            worst_tenths > 150,
-            "worst ratio {worst_tenths}/10: the documented factor of {} is loose",
-            input::MAX_OUTPUT_FACTOR
-        );
     }
 }
 

@@ -81,3 +81,10 @@ path  = "fuzz_targets/error_text.rs"
 test  = false
 doc   = false
 bench = false
+
+[[bin]]
+name  = "response_render"
+path  = "fuzz_targets/response_render.rs"
+test  = false
+doc   = false
+bench = false

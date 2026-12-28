@@ -70,6 +70,7 @@ pub mod budget;
 pub mod error;
 #[cfg(feature = "serde")]
 mod float_wire;
+pub(crate) mod footprint;
 /// Contextual usage hints (`help[]`).
 pub mod hints;
 /// Partial-success state for multi-step operations.
