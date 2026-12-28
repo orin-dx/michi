@@ -1,0 +1,59 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAXFENSTV2KPQVQ23WC6M0ZW",
+  "strategy": "manual-commit",
+  "branch": "refactor/core-footprint",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".changeset/js-core-footprint.md",
+    "crates/michi-core/src/footprint.rs",
+    "crates/michi-core/src/footprint/tests.rs",
+    "crates/michi-core/src/lib.rs",
+    "crates/michi-core/src/napi.rs",
+    "crates/michi-core/src/napi/cost.rs",
+    "crates/michi-core/src/napi/input.rs",
+    "crates/michi-core/src/napi/response.rs",
+    "crates/michi-core/src/napi/response/output_bound.rs",
+    "crates/michi-core/src/napi/toon.rs",
+    "crates/michi-core/src/napi/value.rs",
+    "crates/michi-core/src/response.rs",
+    "docs/spec/04-mcp-and-napi.md",
+    "docs/spec/06-decisions.md",
+    "fuzz/Cargo.toml",
+    "fuzz/fuzz_targets/response_render.rs",
+    "packages/michi-node/README.md",
+    "packages/michi-node/__test__/index.test.mjs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 1329248,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 19102828,
+    "output_tokens": 128877,
+    "api_call_count": 74
+  },
+  "redaction": {
+    "replacements": 10,
+    "layers": {
+      "betterleaks": 3,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 6,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "10fea9d9b6a6237b315afbe8d910daca2a30d3ca"
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAXFENSTV2KPQVQ23WC6M0ZW",
+  "session_id": "074304a7-707c-41e0-aae2-6e4e0fb42293",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T04:45:12.673571Z",
+  "branch": "refactor/core-footprint",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".changeset/js-core-footprint.md",
+    "crates/michi-core/src/footprint.rs",
+    "crates/michi-core/src/footprint/tests.rs",
+    "crates/michi-core/src/lib.rs",
+    "crates/michi-core/src/napi.rs",
+    "crates/michi-core/src/napi/cost.rs",
+    "crates/michi-core/src/napi/input.rs",
+    "crates/michi-core/src/napi/response.rs",
+    "crates/michi-core/src/napi/response/output_bound.rs",
+    "crates/michi-core/src/napi/toon.rs",
+    "crates/michi-core/src/napi/value.rs",
+    "crates/michi-core/src/response.rs",
+    "docs/spec/04-mcp-and-napi.md",
+    "docs/spec/06-decisions.md",
+    "fuzz/Cargo.toml",
+    "fuzz/fuzz_targets/response_render.rs",
+    "packages/michi-node/README.md",
+    "packages/michi-node/__test__/index.test.mjs"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "ba7f7818247b",
+  "previous_checkpoint_id": "",
+  "checkpoint_transcript_start": 475,
+  "transcript_lines_at_start": 475,
+  "token_usage": {
+    "input_tokens": 1329248,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 19102828,
+    "output_tokens": 128877,
+    "api_call_count": 74
+  },
+  "session_token_usage": {
+    "input_tokens": 3608015,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 66974771,
+    "output_tokens": 208012,
+    "api_call_count": 240
+  },
+  "redaction": {
+    "replacements": 10,
+    "layers": {
+      "betterleaks": 3,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 6,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 11
+  },
+  "summary": {
+    "intent": "Get the 0.11.0 release of michi published, then begin planning and implementing the 0.12 core-owned footprint redesign while the Callisto release PR (#131) builds and auto-merges.",
+    "outcome": "Release PR #131 reached all 23 checks green. Implementation of the 0.12 footprint redesign was started: a new michi-core footprint module with tests, NAPI collapsed toward a single acceptance rule, a changeset, spec and README updates, and the fuzz target changed. Rust tests, the NAPI native build, and Node tests were run, but the transcript does not show final results for the last Node test, typecheck and oxlint re-run.",
+    "learnings": {
+      "repo": [
+        "Releases go through Callisto (0.22): callisto-release.yml on main refreshes the 'chore(release): version packages' PR (#131); merging that PR publishes michi-core, michi-graph, michi-pipeline and @orin-dx/michi.",
+        "NAPI CI was consolidated to a single macos-15-intel runner for the apple-darwin job, while callisto-release.yml still uses callisto matrix's macos-latest (arm64) for the release build and smoke-published jobs.",
+        "Rust toolchain is pinned to 1.101.0; tests run via `cargo +1.101.0 nextest run -p michi-core --all-features`, plus default-feature, all-feature and doctest passes across the workspace.",
+        "The 0.12 footprint redesign moves held_bytes and worst-case output_bound accounting into michi-core next to each writer, deletes napi/cost.rs plus HeldBytes/Charge, and gives NAPI one acceptance rule. The new module is crates/michi-core/src/footprint.rs.",
+        "Node-side verification for NAPI changes needs a local native build, then index.test.mjs, interop.test.mjs, mcp-conformance.test.mjs, a TypeScript typecheck and oxlint.",
+        "Design decisions are recorded in docs/spec/ (04-mcp-and-napi.md, 06-decisions.md) and in ADRs 9 and 10 (v1 positioning, response envelope)."
+      ],
+      "code": [
+        {
+          "path": ".github/workflows/callisto-release.yml",
+          "line": 191,
+          "end_line": 193,
+          "finding": "Release build and smoke-published jobs use callisto matrix's macos-latest (arm64) runners, not macos-15-intel. A capacity cancellation on a macOS arm64 leg can be fixed by rerunning failed jobs, since Callisto 0.22 resumes cleanly."
+        }
+      ],
+      "workflow": [
+        "Planning and implementing the next version in parallel with an in-flight release PR works, as long as the work stays off main on a branch.",
+        "Fixing test fixtures (the output_bound.rs full_items size) and re-running the whole suite caught issues before the Node-level checks.",
+        "Trimming the renderToon binary-search loop in index.test.mjs was needed after the first Node run, so Node tests are worth running after the Rust suite passes."
+      ]
+    },
+    "friction": [
+      "Release PR #131 was CONFLICTING until the Callisto run refreshed it off main, which forced waiting on CI.",
+      "macOS arm64 runner capacity cancellations can hit the release job.",
+      "The index.test.mjs renderToon binary-search loop needed trimming after the first Node test run.",
+      "The output_bound.rs full_items fixture size was wrong and needed fixing after the first core test run.",
+      "Two untracked evals/toon/results/pilot_r2-agy-gemini-3-8-flash.* files were left in the working tree."
+    ],
+    "open_items": [
+      "Confirm the final Node test, typecheck and oxlint re-run results for the footprint redesign.",
+      "Finish the 0.12 footprint redesign: confirm napi/cost.rs and HeldBytes/Charge are fully removed and the response_footprint.rs fuzz target is added (current changes edited response_render.rs and fuzz/Cargo.toml).",
+      "Approve and merge release PR #131 to publish 0.11.0.",
+      "Migrate monokl to 0.11.0 to validate the unstable envelope types Section, BudgetSummary and ProvenanceBlock before 1.0.",
+      "Pre-1.0 polish: wrap or hide tokio::time::Instant on StepContext and the pub tuple fields on Hint/IdempotencyKey/Sensitive, decide on CompactString in toon::Value::Str, rename michi_core::idempotency (now partial-success only), and consider Rust Edition 2024.",
+      "Commit or remove the untracked evals/toon/results/pilot_r2-agy-gemini-3-8-flash.* files."
+    ]
+  }
+}

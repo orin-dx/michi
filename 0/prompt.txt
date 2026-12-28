@@ -1,0 +1,9 @@
+What's next?
+
+---
+
+We consolidated on mac intel runners, What else should we do? Publish now?
+
+---
+
+Let's start v0.12 planning and implementation while the release PR is building (and auto-merging)
