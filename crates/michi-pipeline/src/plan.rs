@@ -285,6 +285,9 @@ impl From<PlanError> for michi_core::DomainError {
 /// from the plan's. Because the fingerprint covers structure only, swapping a step's runner for one with other side
 /// effects between a run and its resume is the caller's responsibility; resume does at least take the stricter of the
 /// record's and the plan's [`crate::Replay`] class.
+///
+/// Uses 64-bit FNV-1a, a non-cryptographic hash meant to catch accidental plan drift within trusted code, not to
+/// resist collision attacks on untrusted inputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(try_from = "String", into = "String"))]

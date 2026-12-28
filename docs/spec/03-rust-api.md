@@ -204,7 +204,12 @@ pub const MAY_HAVE_TAKEN_EFFECT_HINT: &str =
     "the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent";
 
 /// Omits its content from Debug and Display (both print "<redacted>").
-pub struct Sensitive<T>(pub T);
+pub struct Sensitive<T>(/* private */); // also From<T>, Debug/Display -> "<redacted>"
+impl<T> Sensitive<T> {
+    pub const fn new(value: T) -> Self;
+    pub const fn expose(&self) -> &T;
+    pub fn into_inner(self) -> T;
+}
 ```
 
 - `render(OutputFormat::Text)` outputs a TOON 4.4 document: `error: <code>`, `message: …` (quoted per §7.2), `causes[N]: …` when there are causes, `exit_code: 1`, then `help[N]: …` and `recovery[1]{tool,params,reason}:` when set. See [02-toon-format.md](02-toon-format.md#agent-facing-blocks).
@@ -467,10 +472,11 @@ impl FailedOp {
 
 // In michi_core::resilience (also at michi_core::IdempotencyKey). An operation your store says already ran is reported
 // with AgentResponse::already_done(operation, summary).
-pub struct IdempotencyKey(pub String); // also From<String>, From<&str>
+pub struct IdempotencyKey(/* private */); // also From<String>, From<&str>, AsRef<str>, Display, Eq, Hash
 impl IdempotencyKey {
     pub fn new(s: impl Into<String>) -> Self;
     pub fn as_str(&self) -> &str;
+    pub fn into_inner(self) -> String;
     /// "{operation}:{FNV-1a 64 of data, 16 lowercase hex digits}"
     pub fn from_hash(operation: &str, data: &[u8]) -> Self;
 }
@@ -495,10 +501,11 @@ pub enum KvError { ReservedKey { key: String }, DuplicateKey { key: String } }
 pub fn render_kv(items: &[KvItem]) -> Result<String, KvError>;
 
 // michi_core::hints
-pub struct Hint(pub String); // also From<&str>, From<String>, Display
+pub struct Hint(/* private */); // also From<&str>, From<String>, AsRef<str>, Display, Eq, Hash
 impl Hint {
     pub fn new(s: impl Into<String>) -> Self;
     pub fn as_str(&self) -> &str;
+    pub fn into_inner(self) -> String;
 }
 pub fn render_hints(hints: &[Hint]) -> String;               // help[N]: h1,h2
 pub fn append_hints(out: &mut String, hints: &[Hint]);

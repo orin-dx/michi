@@ -1,8 +1,16 @@
 /// A contextual usage hint for an agent.
-#[derive(Debug, Clone, PartialEq)]
+///
+/// The inner string is private so representation details stay encapsulated:
+///
+/// ```compile_fail,E0616
+/// use michi_core::Hint;
+/// let h = Hint::new("try again");
+/// let _ = h.0;
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
-pub struct Hint(pub String);
+pub struct Hint(String);
 
 impl Hint {
     /// Create a hint from any string-like value.
@@ -17,6 +25,18 @@ impl Hint {
     /// The raw hint string.
     #[must_use]
     pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// Consume the hint and return the underlying string.
+    #[must_use]
+    pub fn into_inner(self) -> String {
+        self.0
+    }
+}
+
+impl AsRef<str> for Hint {
+    fn as_ref(&self) -> &str {
         &self.0
     }
 }

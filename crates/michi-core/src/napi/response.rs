@@ -175,7 +175,7 @@ impl JsAgentResponse {
         next.add_hint(&h);
         check_footprint(next.footprint())?;
         let b = self.take()?;
-        self.inner = Some(b.hint(h.0));
+        self.inner = Some(b.hint(h.into_inner()));
         self.hint_count += 1;
         self.tracker = next;
         Ok(())

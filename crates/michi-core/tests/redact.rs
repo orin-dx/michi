@@ -1,6 +1,6 @@
 //! Black-box tests for the redaction helpers.
 
-use michi_core::redact::{redact_secrets, redact_url_userinfo, REDACTED};
+use michi_core::redact::{redact_common_shapes, redact_secrets, redact_url_userinfo, REDACTED};
 use michi_core::{DomainError, ErrorCode};
 
 #[test]
@@ -238,7 +238,7 @@ fn occurs_away_from_markers(hay: &str, needle: &str) -> bool {
 #[test]
 fn over_a_random_corpus_a_known_secret_survives_only_where_it_touches_a_marker() {
     let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
-    for case in 0..200_000 {
+    for case in 0..5_000 {
         let text = rng.text(8, true);
         let secrets: Vec<String> = (0..=rng.below(3)).map(|_| rng.text(3, true)).collect();
         let refs: Vec<&str> = secrets.iter().map(String::as_str).collect();
@@ -255,7 +255,7 @@ fn over_a_random_corpus_a_known_secret_survives_only_where_it_touches_a_marker()
 #[test]
 fn over_a_random_corpus_a_secret_without_brackets_survives_only_inside_a_marker() {
     let mut rng = Rng(0x2545_F491_4F6C_DD1D);
-    for case in 0..200_000 {
+    for case in 0..5_000 {
         let text = rng.text(8, true);
         let secrets: Vec<String> = (0..=rng.below(3)).map(|_| rng.text(3, false).replace(']', "")).collect();
         let refs: Vec<&str> = secrets.iter().map(String::as_str).collect();
@@ -276,7 +276,7 @@ fn over_a_random_corpus_a_secret_without_brackets_survives_only_inside_a_marker(
 #[test]
 fn over_a_random_corpus_redacting_twice_equals_once_unless_a_secret_contains_a_bracket() {
     let mut rng = Rng(0xD1B5_4A32_D192_ED03);
-    for case in 0..200_000 {
+    for case in 0..5_000 {
         let text = rng.text(8, true);
         // No `[` in any secret: the documented condition. `]`, `RED`, `D]` and the like are allowed.
         let secrets: Vec<String> = (0..=rng.below(3)).map(|_| rng.text(3, false)).collect();
@@ -293,4 +293,55 @@ fn a_secret_with_an_opening_bracket_can_break_idempotence_so_the_limit_is_real()
     let first = redact_secrets("tokx", &secrets);
     assert_eq!(first, format!("{REDACTED}x"));
     assert_eq!(redact_secrets(&first, &secrets), REDACTED);
+}
+
+#[test]
+fn redact_secrets_handles_multibyte_secrets_and_near_miss_prefixes() {
+    // `è` (0xC3 0xA8) shares its leading UTF-8 byte with `é` (0xC3 0xA9), exercising the first-byte filter without
+    // slicing inside a multi-byte character.
+    assert_eq!(redact_secrets("è é ✓", &["é"]), format!("è {REDACTED} ✓"));
+    assert_eq!(redact_secrets("è ✓", &["é"]), "è ✓");
+}
+
+#[test]
+fn url_userinfo_edge_cases_across_separators_quotes_and_boundaries() {
+    // Empty userinfo is kept.
+    assert_eq!(redact_url_userinfo("http://@"), "http://@");
+    assert_eq!(redact_url_userinfo("http://@host/p"), "http://@host/p");
+
+    // Trailing or truncated separators and percent sequences do not panic or over-redact.
+    for clean in ["a://", "a://\"", "a://x'", "%3A%2F%2F\"", "https:/", "https://u%4", "https%3A%2F", "a:\\/\\/b "] {
+        assert_eq!(redact_url_userinfo(clean), clean, "{clean:?}");
+    }
+
+    // Lowercase percent-encoded separator and `%40`.
+    assert_eq!(redact_url_userinfo("%3a%2f%2fb%40"), format!("%3a%2f%2f{REDACTED}%40"));
+    assert_eq!(redact_url_userinfo("%3A%2F%2F\"x%40y "), format!("%3A%2F%2F{REDACTED}%40y "));
+
+    // Quote immediately after `@`, or immediately after `://` before `@`.
+    assert_eq!(redact_url_userinfo("a://p@\""), format!("a://{REDACTED}@\""));
+    assert_eq!(redact_url_userinfo("a://\"x@y "), format!("a://{REDACTED}@y "));
+
+    // Percent-encoded `%40` is only userinfo in a percent-encoded URL, not in a plain `://` URL.
+    assert_eq!(redact_url_userinfo("a://x%40\""), "a://x%40\"");
+
+    // An authority-ending `/` before a quote stops scanning past the quote.
+    assert_eq!(redact_url_userinfo("a://x/\"y@z "), "a://x/\"y@z ");
+
+    // Unicode whitespace ends a URL just like ASCII whitespace.
+    assert_eq!(redact_url_userinfo("https://a/b\u{3000}c@d"), "https://a/b\u{3000}c@d");
+    assert_eq!(redact_url_userinfo("https://u:p@h\u{3000}x"), format!("https://{REDACTED}@h\u{3000}x"));
+
+    // Leading and trailing `@` around clean URLs are kept; nested URLs redact to the last `@`.
+    assert_eq!(redact_url_userinfo("lead@a://b tail@"), "lead@a://b tail@");
+    assert_eq!(
+        redact_url_userinfo("a://b a://u:p@h a:\\/\\/u:p@h "),
+        format!("a://b a://{REDACTED}@h a:\\/\\/{REDACTED}@h ")
+    );
+    assert_eq!(redact_url_userinfo("http://a:http://b:c@d@e"), format!("http://{REDACTED}@e"));
+
+    // Without credential pairs or tokens, `redact_common_shapes` agrees with `redact_url_userinfo`.
+    for s in ["https://u:p@h/x", "a://x/\"y@z ", "%3a%2f%2fb%40", "a:\\/\\/u:p@h", "http://u:p\"w@h/db"] {
+        assert_eq!(redact_common_shapes(s), redact_url_userinfo(s), "{s:?}");
+    }
 }

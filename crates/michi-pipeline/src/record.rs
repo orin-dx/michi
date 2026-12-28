@@ -7,6 +7,10 @@ use michi_core::pipeline::{Pipeline, PipelineStep, StepStatus};
 use crate::{Effect, ExecutionError, Plan, PlanFingerprint, Replay, ReplayClass, ResumeError, RunId, StepId};
 
 /// One attempt of one step.
+///
+/// [`AttemptRecord::error`] holds the raw, unredacted error string from the step; redact before exposing it outside
+/// the trust boundary (converting [`ExecutionError`] to [`michi_core::DomainError`] redacts common credential shapes
+/// and caps length).
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct AttemptRecord {
@@ -43,6 +47,10 @@ impl AttemptRecord {
 }
 
 /// What happened to one step in one run.
+///
+/// [`StepRecord::error`], [`StepRecord::reason`] and [`StepRecord::attempts`] hold raw, unredacted step output
+/// (including when serialized with `serde`); convert through [`ExecutionError`] into [`michi_core::DomainError`] before
+/// sending errors to agents or untrusted logs.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct StepRecord {
@@ -238,12 +246,13 @@ pub(crate) fn infer_prerequisites(plan: &Plan, steps: &mut [StepRecord]) -> Resu
 pub enum RunOutcome {
     /// Every step is `Completed` or `CompletedEarlier`. Nothing to do.
     Succeeded,
-    /// Some step's outcome is unknown, including a step a rebuilt record shows as still `Running`. Verify it, then
-    /// resume.
+    /// Some step awaits verification ([`StepRecord::awaits_verification`]): `OutcomeUnknown`, `Panicked`, `Running`,
+    /// or `Failed` with an unknown effect, for a step that is not idempotent. Verify it, then resume.
     OutcomeUnknown,
     /// The caller cancelled the run before it finished. Resume.
     Cancelled,
-    /// Some step failed, was not run, panicked, was skipped or is still pending. Fix the root cause, then resume.
+    /// Some step failed, was not run, was skipped or is still pending (or panicked/was in flight while idempotent),
+    /// and none awaits verification. Fix the root cause, then resume.
     Failed,
 }
 
@@ -266,6 +275,10 @@ impl RunOutcome {
 /// persisting it (with the `serde` feature) is the caller's job. The record stores how many steps its plan has
 /// (`plan_steps` in the serialized form), so a record that lost steps can never read as a success: deserializing one
 /// whose `steps` do not list `plan_steps` distinct steps is an error.
+///
+/// **Trust boundary:** step errors, reasons and attempt messages are stored raw and unredacted in the record
+/// (including when serialized with `serde`). Convert through [`RunRecord::error`] into [`michi_core::DomainError`]
+/// (which redacts common credential shapes and bounds length) before exposing errors to agents or untrusted logs.
 #[must_use = "a run record says which steps failed or need verification"]
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -401,13 +414,14 @@ impl RunRecord {
     }
 
     /// The overall verdict: `Succeeded` only if the record lists every plan step and each is `Completed` or
-    /// `CompletedEarlier`; otherwise `OutcomeUnknown` if any step's outcome is unknown (`OutcomeUnknown`, or
-    /// `Running` in a rebuilt record), else `Cancelled` if the caller cancelled, else `Failed`.
+    /// `CompletedEarlier`; otherwise `OutcomeUnknown` if any step awaits verification
+    /// ([`StepRecord::awaits_verification`], matching [`RunRecord::needs_verification`]), else `Cancelled` if the
+    /// caller cancelled, else `Failed`.
     #[must_use]
     pub fn outcome(&self) -> RunOutcome {
         if self.steps.len() == self.plan_steps && self.steps.iter().all(|s| s.status.is_success()) {
             RunOutcome::Succeeded
-        } else if self.steps.iter().any(|s| matches!(s.status, StepStatus::OutcomeUnknown(_) | StepStatus::Running)) {
+        } else if self.steps.iter().any(StepRecord::awaits_verification) {
             RunOutcome::OutcomeUnknown
         } else if self.cancelled {
             RunOutcome::Cancelled

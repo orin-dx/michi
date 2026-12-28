@@ -298,6 +298,9 @@ impl<K: Ord + Clone, E> Dag<K, E> {
 
     /// Each node's key with its prerequisites' keys, nodes and prerequisites sorted by key, isolated nodes included:
     /// a canonical form of the structure for callers that hash it with their own hasher.
+    ///
+    /// Ignores edge kinds `E` (a pair joined by several kinds appears once); use [`Dag::canonical_edges`] when edge
+    /// kinds should be part of the canonical form.
     pub fn canonical(&self) -> impl Iterator<Item = (&K, Vec<&K>)> + '_ {
         self.by_key.iter().filter_map(move |&i| {
             let key = self.keys.get(i as usize)?;
@@ -305,6 +308,22 @@ impl<K: Ord + Clone, E> Dag<K, E> {
                 self.prerequisites.of(i as usize).iter().filter_map(|&p| self.key(p)).collect();
             prerequisites.sort_unstable();
             Some((key, prerequisites))
+        })
+    }
+
+    /// Each node's key with its kept prerequisite edges (`(prerequisite, kind)`), nodes sorted by key and edges sorted
+    /// by prerequisite key then kind, isolated nodes included: a canonical form of a kinded dag for callers that hash
+    /// it with their own hasher.
+    pub fn canonical_edges(&self) -> impl Iterator<Item = (&K, Vec<(&K, &E)>)> + '_
+    where
+        E: Ord,
+    {
+        self.by_key.iter().filter_map(move |&i| {
+            let key = self.keys.get(i as usize)?;
+            let mut edges: Vec<(&K, &E)> =
+                self.edges.of(i as usize).iter().filter_map(|(p, kind)| Some((self.key(*p)?, kind))).collect();
+            edges.sort_unstable();
+            Some((key, edges))
         })
     }
 }

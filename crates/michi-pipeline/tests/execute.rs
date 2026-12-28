@@ -97,7 +97,7 @@ async fn a_panicking_step_is_panicked_not_failed_and_does_not_unwind_the_run() {
         let boom = record.step(&sid("boom")).unwrap();
         assert!(matches!(boom.error(), Some(ExecutionError::Panicked { message }) if message == "scripted panic"));
         assert_eq!(boom.attempts().len(), 1);
-        assert_eq!(record.outcome(), RunOutcome::Failed);
+        assert_eq!(record.outcome(), RunOutcome::OutcomeUnknown, "a non-idempotent panic awaits verification");
     }
 }
 

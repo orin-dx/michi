@@ -19,6 +19,16 @@ fn a_quote_inside_the_password_does_not_hide_it() {
 }
 
 #[test]
+fn a_json_escaped_quote_inside_the_password_does_not_hide_it() {
+    let out = redact_url_userinfo(r#"{"url":"postgres://user:p\"w@host/db"}"#);
+    assert_eq!(out, format!(r#"{{"url":"postgres://{REDACTED}@host/db"}}"#));
+    assert!(!out.contains("user") && !out.contains(r#"p\"w"#), "{out}");
+    // A JSON-escaped URL without userinfo still does not swallow a later email field.
+    let clean = r#"{\"url\":\"https:\/\/host\",\"b\":\"me@example.com\"}"#;
+    assert_eq!(redact_url_userinfo(clean), clean);
+}
+
+#[test]
 fn a_quote_after_a_url_without_userinfo_does_not_eat_the_next_field() {
     let s = r#"{"a":"https://host/x","b":"me@example.com"}"#;
     assert_eq!(redact_url_userinfo(s), s);
@@ -58,11 +68,17 @@ fn well_known_token_shapes_are_redacted() {
         format!("github_pat_{tail}"),
         format!("pypi-{tail}"),
         format!("Bearer {tail}"),
+        format!("BEARER {tail}"),
+        format!("BeArEr {tail}"),
+        format!("Bearer   {tail}"),
+        format!("Bearer\t{tail}"),
+        format!("BEARER\t  {tail}"),
     ] {
         let out = redact_common_shapes(&format!("publish failed: {token} was refused"));
         assert!(!out.contains(tail), "{token}: {out}");
         assert!(out.contains("publish failed") && out.contains("was refused"), "{out}");
     }
+    assert_eq!(redact_common_shapes(&format!("BEARER\t  {tail}")), format!("BEARER\t  {REDACTED}"));
 }
 
 #[test]
@@ -90,19 +106,26 @@ const HOSTILE: &[&str] = &[
     // Scheme words: the credential after the scheme is the secret.
     "authorization=Basic SECRETVALUE",
     "Authorization: Basic SECRETVALUE",
+    "Authorization: Basic 'SECRETVALUE'",
     "authorization: bearer SECRETVALUE",
+    "Authorization: Bearer \"SECRETVALUE\"",
+    r#"Authorization: Bearer \"SECRETVALUE\""#,
     "Proxy-Authorization: Token SECRETVALUE",
     "auth=Digest SECRETVALUE",
     "Authorization:   Basic   SECRETVALUE and more",
+    // Case-insensitive and multi-whitespace Bearer tokens.
+    "BEARER SECRETVALUE1234567",
+    "BeArEr\t  SECRETVALUE1234567",
     // Quoted values, escaped quotes inside.
     "token=\"SECRETVALUE\"",
     "token='SECRETVALUE'",
     "password=\"SEC\\\"RETVALUE\"",
     "api_key = \"SECRETVALUE\" next",
-    // JSON, plain and escaped.
+    // JSON, plain and escaped (including JSON-in-JSON escaped quotes).
     r#"{"password": "SECRETVALUE"}"#,
     r#"{"a":1,"client_secret":"SECRETVALUE","b":2}"#,
     r#"{\"token\":\"SECRETVALUE\"}"#,
+    r#"{\"password\":\"pre\\\"SECRETVALUE\"}"#,
     r#"{"token":SECRETVALUE}"#,
     // Form bodies and query strings.
     "a=1&token=SECRETVALUE&b=2",
@@ -114,8 +137,9 @@ const HOSTILE: &[&str] = &[
     "X-Api-Key: SECRETVALUE",
     "x-api-key:SECRETVALUE",
     "GET / HTTP/1.1\nHost: h\nAuthorization: Bearer SECRETVALUE\nAccept: */*",
-    // URLs inside quotes.
+    // URLs inside quotes (including JSON-escaped quotes inside the password).
     r#"{"url":"https://bot:SECRETVALUE@host/x"}"#,
+    r#"{"url":"postgres://u:p\"SECRETVALUE@host/db"}"#,
     "see 'postgres://u:SECRETVALUE@db/x' now",
     // Unicode lookalike separators.
     "token\u{FF1D}SECRETVALUE",
@@ -142,6 +166,19 @@ fn a_scheme_word_is_kept_and_its_credential_is_redacted() {
         format!("authorization=Basic {REDACTED} failed")
     );
     assert_eq!(redact_common_shapes("Authorization: Bearer abc"), format!("Authorization: Bearer {REDACTED}"));
+    assert_eq!(
+        redact_common_shapes("Authorization: Bearer \"eyJhbGciOiJIUzI1NiJ9.secret.sig\""),
+        format!("Authorization: Bearer \"{REDACTED}\"")
+    );
+    assert_eq!(
+        redact_common_shapes("Authorization: Basic 'dXNlcjpwYXNz'"),
+        format!("Authorization: Basic '{REDACTED}'")
+    );
+    assert_eq!(
+        redact_common_shapes(r#"Authorization: Bearer \"secret\" next"#),
+        format!(r#"Authorization: Bearer \"{REDACTED}\" next"#)
+    );
+    assert_eq!(redact_common_shapes("Authorization: Bearer \"\""), "Authorization: Bearer \"\"");
 }
 
 #[test]
@@ -149,6 +186,16 @@ fn a_quoted_value_keeps_its_quotes() {
     assert_eq!(redact_common_shapes("token=\"abc\" x"), format!("token=\"{REDACTED}\" x"));
     assert_eq!(redact_common_shapes("token='abc'"), format!("token='{REDACTED}'"));
     assert_eq!(redact_common_shapes("token=\"\""), "token=\"\"");
+    // JSON-in-JSON escaped quotes (`\\\"`) do not terminate the redacted value early.
+    assert_eq!(
+        redact_common_shapes(r#"{\"password\":\"abc\\\"leaked\"}"#),
+        format!(r#"{{\"password\":\"{REDACTED}\"}}"#)
+    );
+    // A JSON-in-JSON value ending in an escaped literal backslash (`\\\\\"`, 5 backslashes) still closes cleanly.
+    assert_eq!(
+        redact_common_shapes(r#"{\"password\":\"abc\\\\\" ,\"user\":\"bob\"}"#),
+        format!(r#"{{\"password\":\"{REDACTED}\" ,\"user\":\"bob\"}}"#)
+    );
 }
 
 #[test]
@@ -179,7 +226,7 @@ proptest! {
     fn a_planted_secret_never_survives(
         pre in "[a-z ]{0,8}",
         post in "[a-z ]{0,8}",
-        shape in 0usize..5,
+        shape in 0usize..14,
     ) {
         let secret = "Zq9xPlantedSecret7";
         let text = match shape {
@@ -187,7 +234,16 @@ proptest! {
             1 => format!("{pre}https:\\/\\/bot:{secret}@host\\/p{post}"),
             2 => format!("{pre}https%3A%2F%2Fbot%3A{secret}%40host{post}"),
             3 => format!("{pre}https://host/p?access_token={secret}&x=1{post}"),
-            _ => format!("{pre}postgres://u:\"{secret}@host/db{post}"),
+            4 => format!("{pre}{{\"url\":\"postgres://u:p\\\"{secret}@host/db\"}}{post}"),
+            5 => format!("{pre} BeArEr\t {secret} {post}"),
+            6 => format!("{pre} Authorization: Bearer \"{secret}\" {post}"),
+            7 => format!("{pre} Authorization: Basic '{secret}' {post}"),
+            8 => format!("{pre} Cookie: sid={secret}; theme=dark{post}"),
+            9 => format!("{pre} Set-Cookie: session={secret}; Path=/; HttpOnly{post}"),
+            10 => format!("{pre} X-Api-Key: {secret} {post}"),
+            11 => format!("{pre}{{\"password\":\"{secret}\"}}{post}"),
+            12 => format!("{pre}{{\\\"password\\\":\\\"a\\\\\\\"{secret}\\\"}}{post}"),
+            _ => format!("{pre} token=\"{secret}\" ghp_{secret} npm_{secret} pypi-{secret} {post}"),
         };
         prop_assert!(!redact_common_shapes(&text).contains(secret), "{text}");
     }

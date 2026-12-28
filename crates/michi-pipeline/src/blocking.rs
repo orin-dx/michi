@@ -46,7 +46,7 @@ impl<F> BlockingStep<F> {
 /// - The closure's [`StepContext::cancellation`] token fires when the run is cancelled and also when the executor
 ///   stops waiting for this attempt (a timeout, the grace period ending, the run being dropped). A closure that runs a
 ///   child process should poll `ctx.cancellation().is_cancelled()` and kill the child when it fires. It can also
-///   watch [`StepContext::attempt_deadline`].
+///   watch [`StepContext::attempt_remaining`].
 /// - An attempt the executor stopped waiting for ends with [`ExecutionError::Timeout`] or
 ///   [`ExecutionError::Interrupted`], whose effect is unknown: the closure may still apply it.
 /// - For a step that is not idempotent, a new attempt never starts while an earlier closure of the same run and step

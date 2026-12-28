@@ -62,8 +62,8 @@ fn a_self_loop_is_the_shortest_loop_through_its_node() {
 }
 
 #[test]
-fn many_small_cycles_are_reported_in_linear_time() {
-    // 25,000 two-node cycles. Per-cycle scratch sized to the whole graph made this quadratic: over 4 s in release.
+fn many_small_cycles_are_all_reported() {
+    // 25,000 two-node cycles; scaling linearity is checked in `scaling.rs`.
     let mut b = GraphBuilder::<u32>::with_capacity(50_000);
     for i in 0..25_000u32 {
         let x = b.node(2 * i);
@@ -71,11 +71,7 @@ fn many_small_cycles_are_reported_in_linear_time() {
         b.depends_on(x, 2 * i + 1, ()).depends_on(y, 2 * i, ());
     }
     let graph = b.build(UnknownTargets::Error);
-    let started = std::time::Instant::now();
     let found = graph.validate(Order::Declaration).expect_err("cycles").into_vec();
-    let elapsed = started.elapsed();
     assert_eq!(found.len(), 25_000);
     assert!(found.iter().all(|v| matches!(v, Violation::Cycle(c) if c.path().len() == 2)));
-    // Generous for unoptimized builds; the linear version takes tens of milliseconds.
-    assert!(elapsed < std::time::Duration::from_secs(3), "took {elapsed:?}");
 }

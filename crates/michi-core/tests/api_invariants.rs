@@ -49,3 +49,31 @@ fn a_retryable_timeout_is_only_reachable_through_the_builder() {
     assert!(!t.is_retryable() && has_effect_hint(&t), "a fresh timeout says verify first");
     assert_eq!(t.class(), ErrorClass::Ambiguous);
 }
+
+#[test]
+fn encapsulated_newtypes_expose_documented_accessors_and_traits() {
+    use std::collections::HashSet;
+
+    use michi_core::{Hint, IdempotencyKey, Sensitive};
+
+    let h1 = Hint::new("check status");
+    let h2 = Hint::from("check status");
+    assert_eq!(h1, h2);
+    assert_eq!(h1.as_ref(), "check status");
+    let mut set = HashSet::new();
+    set.insert(h1.clone());
+    assert!(set.contains(&h2));
+    assert_eq!(h1.into_inner(), "check status");
+
+    let k = IdempotencyKey::new("op:1");
+    assert_eq!(k.as_str(), "op:1");
+    assert_eq!(k.as_ref(), "op:1");
+    assert_eq!(k.to_string(), "op:1");
+    assert_eq!(k.into_inner(), "op:1");
+
+    let s = Sensitive::from("secret-token".to_string());
+    assert_eq!(format!("{s:?}"), "<redacted>");
+    assert_eq!(format!("{s}"), "<redacted>");
+    assert_eq!(s.expose(), "secret-token");
+    assert_eq!(s.into_inner(), "secret-token");
+}

@@ -117,3 +117,40 @@ async fn resume_infers_and_refuses_on_a_deserialized_record_too() {
     assert!(matches!(err, ResumeError::ContradictoryRecord { .. }), "{err:?}");
     assert_eq!(total(&calls), 3);
 }
+
+#[cfg(feature = "serde")]
+#[tokio::test(start_paused = true)]
+async fn resume_infers_and_refuses_when_deserialized_record_lists_fewer_steps_than_plan() {
+    let log = Log::new();
+    let (p, calls) = chain(&log);
+    let full = execute(&p, rid("r"), &ExecOptions::new()).await;
+    assert_eq!(total(&calls), 3);
+
+    // Deserialized record whose `plan_steps` and `steps` list only `c` (completed), omitting `a` and `b`.
+    let mut partial_json = serde_json::to_value(&full).unwrap();
+    partial_json["plan_steps"] = serde_json::json!(1);
+    partial_json["steps"] = serde_json::json!([partial_json["steps"][2]]);
+    let partial: RunRecord = serde_json::from_value(partial_json).unwrap();
+
+    let resumed = resume(&partial, &p, &ResumeOptions::default()).await.unwrap();
+    assert_eq!(total(&calls), 3, "inferred prerequisites a and b must not run again");
+    assert_eq!(status(&resumed, "a"), StepStatus::CompletedEarlier);
+    assert_eq!(status(&resumed, "b"), StepStatus::CompletedEarlier);
+    assert_eq!(status(&resumed, "c"), StepStatus::CompletedEarlier);
+    assert_eq!(resumed.step(&sid("a")).unwrap().reason(), Some("inferred from a completed dependent"));
+    assert_eq!(resumed.step(&sid("b")).unwrap().reason(), Some("inferred from a completed dependent"));
+    assert_eq!(resumed.outcome(), RunOutcome::Succeeded);
+
+    // Deserialized partial record with `a` failed and `c` completed (missing `b`): contradictory and refused.
+    let failed = failed_a(&log).await;
+    let mut contradictory_json = serde_json::to_value(&full).unwrap();
+    contradictory_json["plan_steps"] = serde_json::json!(2);
+    contradictory_json["steps"] = serde_json::json!([
+        serde_json::to_value(failed.step(&sid("a")).unwrap()).unwrap(),
+        contradictory_json["steps"][2],
+    ]);
+    let contradictory: RunRecord = serde_json::from_value(contradictory_json).unwrap();
+    let err = resume(&contradictory, &p, &ResumeOptions::default()).await.unwrap_err();
+    assert!(matches!(err, ResumeError::ContradictoryRecord { .. }), "{err:?}");
+    assert_eq!(total(&calls), 3, "nothing runs on a contradictory partial record");
+}

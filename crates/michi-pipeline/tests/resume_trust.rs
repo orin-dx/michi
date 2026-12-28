@@ -48,5 +48,11 @@ async fn a_step_made_idempotent_since_the_run_is_still_held_because_the_record_i
     let p2 = plan(vec![exec("pay", &[], step)]);
     let kept = resume(&first, &p2, &ResumeOptions::default()).await.unwrap();
     assert_eq!(calls.load(Ordering::SeqCst), 0, "the run did not know the step was idempotent");
+    assert_eq!(kept.needs_verification().count(), 1, "kept record preserves the stricter replay class");
     assert_eq!(kept.outcome(), RunOutcome::OutcomeUnknown);
+
+    // A second resume from `kept` still holds the step rather than losing the stricter replay class.
+    let kept_again = resume(&kept, &p2, &ResumeOptions::default()).await.unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 0, "a second resume must still not re-invoke the step");
+    assert_eq!(kept_again.outcome(), RunOutcome::OutcomeUnknown);
 }

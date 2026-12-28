@@ -454,3 +454,269 @@ async fn needs_verification_leaves_out_idempotent_steps_resume_reruns_anyway() {
     let listed: Vec<&str> = rebuilt.needs_verification().map(|s| s.step_id().as_str()).collect();
     assert_eq!(listed, ["risky"]);
 }
+
+#[tokio::test(start_paused = true)]
+async fn outcome_agrees_with_needs_verification_for_panicked_and_rebuilt_running_steps() {
+    let log = Log::new();
+    let non_idem_panic = plan(vec![exec("boom", &[], Scripted::new(&log, "boom", vec![Act::Panic]))]);
+    let record = execute(&non_idem_panic, rid("r1"), &ExecOptions::new()).await;
+    assert_eq!(record.needs_verification().count(), 1);
+    assert_eq!(record.outcome(), RunOutcome::OutcomeUnknown, "non-idempotent panic awaits verification");
+
+    let idem_panic = plan(vec![exec("boom", &[], Scripted::new(&log, "boom", vec![Act::Panic]).idempotent())]);
+    let record = execute(&idem_panic, rid("r2"), &ExecOptions::new()).await;
+    assert_eq!(record.needs_verification().count(), 0);
+    assert_eq!(record.outcome(), RunOutcome::Failed, "idempotent panic does not await verification");
+
+    let idem_running = plan(vec![exec("upload", &[], Scripted::new(&log, "upload", vec![Act::Ok]).idempotent())]);
+    let rebuilt = RunRecord::from_parts(
+        rid("r3"),
+        idem_running.fingerprint(),
+        &idem_running,
+        vec![StepRecord::in_flight(sid("upload"), "Upload")],
+    )
+    .unwrap();
+    assert_eq!(rebuilt.needs_verification().count(), 0);
+    assert_eq!(rebuilt.outcome(), RunOutcome::Failed, "rebuilt idempotent Running step does not await verification");
+
+    let non_idem_running = plan(vec![exec("charge", &[], Scripted::new(&log, "charge", vec![Act::Ok]))]);
+    let rebuilt = RunRecord::from_parts(
+        rid("r4"),
+        non_idem_running.fingerprint(),
+        &non_idem_running,
+        vec![StepRecord::in_flight(sid("charge"), "Charge")],
+    )
+    .unwrap();
+    assert_eq!(rebuilt.needs_verification().count(), 1);
+    assert_eq!(
+        rebuilt.outcome(),
+        RunOutcome::OutcomeUnknown,
+        "rebuilt non-idempotent Running step awaits verification"
+    );
+}
+
+/// A prechecked step whose precheck sleeps before returning `NotApplied`, for deadline boundary tests.
+struct DelayedPrecheck {
+    precheck_delay: Duration,
+    first_attempt: Option<ExecutionError>,
+    attempt_delay: Duration,
+    calls: Arc<std::sync::atomic::AtomicU32>,
+}
+
+impl michi_pipeline::Step for DelayedPrecheck {
+    fn run<'a>(&'a self, _: &'a michi_pipeline::StepContext) -> michi_pipeline::StepFuture<'a> {
+        let n = self.calls.fetch_add(1, Ordering::SeqCst);
+        let delay = self.attempt_delay;
+        let err = if n == 0 { self.first_attempt.clone() } else { None };
+        Box::pin(async move {
+            if !delay.is_zero() {
+                tokio::time::sleep(delay).await;
+            }
+            err.map_or(Ok(()), Err)
+        })
+    }
+
+    fn replay(&self) -> Replay {
+        Replay::Prechecked
+    }
+
+    fn precheck<'a>(&'a self, _: &'a michi_pipeline::StepContext) -> michi_pipeline::PrecheckFuture<'a> {
+        let delay = self.precheck_delay;
+        Box::pin(async move {
+            tokio::time::sleep(delay).await;
+            Ok(Precheck::NotApplied)
+        })
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn precheck_does_not_invoke_step_run_after_deadline_expires() {
+    // Case 1: no prior attempt; precheck consumes the entire step deadline before returning NotApplied.
+    let calls = Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let step = DelayedPrecheck {
+        precheck_delay: Duration::from_millis(50),
+        first_attempt: None,
+        attempt_delay: Duration::ZERO,
+        calls: Arc::clone(&calls),
+    };
+    let p = plan(vec![exec("publish", &[], step).deadline(Duration::from_millis(50))]);
+    let record = execute(&p, rid("r1"), &ExecOptions::new().attempt_timeout(Duration::from_secs(5))).await;
+    assert_eq!(calls.load(Ordering::SeqCst), 0, "step.run must not be called past an expired deadline");
+    let s = record.step(&sid("publish")).unwrap();
+    assert_eq!(s.status(), StepStatus::Failed);
+    assert!(matches!(s.error(), Some(ExecutionError::DeadlinePassed { .. })), "{:?}", s.error());
+
+    // Case 2: prior attempt failed retryably; retry precheck finishes at the deadline.
+    let calls = Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let step = DelayedPrecheck {
+        precheck_delay: Duration::from_millis(40),
+        first_attempt: Some(ExecutionError::rejected("busy")),
+        attempt_delay: Duration::from_millis(10),
+        calls: Arc::clone(&calls),
+    };
+    // t=0..40 precheck 0, t=40..50 attempt 0 fails, t=50..60 backoff, t=60..100 precheck 1 hits 100ms deadline.
+    let p = plan(vec![exec("publish", &[], step).deadline(Duration::from_millis(100)).retry(retries(3, 10))]);
+    let record = execute(&p, rid("r2"), &ExecOptions::new().attempt_timeout(Duration::from_secs(5))).await;
+    assert_eq!(calls.load(Ordering::SeqCst), 1, "retry must not call step.run past the expired deadline");
+    let s = record.step(&sid("publish")).unwrap();
+    assert_eq!(s.status(), StepStatus::Failed);
+    assert_eq!(s.error(), Some(&ExecutionError::rejected("busy")));
+    assert!(s.reason().unwrap().ends_with("step deadline reached"), "{:?}", s.reason());
+}
+
+#[tokio::test(start_paused = true)]
+async fn precheck_refused_after_prior_failure_reports_prior_failure_to_breaker() {
+    let registry = Arc::new(BreakerRegistry::new(BreakerConfig::new(1, Duration::from_secs(30))));
+    let log = Log::new();
+    let s = Scripted::new(&log, "publish", vec![Act::Err(http(503)), Act::Ok])
+        .prechecked(vec![Ok(Precheck::NotApplied), Err(ExecutionError::refused("precondition changed"))]);
+    let p = plan(vec![exec("publish", &[], s).retry(retries(2, 10))]);
+    let opts = ExecOptions::new().breakers(Arc::clone(&registry));
+    let record = execute(&p, rid("r"), &opts).await;
+    assert_eq!(status(&record, "publish"), StepStatus::Failed);
+    assert_eq!(
+        registry.phase("publish"),
+        Some(BreakerPhase::Open),
+        "prior 503 failure must still be reported to the breaker when retry precheck refuses"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn precheck_applied_after_prior_failure_reports_prior_failure_to_breaker() {
+    let registry = Arc::new(BreakerRegistry::new(BreakerConfig::new(1, Duration::from_secs(30))));
+    let log = Log::new();
+    let s = Scripted::new(&log, "publish", vec![Act::Err(http(503)), Act::Ok])
+        .prechecked(vec![Ok(Precheck::NotApplied), Ok(Precheck::Applied)]);
+    let p = plan(vec![exec("publish", &[], s).retry(retries(2, 10))]);
+    let opts = ExecOptions::new().breakers(Arc::clone(&registry));
+    let record = execute(&p, rid("r"), &opts).await;
+    assert_eq!(status(&record, "publish"), StepStatus::CompletedEarlier);
+    assert_eq!(
+        registry.phase("publish"),
+        Some(BreakerPhase::Open),
+        "prior 503 failure must be reported to the breaker even when precheck later finds it applied"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn precheck_refused_after_unknown_effect_preserves_outcome_unknown_and_reports_to_breaker() {
+    let registry = Arc::new(BreakerRegistry::new(BreakerConfig::new(1, Duration::from_secs(30))));
+    let log = Log::new();
+    let s = Scripted::new(&log, "publish", vec![Act::Err(ExecutionError::transient("connection reset")), Act::Ok])
+        .prechecked(vec![Ok(Precheck::NotApplied), Err(ExecutionError::refused("conflict"))]);
+    let calls = Arc::clone(&s.calls);
+    let p = plan(vec![exec("publish", &[], s).retry(retries(2, 10))]);
+    let opts = ExecOptions::new().breakers(Arc::clone(&registry));
+    let record = execute(&p, rid("r"), &opts).await;
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    let step = record.step(&sid("publish")).unwrap();
+    assert_eq!(step.status(), StepStatus::OutcomeUnknown(UnknownCause::StepFailed));
+    assert!(step.reason().unwrap().contains("the precheck refused to continue"), "{:?}", step.reason());
+    assert_eq!(registry.phase("publish"), Some(BreakerPhase::Open));
+}
+
+#[tokio::test(start_paused = true)]
+async fn cancellation_during_hanging_precheck_cancels_after_grace() {
+    struct HangingPrecheck {
+        calls: Arc<std::sync::atomic::AtomicU32>,
+    }
+    impl michi_pipeline::Step for HangingPrecheck {
+        fn run<'a>(&'a self, _: &'a michi_pipeline::StepContext) -> michi_pipeline::StepFuture<'a> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async { Ok(()) })
+        }
+        fn replay(&self) -> Replay {
+            Replay::Prechecked
+        }
+        fn precheck<'a>(&'a self, _: &'a michi_pipeline::StepContext) -> michi_pipeline::PrecheckFuture<'a> {
+            Box::pin(std::future::pending())
+        }
+    }
+
+    let calls = Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let p = plan(vec![exec("publish", &[], HangingPrecheck { calls: Arc::clone(&calls) })]);
+    let token = michi_pipeline::CancellationToken::new();
+    let opts = ExecOptions::new()
+        .cancellation(token.clone())
+        .cancel_grace(Duration::from_millis(20))
+        .attempt_timeout(Duration::from_secs(60));
+    let canceller = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        token.cancel();
+    });
+    let record = execute(&p, rid("r"), &opts).await;
+    canceller.await.unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    assert_eq!(status(&record, "publish"), StepStatus::Skipped(SkipReason::Cancelled));
+    assert_eq!(record.elapsed(), Duration::from_millis(30));
+}
+
+#[tokio::test(start_paused = true)]
+async fn panic_inside_precheck_ends_step_panicked_without_unwinding() {
+    struct PanickingPrecheck {
+        calls: Arc<std::sync::atomic::AtomicU32>,
+    }
+    impl michi_pipeline::Step for PanickingPrecheck {
+        fn run<'a>(&'a self, _: &'a michi_pipeline::StepContext) -> michi_pipeline::StepFuture<'a> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Box::pin(async { Ok(()) })
+        }
+        fn replay(&self) -> Replay {
+            Replay::Prechecked
+        }
+        fn precheck<'a>(&'a self, _: &'a michi_pipeline::StepContext) -> michi_pipeline::PrecheckFuture<'a> {
+            Box::pin(async { panic!("precheck exploded") })
+        }
+    }
+
+    let log = Log::new();
+    let calls = Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let p = plan(vec![
+        exec("publish", &[], PanickingPrecheck { calls: Arc::clone(&calls) }),
+        act(&log, "other", &[], Act::Ok),
+    ]);
+    let record = execute(&p, rid("r"), &ExecOptions::new()).await;
+    assert_eq!(calls.load(Ordering::SeqCst), 0);
+    let step = record.step(&sid("publish")).unwrap();
+    assert_eq!(step.status(), StepStatus::Panicked);
+    assert!(step.reason().unwrap().contains("precheck exploded"), "{:?}", step.reason());
+    assert_eq!(status(&record, "other"), StepStatus::Completed);
+    assert_eq!(record.outcome(), RunOutcome::OutcomeUnknown);
+}
+
+#[tokio::test(start_paused = true)]
+async fn durable_observer_skips_record_start_for_carried_over_steps_on_resume() {
+    #[derive(Default)]
+    struct RecordingDurable {
+        starts: Mutex<Vec<String>>,
+        finishes: Mutex<Vec<(String, StepStatus)>>,
+    }
+    impl StepObserver for RecordingDurable {
+        fn on_step_finished(&self, _: &RunId, record: &StepRecord) {
+            self.finishes.lock().unwrap().push((record.step_id().to_string(), record.status()));
+        }
+    }
+    impl DurableObserver for RecordingDurable {
+        fn record_start(&self, _: &RunId, step_id: &StepId) -> Result<(), String> {
+            self.starts.lock().unwrap().push(step_id.to_string());
+            Ok(())
+        }
+    }
+
+    let log = Log::new();
+    let b = Scripted::new(&log, "b", vec![Act::Err(ExecutionError::refused("not ready")), Act::Ok]);
+    let p = plan(vec![act(&log, "a", &[], Act::Ok), exec("b", &["a"], b)]);
+    let first = execute(&p, rid("r"), &ExecOptions::new()).await;
+    assert_eq!(status(&first, "a"), StepStatus::Completed);
+    assert_eq!(status(&first, "b"), StepStatus::Failed);
+
+    let observer = Arc::new(RecordingDurable::default());
+    let resumed =
+        resume(&first, &p, &ResumeOptions::new(ExecOptions::new().durable_starts(observer.clone()))).await.unwrap();
+    assert_eq!(resumed.outcome(), RunOutcome::Succeeded);
+    assert_eq!(*observer.starts.lock().unwrap(), ["b"], "record_start must not be called for carried-over step a");
+    assert_eq!(
+        *observer.finishes.lock().unwrap(),
+        [("a".to_string(), StepStatus::CompletedEarlier), ("b".to_string(), StepStatus::Completed)]
+    );
+}

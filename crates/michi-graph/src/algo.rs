@@ -10,7 +10,7 @@ use crate::NodeIx;
 /// Compressed adjacency: the neighbours of node `i` are `targets[offsets[i]..offsets[i + 1]]`.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Csr {
-    offsets: Vec<u32>,
+    offsets: Vec<usize>,
     targets: Vec<NodeIx>,
 }
 
@@ -21,7 +21,7 @@ impl Csr {
         let r = |i: u32| rank.get(i as usize).copied().unwrap_or(u32::MAX);
         pairs.sort_unstable_by_key(|&(a, b)| (a, r(b)));
         pairs.dedup();
-        let mut offsets = vec![0u32; n + 1];
+        let mut offsets = vec![0usize; n + 1];
         for &(a, _) in &pairs {
             if let Some(o) = offsets.get_mut(a as usize + 1) {
                 *o += 1;
@@ -38,7 +38,7 @@ impl Csr {
 
     pub(crate) fn of(&self, i: usize) -> &[NodeIx] {
         let (Some(&start), Some(&end)) = (self.offsets.get(i), self.offsets.get(i + 1)) else { return &[] };
-        self.targets.get(start as usize..end as usize).unwrap_or(&[])
+        self.targets.get(start..end).unwrap_or(&[])
     }
 }
 
