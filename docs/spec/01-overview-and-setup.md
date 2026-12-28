@@ -56,7 +56,7 @@ Non-agentic tools — build scripts, infrastructure CLIs — never touch michi. 
 - **Full MCP protocol knowledge.** No JSON-RPC, no tool registration, no server bootstrapping, no `outputSchema` validation. `AgentResponse::to_call_tool_result()` assembles the `content[]`/`isError`/`structuredContent` shape from an already-built response — see [04-mcp-and-napi.md](04-mcp-and-napi.md) — but nothing beyond that one assembly step.
 - **CLI framework.** No argument parsing, no stdin/stdout handling.
 - **HTTP client.** No auth, no request construction — just retry-delay primitives you plug into your own client.
-- **Async runtime.** Zero tokio, zero async-std. Every function is sync and pure; you own the retry loop.
+- **Async runtime (in `michi-core`).** Zero tokio, zero async-std in `michi-core`: every function is sync and pure. Async pipeline execution on Tokio lives in the separate `michi-pipeline` crate ([08-pipeline-execution.md](08-pipeline-execution.md)).
 - **Full retry implementation.** michi gives you `RetryConfig`, `parse_retry_after()`, `next_retry_delay()`. The sleep-and-re-execute loop is yours.
 - **Caching.** Use `moka` or equivalent.
 - **Logging / telemetry.** Use `tracing` independently.
@@ -108,8 +108,8 @@ license = "FSL-1.1-MIT"
 
 [workspace.dependencies]
 # Exact pin: workspace crates release in lockstep, so a mixed set must never resolve.
-michi-core = { path = "crates/michi-core", version = "=0.9.0" }
-michi-graph = { path = "crates/michi-graph", version = "=0.9.0" }
+michi-core = { path = "crates/michi-core", version = "=0.11.0" }
+michi-graph = { path = "crates/michi-graph", version = "=0.11.0" }
 thiserror = "2"
 compact_str = "0.10"
 serde = { version = "1.0.228", features = ["derive"] }
@@ -124,7 +124,7 @@ tokio = { version = "1", features = ["time"] }
 ```toml
 [package]
 name = "michi-core"
-version = "0.9.0" # written by Callisto
+version = "0.11.0" # written by Callisto
 
 [dependencies]
 compact_str = { workspace = true }
@@ -155,13 +155,13 @@ Default features add no runtime dependency beyond `compact_str`. `thiserror` sta
 - `preserve_order` keeps `toon::list()`'s field order matching each struct's declared order instead of alphabetizing it.
 - `schemars` (1.x, implies `serde`) derives `JsonSchema` on the types serde serializes, generating JSON Schema 2020-12; `miette` implements `miette::Diagnostic` for `DomainError`.
 
-Consumers who want to write `use michi::...` rename the dependency: `michi = { package = "michi-core", version = "0.9" }`.
+Consumers who want to write `use michi::...` rename the dependency: `michi = { package = "michi-core", version = "0.11" }`.
 
 `pipeline`/`fuzzy`/`cache`/`cli` **execution** is not a Cargo feature of `michi-core` at all, and never will be.
 
-- That async execution layer (Plan 2) lands as genuinely separate crates when actually built, never as features gated on `michi-core`'s `Cargo.toml`. `pipeline` has landed this way: `crates/michi-pipeline` (`Plan`, `execute`/`resume`, `RunRecord`, `BreakerRegistry`, `CancellationToken`; see [08-pipeline-execution.md](08-pipeline-execution.md)). `fuzzy`, `cache`, and `cli` remain unbuilt.
+- Async execution and terminal layers land as genuinely separate crates when actually built, never as features gated on `michi-core`'s `Cargo.toml`. `pipeline` has landed this way: `crates/michi-pipeline` (`Plan`, `execute`/`resume`, `RunRecord`, `BreakerRegistry`, `CancellationToken`; see [08-pipeline-execution.md](08-pipeline-execution.md)). `fuzzy`, `cache`, and `cli` remain unbuilt.
 - `pipeline`'s pure **data model** (`Pipeline`, `PipelineStep`, `StepStatus`, `.render()`) lives in `michi-core` — unconditionally compiled, no feature gate. Orchestration/execution is the separate `michi-pipeline` crate, not a feature of this one. See [ARCHITECTURE.md](../../ARCHITECTURE.md) for the crate-boundary layout and [06-decisions.md](06-decisions.md) for the decision rule behind the split.
-- `serde` isn't part of that Plan 2 set, despite historically sitting next to it in the feature table — it gates `Serialize`/`Deserialize` on Plan 1's own types.
+- `serde` gates `Serialize`/`Deserialize` on `michi-core`'s own types and enables `toon::list()`.
 
 `napi-build` lives in `packages/michi-node/Cargo.toml`, not here — that's the cdylib crate the actual napi-rs build step compiles.
 
@@ -218,7 +218,7 @@ michi/                           (workspace root — virtual manifest, no packag
         truncate.rs              # Truncated, truncate()
         truncation.rs            # TruncationOutcome, truncate_by_count(), truncate_by_size()
       benches/
-        toon_render.rs, kv_render.rs
+        toon_render.rs, kv_render.rs, response_render.rs
       examples/
         basic_toon.rs, agent_response.rs, domain_errors.rs, readme_quickstart.rs
                                   # cargo run -p michi-core --example <name>

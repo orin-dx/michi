@@ -38,7 +38,7 @@ Ensure all lints and tests pass cleanly.
 
 Spec first: the spec describes the API, so a change to the API changes the spec in the same pull request. Write (or update) the acceptance criteria and the `docs/spec/` entry before the code, then make the code match.
 
-CI runs `scripts/check-api-docs.py` on every pull request. If the diff adds or removes a `pub` item (`fn`, `struct`, `enum`, `trait`, `type`, `const`, `static`, `mod`, `use`, `union`, or a `pub` field) under `crates/*/src/`, it must also touch `docs/spec/`, `docs/adr/`, a crate `README.md`, `README.md` or `ARCHITECTURE.md`. Test modules, doc-comment edits and `pub(crate)` items don't count. Run it locally with `python3 scripts/check-api-docs.py` (it compares against `origin/main`).
+CI runs `scripts/check-api-docs.py` on every pull request. If the diff adds or removes a `pub` item (`fn`, `struct`, `enum`, `trait`, `type`, `const`, `static`, `mod`, `use`, `union`, or a `pub` field) under `crates/*/src/`, it must also touch `docs/spec/`, `docs/guides/`, `docs/adr/`, a crate or package `README.md`, `README.md` or `ARCHITECTURE.md`. Test modules, doc-comment edits and `pub(crate)` items don't count. Run it locally with `python3 scripts/check-api-docs.py` (it compares against `origin/main`).
 
 It only checks that some doc moved, so read the spec you touched and make sure it covers the change. For a change that truly needs no doc (a rename inside a private module that re-exports the same names, say), put a line in the pull request body that starts `No spec change needed:` and gives the reason, then re-run the job.
 
@@ -62,7 +62,7 @@ It only checks that some doc moved, so read the spec you touched and make sure i
 
 ## Fuzzing
 
-`fuzz/` holds [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) targets that attack michi's claims: no panics, truncation on char boundaries, escaping that keeps one value on one line, and tolerant MCP wire input. It is a standalone project outside the workspace (nightly only, its own lockfile), so `just check` and CI never build it.
+`fuzz/` holds nine [cargo-fuzz](https://rust-fuzz.github.io/book/cargo-fuzz.html) targets that attack michi's claims: no panics, truncation on char boundaries, escaping that keeps one value on one line, redaction invariants, and tolerant MCP wire input. It is a standalone project outside the workspace (own lockfile): `just check` (`just fuzz-check`) and CI's `fuzz-build` job type-check all targets on stable (`cargo check --manifest-path fuzz/Cargo.toml --bins`) so API changes never silently break them, while running the fuzzers themselves requires nightly Rust and `cargo-fuzz`.
 
 ```bash
 rustup toolchain install nightly --profile minimal
@@ -78,6 +78,9 @@ just fuzz toon_render        # 60 seconds; `just fuzz toon_render 600` for ten m
 | `mcp_wire` | Arbitrary JSON into every `Deserialize` type is rejected cleanly or round-trips; the tolerant MCP input rules hold |
 | `graph` | Validation matches an independent oracle; order, layers, closures and ready sets of a valid graph are consistent |
 | `plan` | `Plan::new` matches the same oracle; a valid plan's `execution_order` is topological and instant steps run to success |
+| `redact` | `redact_common_shapes`, `redact_url_userinfo` and `redact_secrets` never panic, are idempotent, and never let a planted secret survive in any covered shape |
+| `error_text` | Untrusted `source()` chains and `ExecutionError` payloads convert to `DomainError` without panicking, keep `message` free of step text, cap causes at 512 bytes, redact planted tokens, and render valid JSON |
+| `response_render` | Arbitrary combinations of sections, errors, budgets, provenance, hints, recovery hints and truncation never panic; `render(Json)` matches `to_call_tool_result().structured_content`; `is_error()` agrees across every surface; no raw CR escapes into text |
 
 The weekly `Fuzz` workflow runs every target for five minutes and can be started by hand with a chosen duration. A crash fails the job and uploads the input as an artifact.
 

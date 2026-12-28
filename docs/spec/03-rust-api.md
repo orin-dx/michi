@@ -5,14 +5,17 @@
 `michi-core` is the one crate holding every sync primitive. Each primitive is a module (`michi_core::toon`, `michi_core::kv`, `michi_core::truncate`, `michi_core::resilience`, …), and the most-used types are re-exported at the crate root:
 
 ```rust
-pub use error::{DomainError, ErrorClass, ErrorCode, MAY_HAVE_TAKEN_EFFECT_HINT};
-pub use response::{AgentResponse, OutputFormat};
-pub use kv::{render_kv, KvError, KvItem, KvValue};
 pub use audience::Audience;
+pub use budget::BudgetSummary;
+pub use error::{DomainError, ErrorClass, ErrorCode, MAY_HAVE_TAKEN_EFFECT_HINT};
 pub use hints::{append_hints, render_hints, Hint};
-pub use partial_success::{CompletedOp, DuplicateOpIndex, FailedOp, PartialSuccess, SkippedOp};
+pub use kv::{render_kv, KvError, KvItem, KvValue};
 pub use mcp::{CallToolResult, ContentBlock, JsonObject, StructuredContentError};
+pub use partial_success::{CompletedOp, DuplicateOpIndex, FailedOp, PartialSuccess, SkippedOp};
+pub use provenance::{ProvenanceBlock, ProvenanceEntry};
 pub use recovery::{append_recovery, render_recovery, RecoveryHint};
+pub use response::{AgentResponse, OutputFormat};
+pub use section::{Section, SectionBody};
 pub use status::{Health, StatusItem, StatusResponse};
 pub use resilience::{
     is_retryable_status, next_retry_delay, parse_retry_after, parse_retry_after_at, IdempotencyKey, RetryBudget,
@@ -35,7 +38,7 @@ One rule for every builder and getter, so 1.0 freezes one shape (see "Invariants
 - **Rendering:** a type with more than one output format renders through `render(OutputFormat)`; a text-only type has `render()`. Other targets get their own named method (`render_github_annotation`).
 - **Fields:** a type whose fields carry a cross-field invariant keeps them private (`DomainError`, `RetryConfig`, `PartialSuccess`, `Section`); a plain record keeps them public (`KvItem`, `FailedOp`, `CompletedOp`, `SkippedOp`, `RecoveryHint`, `StatusItem`, `StatusResponse`, `PipelineStep`, `Pipeline`, `CallToolResult`).
 
-The root re-exports are explicit lists (0.4.0 replaced the `resilience::*` and `truncate::*` globs), so a new item in a module does not appear at the root by accident. `toon` and `pipeline` are not re-exported at the root; their items are reached as `michi_core::toon::ToonOptions`, `michi_core::toon::list()`, `michi_core::pipeline::StepStatus`, and so on. There is no `michi` crate (the name on crates.io belongs to an unrelated project); consumers who prefer `michi::` paths rename the dependency with `michi = { package = "michi-core", version = "0.7" }`.
+The root re-exports are explicit lists (0.4.0 replaced the `resilience::*` and `truncate::*` globs), so a new item in a module does not appear at the root by accident. `toon` and `pipeline` are not re-exported at the root; their items are reached as `michi_core::toon::ToonOptions`, `michi_core::toon::list()`, `michi_core::pipeline::StepStatus`, and so on. There is no `michi` crate (the name on crates.io belongs to an unrelated project); consumers who prefer `michi::` paths rename the dependency with `michi = { package = "michi-core", version = "0.11" }`.
 
 ## `toon` — List Rendering
 
@@ -183,6 +186,7 @@ impl DomainError {
 }
 impl Display for DomainError { ... } // "{code label}: {message}"
 impl Display for ErrorCode { ... }   // the label
+impl FromStr for ErrorCode { type Err = UnknownErrorCode; ... } // parses any ErrorCode::label()
 
 #[non_exhaustive]
 pub enum ErrorCode {
@@ -190,11 +194,16 @@ pub enum ErrorCode {
     RateLimited, Unavailable, Timeout, ExternalFailure,
 }
 impl ErrorCode {
+    pub const ALL: [Self; 9] = [ ... ];            // every variant, in declaration order
     pub fn label(&self) -> &'static str;           // snake_case: "invalid_input", "not_found", …
     pub fn is_retryable_by_default(&self) -> bool; // RateLimited, Unavailable
     pub fn may_have_taken_effect(&self) -> bool;   // Timeout
     pub fn default_class(&self) -> ErrorClass;     // User / Internal / Ambiguous (Timeout)
 }
+
+/// Returned by `ErrorCode::from_str` for an unknown label (`michi_core::error::UnknownErrorCode`, not at the root).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnknownErrorCode(pub String);
 
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -547,9 +556,18 @@ pub enum SkipReason { PrerequisiteFailed, Cancelled }
 #[non_exhaustive]
 pub enum NotRunReason { CircuitOpen, Unverified, StartNotRecorded, DeadlinePassed }
 impl StepStatus {
-    pub fn label(&self) -> &'static str;          // "pending", …, "outcome_unknown", "not_run", "panicked"
-    pub fn reason(&self) -> Option<&'static str>; // "timeout", "prerequisite_failed", "circuit_open", …
-    pub fn is_success(&self) -> bool;             // Completed or CompletedEarlier
+    pub const ALL: [Self; 16] = [ ... ];           // every status with every reason, in declaration order
+    pub fn label(&self) -> &'static str;           // "pending", …, "outcome_unknown", "not_run", "panicked"
+    pub fn reason(&self) -> Option<&'static str>;  // "timeout", "prerequisite_failed", "circuit_open", …
+    pub fn is_success(&self) -> bool;              // Completed or CompletedEarlier
+    pub fn from_labels(status: &str, reason: Option<&str>) -> Result<Self, StepLabelError>;
+}
+#[non_exhaustive]
+pub enum StepLabelError {
+    UnknownStatus { status: String },
+    MissingReason { status: String },
+    UnexpectedReason { status: String, reason: String },
+    UnknownReason { status: String, reason: String },
 }
 #[non_exhaustive]
 pub struct PipelineStep { pub id: String, pub name: String, pub status: StepStatus }

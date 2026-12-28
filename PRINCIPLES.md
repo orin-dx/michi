@@ -1,6 +1,6 @@
 # Principles
 
-Two questions come up over and over: **should this go in michi?** and **how should this work get done?** This doc answers both, so nobody — human or agent — has to re-derive the reasoning from scratch each time. It's the "why" behind `CONTRIBUTING.md` and `CLAUDE.md`'s rules, not a replacement for either.
+Two questions come up over and over: **should this go in michi?** and **how should this work get done?** This doc answers both, so nobody — human or agent — has to re-derive the reasoning from scratch each time. It's the "why" behind `CONTRIBUTING.md` and `AGENTS.md`'s rules, not a replacement for either.
 
 ---
 
@@ -49,7 +49,7 @@ Gate 1's ceiling ("stay generic" vs. "real tools need real sophistication") isn'
 
 **Worked example: truncation.** Deciding _which_ items survive a budget is tool-specific — personalized-PageRank over a call graph, a statistical outlier-preserving sampler, a simple first-N cutoff. None of that belongs in michi. But _reporting_ what got cut, in a consistent agent-readable shape, is exactly what every tool needs regardless of how it decided.
 
-That split shipped as `michi_core::truncation` (API in [`docs/spec/03-rust-api.md`](docs/spec/03-rust-api.md#truncation--what-a-list-cap-cut)): `TruncationOutcome<T>` holds what was kept and the total before the cut, `hint(guidance)` gives the standard `help[]` line, `truncate_by_count` and `truncate_by_size` are the two strategies michi ships, and `AgentResponse::truncation` sets the count and the hint together. Where the shipped shape differs from the first sketch (a derived `truncated()` instead of a stored flag, a public `new()`, `truncate_by_size` instead of `truncate_by_bytes`), the reasons are in [`docs/spec/06-decisions.md`](docs/spec/06-decisions.md).
+That split shipped as `michi_core::truncation` (API in [`docs/spec/03-rust-api.md`](docs/spec/03-rust-api.md#truncation--what-a-list-cap-cut)): `TruncationOutcome<T>` holds what was kept and the total before the cut, `hint(guidance)` gives the standard `help[]` line, `truncate_by_count` and `truncate_by_size` are the two strategies michi ships, and `AgentResponse::truncated_section` sets the rows, total count and hint together. Where the shipped shape differs from the first sketch (a derived `truncated()` instead of a stored flag, a public `new()`, `truncate_by_size` instead of `truncate_by_bytes`), the reasons are in [`docs/spec/06-decisions.md`](docs/spec/06-decisions.md).
 
 A caller with a genuinely novel heuristic never has to fit their algorithm into michi's shape — they wrap whatever they decided with `TruncationOutcome::new` and get the same hint/report format everyone else gets. Michi owns the contract, not the heuristic.
 
@@ -107,5 +107,5 @@ Three patterns apply at different layers. Pick the right one for the layer — d
 ## Using this document
 
 - **Content questions** ("should X be a michi primitive?") → the five gates above, in order. Stop at the first "no."
-- **Process questions** ("is this ready to ship / merge / call done?") → the five heuristics, weighed together, not mechanically checked off.
+- **Process questions** ("is this ready to ship / merge / call done?") → the six heuristics, weighed together, not mechanically checked off.
 - **When they pull in different directions** — a genuinely useful pattern seen only once, a process shortcut that would ship something faster — that's not a bug in the framework. It's the signal to slow down and think it through explicitly, rather than pick the convenient answer.
