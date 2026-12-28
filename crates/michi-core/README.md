@@ -2,7 +2,7 @@
 
 AXI response primitives for agent-ergonomic Rust tools: TOON lists, key-value blocks, hints, structured errors, truncation, redaction, retry math, and MCP `CallToolResult` assembly.
 
-Every agent-facing block (`toon`, `kv`, `error`, `status`, `recovery`, `partial_success`, `pipeline`, `hints`) renders as a valid [TOON 4.4](https://github.com/toon-format/spec/blob/main/SPEC.md) document, so an agent parses one consistent format. The default build is synchronous and depends only on `thiserror` and `compact_str`.
+Every agent-facing block (`toon`, `kv`, `error`, `status`, `recovery`, `partial_success`, `pipeline`, `hints`) renders as a valid [TOON 4.4](https://github.com/toon-format/spec/blob/main/SPEC.md) document, so an agent parses one consistent format. The default build is synchronous and depends only on `compact_str`.
 
 ## Install
 
