@@ -1,0 +1,97 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ2RMEJZ9AJ32J9CD2FWJQN",
+  "session_id": "8fd7a7c4-a97c-4d62-a9cb-092018e17dfe",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T19:41:51.932488Z",
+  "branch": "fix/core-wire-perf-and-napi-hardening",
+  "checkpoints_count": 2,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/core-wire-perf-and-napi-hardening.md",
+    "crates/michi-core/src/audience.rs",
+    "crates/michi-core/src/budget.rs",
+    "crates/michi-core/src/footprint.rs",
+    "crates/michi-core/src/json.rs",
+    "crates/michi-core/src/kv/mod.rs",
+    "crates/michi-core/src/mcp.rs",
+    "crates/michi-core/src/napi.rs",
+    "crates/michi-core/src/napi/input.rs",
+    "crates/michi-core/src/napi/num.rs",
+    "crates/michi-core/src/napi/resilience.rs",
+    "crates/michi-core/src/napi/response.rs",
+    "crates/michi-core/src/napi/response/output_bound.rs",
+    "crates/michi-core/src/napi/toon.rs",
+    "crates/michi-core/src/response.rs",
+    "crates/michi-core/src/section.rs",
+    "crates/michi-core/src/status.rs",
+    "crates/michi-core/src/toon/escape.rs",
+    "crates/michi-core/src/toon/mod.rs",
+    "crates/michi-core/src/toon/render.rs",
+    "crates/michi-core/src/toon/table.rs",
+    "crates/michi-core/src/truncate.rs",
+    "crates/michi-core/tests/toon_integration.rs",
+    "docs/spec/04-mcp-and-napi.md",
+    "packages/michi-node/__test__/index.test.mjs"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "6c1ef23e30cf",
+  "previous_checkpoint_id": "",
+  "token_usage": {
+    "input_tokens": 433343,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 10618778,
+    "output_tokens": 139973,
+    "api_call_count": 36
+  },
+  "session_token_usage": {
+    "input_tokens": 433343,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 10618778,
+    "output_tokens": 139973,
+    "api_call_count": 36
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 2
+  },
+  "summary": {
+    "intent": "Complete Wave 1 Track 4 of a coordinated effort: performance improvements to the core wire/serialization paths (toon, json, response, budget, truncate) and hardening of the NAPI bindings in the michi-core Rust crate.",
+    "outcome": "Edited about 25 files across michi-core (toon, napi, kv, mcp, response and related modules), the NAPI spec doc, a Node test, and a changeset. Doctest, rustdoc and JS syntax checks were started and the track was reported complete to the coordinator, but the transcript does not show their results.",
+    "learnings": {
+      "repo": [
+        "michi-core is a Rust crate with NAPI bindings consumed by packages/michi-node, whose tests are in __test__/index.test.mjs.",
+        "Changes are tracked with changesets in .changeset/ and the spec lives in docs/spec/04-mcp-and-napi.md; behavior changes to MCP/NAPI should update both.",
+        "NAPI code is split into submodules (input, num, resilience, response, response/output_bound, toon) under crates/michi-core/src/napi/.",
+        "Work is organized in waves and tracks with a coordinator agent that receives completion messages via send_message."
+      ],
+      "code": [],
+      "workflow": [
+        "Read a large set of files up front before editing, then batch edits and finish with verification runs (doctests, rustdoc, JS syntax check).",
+        "Report completion of a track to the coordinator with a message after verification."
+      ]
+    },
+    "friction": [
+      "The transcript shows no tool outputs, so the results of the doctest, rustdoc and JS syntax checks cannot be confirmed.",
+      "The working directory is not a git repository, so there is no diff to review the edits against."
+    ],
+    "open_items": [
+      "Confirm that the doctest, rustdoc and JS syntax checks passed, since the transcript only shows the assistant waiting on them.",
+      "Later waves and tracks remain with the coordinator."
+    ]
+  }
+}
