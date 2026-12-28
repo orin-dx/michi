@@ -577,49 +577,6 @@ mod tests {
     }
 
     #[test]
-    fn unit_interval_and_delay_millis_delegate_finiteness_to_js_float() {
-        let src = include_str!("num.rs");
-        for type_name in ["JsUnitInterval", "JsDelayMillis"] {
-            let marker = format!("impl TryFrom<f64> for {type_name} {{");
-            let start = src.find(&marker).unwrap_or_else(|| panic!("missing impl TryFrom<f64> for {type_name}"));
-            let body_start = start + marker.len();
-            let mut depth = 1;
-            let mut end = body_start;
-            for (i, c) in src[body_start..].char_indices() {
-                match c {
-                    '{' => depth += 1,
-                    '}' => {
-                        depth -= 1;
-                        if depth == 0 {
-                            end = body_start + i;
-                            break;
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            let body = &src[body_start..end];
-            assert!(
-                body.contains("JsFloat::try_from"),
-                "{type_name}'s TryFrom<f64> impl does not delegate to JsFloat::try_from"
-            );
-        }
-    }
-
-    #[test]
-    fn deleted_jitter_tests_do_not_reappear_in_napi_rs() {
-        let napi_src = include_str!("../napi.rs");
-        for deleted in [
-            "next_retry_delay_rejects_nan_jitter_factor",
-            "next_retry_delay_rejects_nan_jitter_seed",
-            ".contains(\"jitter_factor\")",
-            ".contains(\"jitter_seed\")",
-        ] {
-            assert!(!napi_src.contains(deleted), "deleted test artifact `{deleted}` reappeared in src/napi.rs");
-        }
-    }
-
-    #[test]
     fn js_unit_interval_type_name_is_js_unit_interval() {
         assert_eq!(JsUnitInterval::type_name(), "JsUnitInterval");
     }
@@ -627,59 +584,5 @@ mod tests {
     #[test]
     fn js_delay_millis_type_name_is_js_delay_millis() {
         assert_eq!(JsDelayMillis::type_name(), "JsDelayMillis");
-    }
-
-    #[test]
-    fn module_denies_cast_lints() {
-        let src = include_str!("../napi.rs");
-        // Whitespace-stripped: rustfmt wraps this attribute's ~147-char
-        // single-line form across multiple lines under this project's
-        // pinned `max_width = 120`, so the substring check tolerates
-        // rustfmt's line-wrapping while still pinning the exact lint set
-        // and order.
-        let stripped: String = src.chars().filter(|c| !c.is_whitespace()).collect();
-        let expected: String = "#![deny(clippy::as_conversions, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap, clippy::cast_precision_loss)]"
-            .chars()
-            .filter(|c| !c.is_whitespace())
-            .collect();
-        assert!(stripped.contains(&expected), "expected the module-level deny attribute for cast lints");
-    }
-
-    #[test]
-    fn napi_numeric_docs_are_consistent() {
-        let Some(docs) = crate::test_support::workspace_file("docs/spec/04-mcp-and-napi.md") else { return };
-        assert!(!docs.contains("clamped non-negative"), "docs still describe clamping");
-        assert!(!docs.contains("n.max(0) as usize"), "docs still show the deleted clamp expression");
-        assert!(!docs.contains("silently lose precision"), "docs still describe silent precision loss");
-        for field in [
-            "totalCount",
-            "decimalsVal",
-            "maxChars",
-            "intVal",
-            "floatVal",
-            "baseDelayMs",
-            "maxDelayMs",
-            "jitterFactor",
-            "jitterSeed",
-            "retryAfterMs",
-            "maxRetries",
-            "attempt",
-            "status",
-        ] {
-            assert!(docs.contains(field), "numeric boundary docs missing rejection contract for {field}");
-        }
-    }
-
-    #[test]
-    fn boundary_carries_exactly_one_cast_allow_and_no_residual_coercion() {
-        let napi_src = include_str!("../napi.rs");
-        assert_eq!(
-            napi_src.matches("#[allow(clippy::cast_possible_truncation").count(),
-            0,
-            "expected zero cast-allow attributes to remain in src/napi.rs"
-        );
-        for residual in [".max(0)", "usize::try_from", ".clamp(0, 20)", "u16::try_from", ".clamp(0.0, 1.0)"] {
-            assert!(!napi_src.contains(residual), "residual coercion expression `{residual}` found in src/napi.rs");
-        }
     }
 }

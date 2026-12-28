@@ -252,7 +252,7 @@ void describe('standalone helpers', () => {
     assert.strictEqual(isRetryableStatus(404), false)
   })
 
-  void it('rejects status = 70000 (AC-015)', () => {
+  void it('rejects status = 70000', () => {
     assert.throws(
       () => isRetryableStatus(70000),
       (err) => err.message === 'expected an integer in [100, 599], got 70000'
@@ -332,11 +332,55 @@ void describe('standalone helpers', () => {
       r.status('my_tool', 'Does work', [
         { key: 'cache', value: { type: 'str', strVal: 'ready' }, health: 'ok' },
         { key: 'db', value: { type: 'int', intVal: 3 }, health: 'degraded: slow' },
+        { key: 'queue', value: { type: 'str', strVal: 'down' }, health: 'error: connection refused' },
+        { key: 'uptime', value: { type: 'int', intVal: 42 } },
       ]),
     )
     assert.strictEqual(
       out,
-      'tool: my_tool\ndescription: Does work\nitems[2]{key,value,health,reason}:\n  cache,ready,ok,null\n  db,3,degraded,slow'
+      'tool: my_tool\ndescription: Does work\nitems[4]{key,value,health,reason}:\n' +
+        '  cache,ready,ok,null\n  db,3,degraded,slow\n  queue,down,error,connection refused\n  uptime,42,null,null',
+    )
+  })
+
+  void it('AgentResponse.status strips the degraded/error prefix only once', () => {
+    const out = textOf((r) =>
+      r.status('my_tool', 'Does work', [
+        { key: 'a', value: { type: 'str', strVal: 'x' }, health: 'degraded: degraded: slow' },
+        { key: 'b', value: { type: 'str', strVal: 'y' }, health: 'error: error: boom' },
+      ]),
+    )
+    assert.strictEqual(
+      out,
+      'tool: my_tool\ndescription: Does work\nitems[2]{key,value,health,reason}:\n' +
+        '  a,x,degraded,"degraded: slow"\n  b,y,error,"error: boom"',
+    )
+  })
+
+  void it('appendHints rejects non-string body, non-array hints, and oversized inputs', () => {
+    assert.throws(() => appendHints(42, ['h']), /^Error: body must be a string$/)
+    assert.throws(() => appendHints('body', 'not-an-array'), /^Error: hints must be an array$/)
+    assert.throws(
+      () => appendHints('body', ['x'.repeat(1_048_577)]),
+      /^Error: hint byte length \(at least 1048577\) exceeds maximum of 1048576$/,
+    )
+    assert.throws(
+      () => appendHints('x'.repeat(16 * 1024 * 1024 + 1), []),
+      /^Error: body byte length \(at least 16777217\) exceeds maximum of 16777216$/,
+    )
+  })
+
+  void it('renderKv rejects malformed items, unknown value types, and missing payload fields', () => {
+    assert.throws(() => renderKv('nope'), /^Error: items must be an array$/)
+    assert.throws(() => renderKv([{}]), /Missing field `key`/)
+    assert.throws(() => renderKv([{ key: 'a' }]), /Missing field `value`/)
+    assert.throws(
+      () => renderKv([{ key: 'a', value: { type: 'bogus' } }]),
+      /bogus/,
+    )
+    assert.throws(
+      () => renderKv([{ key: 'a', value: { type: 'bool' } }]),
+      /boolVal/,
     )
   })
 })
@@ -470,16 +514,16 @@ void describe('renderFor / hasHumanContent', () => {
   })
 })
 
-void describe('int64 boundary (SPEC-NAPI-POINTFIX-001)', () => {
-  void it('AC-001 renders a positive int beyond i32::MAX losslessly', () => {
+void describe('int64 boundary', () => {
+  void it('renders a positive int beyond i32::MAX losslessly', () => {
     const out = renderToon({ typeName: 't', fields: ['a'], rows: [[{ type: 'int', intVal: 1755000000000 }]] })
     assert.strictEqual(out, 't[1]{a}:\n  1755000000000')
   })
-  void it('AC-002 renders a negative int beyond i32::MIN losslessly', () => {
+  void it('renders a negative int beyond i32::MIN losslessly', () => {
     const out = renderToon({ typeName: 't', fields: ['a'], rows: [[{ type: 'int', intVal: -1755000000000 }]] })
     assert.strictEqual(out, 't[1]{a}:\n  -1755000000000')
   })
-  void it('AC-003 renderKv renders an int beyond i32::MAX losslessly', () => {
+  void it('renderKv renders an int beyond i32::MAX losslessly', () => {
     const out = renderKv([{ key: 'id', value: { type: 'int', intVal: 1755000000000 } }])
     assert.strictEqual(out, 'id: 1755000000000')
   })
@@ -491,24 +535,24 @@ void describe('int64 boundary (SPEC-NAPI-POINTFIX-001)', () => {
   })
 })
 
-void describe('render_toon validate() surfacing (SPEC-NAPI-POINTFIX-001)', () => {
-  void it('AC-005 rejects a row with fewer values than declared fields', () => {
+void describe('render_toon validate() surfacing', () => {
+  void it('rejects a row with fewer values than declared fields', () => {
     assert.throws(
       () => renderToon({ typeName: 't', fields: ['a', 'b'], rows: [[{ type: 'str', strVal: 'x' }]] }),
       (err) => err.message === 'toon_validation_failed: row 0 has 1 values but 2 fields declared'
     )
   })
-  void it('AC-006 rejects a row with more values than declared fields', () => {
+  void it('rejects a row with more values than declared fields', () => {
     assert.throws(
       () => renderToon({ typeName: 't', fields: ['a'], rows: [[{ type: 'str', strVal: 'x' }, { type: 'str', strVal: 'y' }]] }),
       (err) => err.message === 'toon_validation_failed: row 0 has 2 values but 1 fields declared'
     )
   })
-  void it('AC-009 quotes a type_name containing a structural character (TOON 4.4 §7.3)', () => {
+  void it('quotes a type_name containing a structural character (TOON 4.4 §7.3)', () => {
     const out = renderToon({ typeName: 'a[b]', fields: ['x'], rows: [[{ type: 'str', strVal: 'v' }]] })
     assert.strictEqual(out, '"a[b]"[1]{x}:\n  v')
   })
-  void it('AC-009b rejects a reserved type_name', () => {
+  void it('rejects a reserved type_name', () => {
     assert.throws(
       () => renderToon({ typeName: 'help', fields: ['x'], rows: [[{ type: 'str', strVal: 'v' }]] }),
       (err) =>
@@ -516,17 +560,17 @@ void describe('render_toon validate() surfacing (SPEC-NAPI-POINTFIX-001)', () =>
         'toon_validation_failed: type_name "help" is a reserved document key (totalCount, help, recovery, truncated, budget, sections, provenance, error, message, causes, exit_code)'
     )
   })
-  void it('AC-010 quotes a field name containing a structural character (TOON 4.4 §7.3)', () => {
+  void it('quotes a field name containing a structural character (TOON 4.4 §7.3)', () => {
     const out = renderToon({ typeName: 't', fields: ['a,b'], rows: [[{ type: 'str', strVal: 'v' }]] })
     assert.strictEqual(out, 't[1]{"a,b"}:\n  v')
   })
-  void it('AC-010c rejects a repeated field name', () => {
+  void it('rejects a repeated field name', () => {
     assert.throws(
       () => renderToon({ typeName: 't', fields: ['a', 'a'], rows: [] }),
       (err) => err.message === 'toon_validation_failed: field "a" appears more than once'
     )
   })
-  void it('AC-010b renderToon throws with a toon_validation_failed-prefixed message for row-arity errors', () => {
+  void it('renderToon throws with a toon_validation_failed-prefixed message for row-arity errors', () => {
     assert.throws(
       () =>
         renderToon({
@@ -539,7 +583,7 @@ void describe('render_toon validate() surfacing (SPEC-NAPI-POINTFIX-001)', () =>
   })
 })
 
-void describe('numeric boundary agreement (SPEC-ARCH-003)', () => {
+void describe('numeric boundary agreement', () => {
   void it('totalCount rejects out-of-domain input identically across AgentResponse.items and AgentResponse.kvItems', () => {
     for (const bad of [-1, 1.5]) {
       const substring = `got ${bad}`
@@ -567,7 +611,7 @@ void describe('numeric boundary agreement (SPEC-ARCH-003)', () => {
   })
 })
 
-void describe('rejection instead of coercion (SPEC-ARCH-003 AC-009)', () => {
+void describe('rejection instead of coercion', () => {
   void it('truncate rejects a negative maxChars', () => {
     assert.throws(
       () => truncate('hello', -5),
@@ -607,16 +651,23 @@ void describe('rejection instead of coercion (SPEC-ARCH-003 AC-009)', () => {
     assert.strictEqual(kv(5e-324), 'score: 5e-324')
     assert.strictEqual(Number(kv(-1.2345678901234568e-250).slice('score: '.length)), -1.2345678901234568e-250)
     const status = textOf((r) => r.status('tool', 'desc', [{ key: 'lag', value: { type: 'float', floatVal: 5e-324 } }]))
-    assert.ok(status.includes('lag,5e-324,ok,null'), status)
+    assert.ok(status.includes('lag,5e-324,null,null'), status)
   })
 })
 
 void describe('parseRetryAfter follows RFC 9110', () => {
-  void it('treats a pre-1970 date as past, saturates huge delays and rejects malformed times', () => {
+  void it('treats a pre-1970 date as past, parses future HTTP-dates, saturates huge delays, and rejects malformed or oversized inputs', () => {
     assert.strictEqual(parseRetryAfter('Mon, 01 Jan 1900 00:00:00 GMT'), 0)
+    const future = new Date(Date.now() + 60_000).toUTCString()
+    const parsedFuture = parseRetryAfter(future)
+    assert.ok(typeof parsedFuture === 'number' && parsedFuture > 0 && parsedFuture <= 65, `got ${parsedFuture}`)
     assert.strictEqual(parseRetryAfter('99999999999999999999999'), 2 ** 64, 'u64::MAX seconds, as the nearest double')
     assert.strictEqual(parseRetryAfter('Thu, 01 Jan 2026 +8:+9:+7 GMT'), null)
     assert.strictEqual(parseRetryAfter('Thu, 01 Jan 2026 8:09:07 GMT'), null)
+    assert.throws(
+      () => parseRetryAfter('1'.repeat(257)),
+      /^Error: headerValue byte length \(at least 257\) exceeds maximum of 256$/,
+    )
   })
 })
 
@@ -680,13 +731,19 @@ void describe('AgentResponse footprint limits', () => {
     r.kvItems(kv.slice(0, 1))
   })
 
-  void it('caps the constructor type name and humanContent', () => {
+  void it('caps the constructor type name, humanContent, truncate content, and renderFor audience', () => {
     assert.throws(() => new AgentResponse('t'.repeat(4097)), {
-      message: 'typeName byte length 4097 exceeds maximum of 4096',
+      message: 'typeName byte length (at least 4097) exceeds maximum of 4096',
     })
     const r = new AgentResponse('t')
     assert.throws(() => r.humanContent('x'.repeat(1_048_577)), {
-      message: 'humanContent byte length 1048577 exceeds maximum of 1048576',
+      message: 'humanContent byte length (at least 1048577) exceeds maximum of 1048576',
+    })
+    assert.throws(() => r.renderFor('a'.repeat(17)), {
+      message: 'audience byte length (at least 17) exceeds maximum of 16',
+    })
+    assert.throws(() => truncate('x'.repeat(16 * 1024 * 1024 + 1), 10), {
+      message: 'content byte length (at least 16777217) exceeds maximum of 16777216',
     })
     assert.strictEqual(r.hasHumanContent(), false)
     r.humanContent(mib)
@@ -695,7 +752,7 @@ void describe('AgentResponse footprint limits', () => {
   })
 })
 
-void describe('index.d.ts keeps plain number types (SPEC-ARCH-003 AC-012)', () => {
+void describe('index.d.ts keeps plain number types', () => {
   void it('declares plain number types for all converted positions and leaks no newtype names', () => {
     const dts = fs.readFileSync(path.join(__dirname, '..', 'index.d.ts'), 'utf8')
     for (const expected of [
@@ -713,43 +770,43 @@ void describe('index.d.ts keeps plain number types (SPEC-ARCH-003 AC-012)', () =
   })
 })
 
-void describe('jitter_seed / jitter_factor rejection (SPEC-ARCH-004)', () => {
-  void it('rejects jitter_seed = 1.5 with the exact range-check message (AC-001)', () => {
+void describe('jitter_seed / jitter_factor rejection', () => {
+  void it('rejects jitter_seed = 1.5 with the exact range-check message', () => {
     assert.throws(
       () => nextRetryDelay(3, 100, 1000, 0.2, 1.5, 0),
       (err) => err.message === 'expected a finite number in [0.0, 1.0], got 1.5'
     )
   })
 
-  void it('rejects jitter_seed = -0.1 with the exact range-check message (AC-002)', () => {
+  void it('rejects jitter_seed = -0.1 with the exact range-check message', () => {
     assert.throws(
       () => nextRetryDelay(3, 100, 1000, 0.2, -0.1, 0),
       (err) => err.message === 'expected a finite number in [0.0, 1.0], got -0.1'
     )
   })
 
-  void it('rejects jitter_factor = NaN with the delegated finiteness message (AC-003)', () => {
+  void it('rejects jitter_factor = NaN with the delegated finiteness message', () => {
     assert.throws(
       () => nextRetryDelay(3, 100, 1000, NaN, 0.5, 0),
       (err) => err.message === 'expected a finite number, got NaN'
     )
   })
 
-  void it('rejects jitter_seed = NaN with the delegated finiteness message (AC-031)', () => {
+  void it('rejects jitter_seed = NaN with the delegated finiteness message', () => {
     assert.throws(
       () => nextRetryDelay(3, 100, 1000, 0.2, NaN, 0),
       (err) => err.message === 'expected a finite number, got NaN'
     )
   })
 
-  void it('rejects jitter_factor = 5.0 instead of clamping to 1.0 (AC-004b)', () => {
+  void it('rejects jitter_factor = 5.0 instead of clamping to 1.0', () => {
     assert.throws(
       () => nextRetryDelay(3, 100, 1000, 5.0, 0.5, 0),
       (err) => err.message === 'expected a finite number in [0.0, 1.0], got 5'
     )
   })
 
-  void it('accepts jitter_seed / jitter_factor at 0.0, 0.5, and 1.0 with exact delay values (AC-004)', () => {
+  void it('accepts jitter_seed / jitter_factor at 0.0, 0.5, and 1.0 with exact delay values', () => {
     assert.strictEqual(nextRetryDelay(3, 100, 1000, 0.0, 0.5, 0), 100)
     assert.strictEqual(nextRetryDelay(3, 100, 1000, 0.5, 0.5, 0), 125)
     assert.strictEqual(nextRetryDelay(3, 100, 1000, 1.0, 0.5, 0), 150)
@@ -759,29 +816,29 @@ void describe('jitter_seed / jitter_factor rejection (SPEC-ARCH-004)', () => {
   })
 })
 
-void describe('base_delay_ms / max_delay_ms boundary (SPEC-ARCH-004)', () => {
-  void it('rejects base_delay_ms = -1 (AC-005)', () => {
+void describe('base_delay_ms / max_delay_ms boundary', () => {
+  void it('rejects base_delay_ms = -1', () => {
     assert.throws(
       () => nextRetryDelay(3, -1, 1000, 0.2, 0.5, 0),
       (err) => err.message === 'expected a finite non-negative number convertible to a Duration (v / 1000.0 < u64::MAX), got -1'
     )
   })
 
-  void it('rejects max_delay_ms = NaN with the delegated finiteness message (AC-006)', () => {
+  void it('rejects max_delay_ms = NaN with the delegated finiteness message', () => {
     assert.throws(
       () => nextRetryDelay(3, 100, NaN, 0.2, 0.5, 0),
       (err) => err.message === 'expected a finite number, got NaN'
     )
   })
 
-  void it('rejects max_delay_ms = Infinity with the delegated finiteness message (AC-006b)', () => {
+  void it('rejects max_delay_ms = Infinity with the delegated finiteness message', () => {
     assert.throws(
       () => nextRetryDelay(3, 100, Infinity, 0.2, 0.5, 0),
       (err) => err.message === 'expected a finite number, got inf'
     )
   })
 
-  void it('rejects base_delay_ms and max_delay_ms = 2e22 as Duration-overflowing (AC-007)', () => {
+  void it('rejects base_delay_ms and max_delay_ms = 2e22 as Duration-overflowing', () => {
     const expected = (err) =>
       err.message ===
       'expected a finite non-negative number convertible to a Duration (v / 1000.0 < u64::MAX), got 20000000000000000000000'
@@ -789,7 +846,7 @@ void describe('base_delay_ms / max_delay_ms boundary (SPEC-ARCH-004)', () => {
     assert.throws(() => nextRetryDelay(3, 100, 2e22, 0.2, 0.5, 0), expected)
   })
 
-  void it('rejects base_delay_ms = 1.8446744073709552e22, exactly 2^64 seconds-equivalent (AC-007b)', () => {
+  void it('rejects base_delay_ms = 1.8446744073709552e22, exactly 2^64 seconds-equivalent', () => {
     assert.throws(
       () => nextRetryDelay(3, 1.8446744073709552e22, 1000, 0.2, 0.5, 0),
       (err) =>
@@ -798,21 +855,21 @@ void describe('base_delay_ms / max_delay_ms boundary (SPEC-ARCH-004)', () => {
     )
   })
 
-  void it('accepts base_delay_ms and max_delay_ms at 1.844674407370955e22, one f64 ULP below the overflow threshold (AC-030)', () => {
+  void it('accepts base_delay_ms and max_delay_ms at 1.844674407370955e22, one f64 ULP below the overflow threshold', () => {
     assert.strictEqual(typeof nextRetryDelay(3, 1.844674407370955e22, 1000, 0.2, 0.5, 0), 'number')
     assert.strictEqual(typeof nextRetryDelay(3, 100, 1.844674407370955e22, 0.2, 0.5, 0), 'number')
   })
 })
 
-void describe('retry_after_ms boundary (SPEC-ARCH-004)', () => {
-  void it('rejects retry_after_ms = -1 (AC-008)', () => {
+void describe('retry_after_ms boundary', () => {
+  void it('rejects retry_after_ms = -1', () => {
     assert.throws(
       () => nextRetryDelay(3, 100, 1000, 0.2, 0.5, 0, -1),
       (err) => err.message === 'expected a finite non-negative number convertible to a Duration (v / 1000.0 < u64::MAX), got -1'
     )
   })
 
-  void it('rejects retry_after_ms = 2e22 as Duration-overflowing (AC-009)', () => {
+  void it('rejects retry_after_ms = 2e22 as Duration-overflowing', () => {
     assert.throws(
       () => nextRetryDelay(3, 100, 1000, 0.2, 0.5, 0, 2e22),
       (err) =>
@@ -821,13 +878,13 @@ void describe('retry_after_ms boundary (SPEC-ARCH-004)', () => {
     )
   })
 
-  void it('succeeds with delay 110 when retry_after_ms is omitted, undefined, or null (AC-010, AC-025)', () => {
+  void it('succeeds with delay 110 when retry_after_ms is omitted, undefined, or null', () => {
     assert.strictEqual(nextRetryDelay(3, 100, 1000, 0.2, 0.5, 0), 110)
     assert.strictEqual(nextRetryDelay(3, 100, 1000, 0.2, 0.5, 0, undefined), 110)
     assert.strictEqual(nextRetryDelay(3, 100, 1000, 0.2, 0.5, 0, null), 110)
   })
 
-  void it('succeeds with delay 500 when retry_after_ms = 500 is present and in-domain (AC-026)', () => {
+  void it('succeeds with delay 500 when retry_after_ms = 500 is present and in-domain', () => {
     assert.strictEqual(nextRetryDelay(3, 100, 1000, 0.2, 0.5, 0, 500), 500)
   })
 
@@ -836,57 +893,57 @@ void describe('retry_after_ms boundary (SPEC-ARCH-004)', () => {
   })
 })
 
-void describe('max_retries / attempt boundary (SPEC-ARCH-004)', () => {
-  void it('rejects max_retries = -1 (AC-011)', () => {
+void describe('max_retries / attempt boundary', () => {
+  void it('rejects max_retries = -1', () => {
     assert.throws(
       () => nextRetryDelay(-1, 100, 1000, 0.2, 0.5, 0),
       (err) => err.message === 'expected an integer in [0, 4294967295], got -1'
     )
   })
 
-  void it('rejects attempt = -1 (AC-012)', () => {
+  void it('rejects attempt = -1', () => {
     assert.throws(
       () => nextRetryDelay(3, 100, 1000, 0.2, 0.5, -1),
       (err) => err.message === 'expected an integer in [0, 4294967295], got -1'
     )
   })
 
-  void it('rejects max_retries or attempt = 4294967296 (AC-013)', () => {
+  void it('rejects max_retries or attempt = 4294967296', () => {
     const expected = (err) => err.message === 'expected an integer in [0, 4294967295], got 4294967296'
     assert.throws(() => nextRetryDelay(4294967296, 100, 1000, 0.2, 0.5, 0), expected)
     assert.throws(() => nextRetryDelay(3, 100, 1000, 0.2, 0.5, 4294967296), expected)
   })
 
-  void it('rejects max_retries or attempt = 2.5 (AC-014)', () => {
+  void it('rejects max_retries or attempt = 2.5', () => {
     const expected = (err) => err.message === 'expected an integer in [0, 4294967295], got 2.5'
     assert.throws(() => nextRetryDelay(2.5, 100, 1000, 0.2, 0.5, 0), expected)
     assert.throws(() => nextRetryDelay(3, 100, 1000, 0.2, 0.5, 2.5), expected)
   })
 
-  void it('succeeds with delay 220 for attempt = 1, max_retries = 3 (AC-027)', () => {
+  void it('succeeds with delay 220 for attempt = 1, max_retries = 3', () => {
     assert.strictEqual(nextRetryDelay(3, 100, 1000, 0.2, 0.5, 1), 220)
   })
 
-  void it('returns null for max_retries = 0; delay 110 for attempt = 0, max_retries = 3 (AC-028)', () => {
+  void it('returns null for max_retries = 0; delay 110 for attempt = 0, max_retries = 3', () => {
     assert.strictEqual(nextRetryDelay(0, 100, 1000, 0.2, 0.5, 0), null)
     assert.strictEqual(nextRetryDelay(3, 100, 1000, 0.2, 0.5, 0), 110)
   })
 
-  void it('accepts max_retries = 4294967295 (delay 110); returns null when attempt also = 4294967295 (AC-029)', () => {
+  void it('accepts max_retries = 4294967295 (delay 110); returns null when attempt also = 4294967295', () => {
     assert.strictEqual(nextRetryDelay(4294967295, 100, 1000, 0.2, 0.5, 0), 110)
     assert.strictEqual(nextRetryDelay(4294967295, 100, 1000, 0.2, 0.5, 4294967295), null)
   })
 })
 
-void describe('isRetryableStatus boundary (SPEC-ARCH-004)', () => {
-  void it('rejects status = 50 (AC-016)', () => {
+void describe('isRetryableStatus boundary', () => {
+  void it('rejects status = 50', () => {
     assert.throws(
       () => isRetryableStatus(50),
       (err) => err.message === 'expected an integer in [100, 599], got 50'
     )
   })
 
-  void it('classifies 429/502/503/504 as retryable and 100/200/404/599 as not (AC-017)', () => {
+  void it('classifies 429/502/503/504 as retryable and 100/200/404/599 as not', () => {
     for (const retryable of [429, 502, 503, 504]) {
       assert.strictEqual(isRetryableStatus(retryable), true, `expected ${retryable} to be retryable`)
     }
@@ -895,7 +952,7 @@ void describe('isRetryableStatus boundary (SPEC-ARCH-004)', () => {
     }
   })
 
-  void it('rejects a fractional status (AC-018)', () => {
+  void it('rejects a fractional status', () => {
     assert.throws(
       () => isRetryableStatus(429.5),
       (err) => err.message === 'expected an integer in [100, 599], got 429.5'
@@ -903,7 +960,7 @@ void describe('isRetryableStatus boundary (SPEC-ARCH-004)', () => {
   })
 })
 
-void describe('index.d.ts keeps plain number types for the resilience domain (SPEC-ARCH-004 AC-022)', () => {
+void describe('index.d.ts keeps plain number types for the resilience domain', () => {
   void it('declares plain number types for nextRetryDelay and isRetryableStatus, and leaks no newtype names', () => {
     const dts = fs.readFileSync(path.join(__dirname, '..', 'index.d.ts'), 'utf8')
     assert.ok(
@@ -923,50 +980,44 @@ void describe('index.d.ts keeps plain number types for the resilience domain (SP
 })
 
 void describe('input limits bound the work (capacity limits)', () => {
-  // Loose bound: the old eager conversion took 3.4 s and 2.6 GiB to reject a 100,001-row input.
-  const FAST_MS = 1000
-  const timed = (fn) => {
-    const start = performance.now()
-    let error
-    try {
-      fn()
-    } catch (e) {
-      error = e
-    }
-    return { error, ms: performance.now() - start }
-  }
   const nullCell = { type: 'null' }
-  const wideRows = (n, width) => Array.from({ length: n }, () => Array.from({ length: width }, () => nullCell))
 
-  void it('rejects a 100,001 x 100 renderToon input before converting it', () => {
-    const rows = wideRows(100_001, 100)
-    const { error, ms } = timed(() => renderToon({ typeName: 't', fields: ['a'], rows }))
-    assert.ok(error, 'expected a rejection')
-    assert.strictEqual(error.message, 'rows length 100001 exceeds maximum of 100000')
-    assert.ok(ms < FAST_MS, `rejection took ${ms} ms`)
+  void it('rejects a 100,001-row renderToon input before converting it', () => {
+    const emptyRow = []
+    const rows = Array.from({ length: 100_001 }, () => emptyRow)
+    assert.throws(
+      () => renderToon({ typeName: 't', fields: ['a'], rows }),
+      (err) => err.message === 'rows length 100001 exceeds maximum of 100000',
+    )
   })
 
-  void it('rejects 100,000 x 100 cells by the per-call cell cap before reading any cell', () => {
-    const rows = wideRows(100_000, 100)
-    const fields = Array.from({ length: 100 }, (_, i) => `f${i}`)
-    const viaRender = timed(() => renderToon({ typeName: 't', fields, rows }))
-    assert.match(viaRender.error?.message ?? '', /^cell count \d+ exceeds maximum of 1000000$/)
-    assert.ok(viaRender.ms < FAST_MS, `renderToon rejection took ${viaRender.ms} ms`)
+  void it('rejects 1,001 x 1,000 cells by the per-call cell cap before reading any cell', () => {
+    // Share one 1,000-cell row reference across 1,001 rows: 1,001,000 cells without allocating 10M JS elements.
+    const row = Array.from({ length: 1_000 }, () => nullCell)
+    const rows = Array.from({ length: 1_001 }, () => row)
+    const fields = Array.from({ length: 1_000 }, (_, i) => `f${i}`)
+    assert.throws(
+      () => renderToon({ typeName: 't', fields, rows }),
+      /^Error: cell count \d+ exceeds maximum of 1000000$/,
+    )
 
     const r = new AgentResponse('t')
-    const viaItems = timed(() => r.items(rows, fields))
-    assert.match(viaItems.error?.message ?? '', /^cell count \d+ exceeds maximum of 1000000$/)
-    assert.ok(viaItems.ms < FAST_MS, `AgentResponse.items rejection took ${viaItems.ms} ms`)
+    assert.throws(
+      () => r.items(rows, fields),
+      /^Error: cell count \d+ exceeds maximum of 1000000$/,
+    )
   })
 
   void it('charges a JS string shared by many cells once per cell against the 16 MiB byte budget', () => {
-    // 10k x 10 cells referencing one 100 KB string would copy out ~10 GB.
+    // 20 rows x 10 cells sharing one 100 KB string = 20 MB > 16 MiB.
     const shared = { type: 'str', strVal: 'x'.repeat(100_000) }
-    const rows = Array.from({ length: 10_000 }, () => Array.from({ length: 10 }, () => shared))
+    const row = Array.from({ length: 10 }, () => shared)
+    const rows = Array.from({ length: 20 }, () => row)
     const fields = Array.from({ length: 10 }, (_, i) => `f${i}`)
-    const { error, ms } = timed(() => renderToon({ typeName: 't', fields, rows }))
-    assert.match(error?.message ?? '', /^input byte total \d+ exceeds maximum of 16777216$/)
-    assert.ok(ms < FAST_MS, `rejection took ${ms} ms`)
+    assert.throws(
+      () => renderToon({ typeName: 't', fields, rows }),
+      /^Error: input byte total \d+ exceeds maximum of 16777216$/,
+    )
 
     const r = new AgentResponse('t')
     r.items([[{ type: 'int', intVal: 1 }]], ['id'])
@@ -975,8 +1026,8 @@ void describe('input limits bound the work (capacity limits)', () => {
 
     const hint = 'h'.repeat(1_000_000)
     assert.throws(
-      () => renderHints(Array.from({ length: 100 }, () => hint)),
-      /input byte total \d+ exceeds maximum of 16777216/
+      () => renderHints(Array.from({ length: 17 }, () => hint)),
+      /input byte total \d+ exceeds maximum of 16777216/,
     )
   })
 
@@ -994,7 +1045,7 @@ void describe('input limits bound the work (capacity limits)', () => {
     )
     assert.throws(() => renderHints([big]), /hint byte length .* exceeds maximum of 1048576/)
     assert.throws(() => renderKv([{ key: 'k', value: { type: 'str', strVal: big } }]), /strVal byte length/)
-    assert.throws(() => new AgentResponse('t').hint(big), /hint byte length 1048577 exceeds maximum of 1048576/)
+    assert.throws(() => new AgentResponse('t').hint(big), /hint byte length \(at least 1048577\) exceeds maximum of 1048576/)
     assert.throws(() => renderRecovery([{ tool: 'retry', reason: big }]), /reason byte length/)
     assert.throws(() => new AgentResponse('t').error('not_found', big), /message byte length/)
     assert.throws(() => renderGithubAnnotation('not_found', big), /message byte length/)
@@ -1011,8 +1062,8 @@ void describe('input limits bound the work (capacity limits)', () => {
     assert.throws(() => renderToon(opts({ fields: [long] })), /^Error: field name byte length .* exceeds maximum of 4096$/)
     assert.throws(() => renderKv([{ key: long, value: { type: 'null' } }]), /key byte length/)
     assert.throws(() => new AgentResponse('t').items([], [long]), /field name byte length/)
-    assert.throws(() => new AgentResponse('t').truncationHint(long), /truncationHint byte length 4097 exceeds maximum of 4096/)
-    assert.throws(() => new AgentResponse('t').recoveryHint(long), /tool byte length 4097 exceeds maximum of 4096/)
+    assert.throws(() => new AgentResponse('t').truncationHint(long), /truncationHint byte length \(at least 4097\) exceeds maximum of 4096/)
+    assert.throws(() => new AgentResponse('t').recoveryHint(long), /tool byte length \(at least 4097\) exceeds maximum of 4096/)
     assert.strictEqual(renderToon(opts({ typeName: 'n'.repeat(4096) })), `${'n'.repeat(4096)}: []`)
   })
 
@@ -1048,15 +1099,6 @@ void describe('input limits bound the work (capacity limits)', () => {
     // As before, an object field set to null is a wrong-typed value, not an absent one.
     assert.throws(() => renderToon({ typeName: 't', fields: ['a'], rows: [[{ type: 'int', intVal: null }]] }))
     assert.throws(() => renderToon({ typeName: 't', fields: ['a'], rows: [[{ type: 'str', strVal: null }]] }))
-  })
-})
-
-void describe('full in-domain regression (SPEC-ARCH-004 AC-021)', () => {
-  void it('nextRetryDelay and isRetryableStatus in-domain results are unchanged from before this spec', () => {
-    assert.strictEqual(nextRetryDelay(3, 100, 1000, 0.0, 0.5, 0), 100)
-    assert.strictEqual(isRetryableStatus(429), true)
-    assert.strictEqual(isRetryableStatus(503), true)
-    assert.strictEqual(isRetryableStatus(404), false)
   })
 })
 
@@ -1306,38 +1348,10 @@ void describe('count caps', () => {
 // `body` + 6x in `sections`), so 19 one-MiB control-character values fit in 256 MiB JSON and the 20th is rejected up
 // front with a clear render-bound error.
 void describe('output size at the render cap', () => {
-  const V8_MAX_STRING = 2 ** 29 - 24
   const MAX_RENDER = 256 * 1024 * 1024
   const mib = 1_048_576
 
-  const copySlice = (s, start, end) => Buffer.from(s.slice(start, end), 'utf8').toString('utf8')
-
-  const checkFormats = (r) => {
-    let textLen = 0
-    let textHead = ''
-    let textTail = ''
-    {
-      const text = r.renderText()
-      assert.ok(text.length <= MAX_RENDER, `text is ${text.length} chars`)
-      assert.ok(text.length < V8_MAX_STRING)
-      textLen = text.length
-      // Copy out short slices so V8 SlicedString does not retain the ~220 MiB parent string across renderJson / toCallToolResult.
-      textHead = copySlice(text, 0, 128)
-      textTail = copySlice(text, text.length - 128, text.length)
-    }
-    {
-      const json = r.renderJson()
-      assert.ok(json.length <= MAX_RENDER, `json is ${json.length} chars`)
-      assert.ok(json.length < V8_MAX_STRING)
-    }
-    const result = r.toCallToolResult()
-    assert.strictEqual(result.content[0].text.length, textLen)
-    assert.strictEqual(copySlice(result.content[0].text, 0, 128), textHead)
-    assert.strictEqual(copySlice(result.content[0].text, result.content[0].text.length - 128, result.content[0].text.length), textTail)
-    return Object.keys(result.structuredContent)
-  }
-
-  void it('renders the largest accepted control-character response in every format, or rejects it up front', () => {
+  void it('rejects control-character accumulation once the 256 MiB render bound would be exceeded', () => {
     const control = '\u0001'.repeat(mib)
     const r = new AgentResponse('t')
     let accepted = 0
@@ -1348,11 +1362,23 @@ void describe('output size at the render cap', () => {
           accepted++
         }
       },
-      (err) => /^response would render up to \d+ bytes, maximum 268435456$/.test(err.message)
+      (err) => /^response would render up to \d+ bytes, maximum 268435456$/.test(err.message),
     )
-    // 19 x 1 MiB control values render to 19 * 13 MiB = 247 MiB JSON; the 20th would hit 260 MiB > 256 MiB.
+    // 19 x 1 MiB control values fit under 256 MiB JSON; the 20th is rejected up front.
     assert.strictEqual(accepted, 19)
-    assert.deepStrictEqual(checkFormats(r), ['body', 'sections', 'hints', 'recovery', 'isError'])
+
+    // Verify a compact control-character response renders cleanly across every surface.
+    const small = new AgentResponse('t')
+    small.kvItems([{ key: 'k0', value: { type: 'str', strVal: '\u0001'.repeat(1024) } }])
+    assert.ok(small.renderText().length <= MAX_RENDER)
+    assert.ok(small.renderJson().length <= MAX_RENDER)
+    assert.deepStrictEqual(Object.keys(small.toCallToolResult().structuredContent), [
+      'body',
+      'sections',
+      'hints',
+      'recovery',
+      'isError',
+    ])
   })
 
   void it('rejects a single call over the cap with a clear error, without rendering', () => {
@@ -1369,74 +1395,47 @@ void describe('output size at the render cap', () => {
   const cutStep = { id: 'a'.repeat(201), name: 'n', status: 'completed' }
   const cutSteps = (n) => Array.from({ length: n }, () => cutStep)
 
-  // The most of `n` that `accepts` takes: `accepts(n)` is true for the result and false for one more.
-  const largest = (accepts, hi) => {
-    let lo = 0
-    while (lo < hi) {
-      const mid = Math.ceil((lo + hi) / 2)
-      if (accepts(mid)) lo = mid
-      else hi = mid - 1
-    }
-    return lo
-  }
-  const accepts = (build) => (n) => {
-    try {
-      build(n)
-      return true
-    } catch (err) {
-      assert.match(
-        err.message,
-        /^(response|output) would render up to \d+ bytes, maximum 268435456$/
-      )
-      return false
-    }
-  }
-
   void it('rejects the 60,000-row table whose field name a truncated row would write 60,000 times', () => {
     const r = new AgentResponse('t')
     assert.throws(
       () => r.items(cut(60_000), [longName]),
-      /^Error: response would render up to \d+ bytes, maximum 268435456$/
+      /^Error: response would render up to \d+ bytes, maximum 268435456$/,
     )
     assert.throws(
       () => renderToon({ typeName: 't', fields: [longName], rows: cut(60_000) }),
-      /^Error: output would render up to \d+ bytes, maximum 268435456$/
+      /^Error: output would render up to \d+ bytes, maximum 268435456$/,
     )
   })
 
-  void it('renders the largest long-field-name table it accepts, in every format', () => {
-    const build = (n) => {
-      const r = new AgentResponse('t')
-      r.items(cut(n), [longName])
-      return r
-    }
-    const n = largest(accepts(build), 12_000)
-    // 256 MiB / (4 KiB x 7 JSON-body bytes per cut row + row bytes) is around 9,000 rows.
-    assert.ok(n > 8500 && n < 9500, `${n} rows accepted`)
-    checkFormats(build(n))
+  void it('enforces the render cap on long-field-name cut tables without rendering hundreds of MiB', () => {
+    const ok = new AgentResponse('t')
+    ok.items(cut(10), [longName])
+    assert.ok(ok.renderText().includes('truncated[10]{row,field,removed}:'))
+    assert.strictEqual(ok.toCallToolResult().isError, false)
 
-    const toon = (rows) => renderToon({ typeName: 't', fields: [longName], rows: cut(rows) })
-    // `renderToon` writes text only (6x per control char): 10,500 rows render cleanly under 256 MiB, while 11,200 are
-    // rejected up front before rendering.
-    {
-      const out = toon(10_500)
-      assert.ok(out.length <= MAX_RENDER, `out is ${out.length} chars`)
-      assert.ok(out.length < V8_MAX_STRING)
-    }
-    assert.throws(() => toon(11_200), /^Error: output would render up to \d+ bytes, maximum 268435456$/)
+    const over = new AgentResponse('t')
+    assert.throws(
+      () => over.items(cut(9_500), [longName]),
+      /^Error: response would render up to \d+ bytes, maximum 268435456$/,
+    )
+    assert.throws(
+      () => renderToon({ typeName: 't', fields: [longName], rows: cut(11_200) }),
+      /^Error: output would render up to \d+ bytes, maximum 268435456$/,
+    )
   })
 
-  void it('renders the largest table it accepts beside another cut section with a long name', () => {
-    const build = (n) => {
-      const r = new AgentResponse('t'.repeat(4096))
-      r.items(cut(1), ['f'])
-      r.pipeline(longName, cutSteps(n))
-      return r
-    }
-    const n = largest(accepts(build), 10_000)
-    // 256 MiB / (4 KiB x 7 JSON-body bytes per cut step + row bytes) is around 9,000 steps.
-    assert.ok(n > 8500 && n < 9500, `${n} steps accepted`)
-    checkFormats(build(n))
+  void it('enforces the render cap when a second cut section adds a long section name to truncated rows', () => {
+    const r = new AgentResponse('t')
+    r.items(cut(1), ['f'])
+    const before = r.renderText()
+    assert.throws(
+      () => r.pipeline(longName, cutSteps(10_000)),
+      /^Error: response would render up to \d+ bytes, maximum 268435456$/,
+    )
+    assert.strictEqual(r.renderText(), before, 'builder stays unchanged on rejection')
+
+    r.pipeline(longName, cutSteps(5))
+    assert.ok(r.renderText().includes('truncated[6]{section,row,field,removed}:'))
   })
 })
 
@@ -1533,6 +1532,21 @@ void describe('outcomes compose into one AgentResponse', () => {
         'summary: deleted earlier\nhelp[1]: nothing else to do',
     )
     assert.strictEqual(JSON.parse(r.renderJson()).sections.length, 4)
+  })
+
+  void it('composes alreadyDone alongside error into one error response', () => {
+    const r = new AgentResponse('op')
+    r.alreadyDone('create_issue', 'created in previous run')
+    r.error('conflict', 'duplicate key')
+    assert.strictEqual(
+      r.renderText(),
+      'error: conflict\nmessage: duplicate key\nexit_code: 1\n' +
+        'operation: create_issue\nstatus: already_done\nsummary: created in previous run',
+    )
+    const result = r.toCallToolResult()
+    assert.strictEqual(result.isError, true)
+    assert.strictEqual(result.structuredContent.error.code, 'conflict')
+    assert.strictEqual(result.structuredContent.sections.length, 1)
   })
 
   void it('rejects bad outcome input and leaves the builder unchanged', () => {

@@ -99,16 +99,16 @@ impl BudgetSummary {
     }
 }
 
-/// The `truncated` value a budget renders: the caller's flag, or any section that was cut.
-fn rendered_truncated(b: &BudgetSummary, sections: &[Section]) -> bool {
-    b.truncated || sections.iter().any(Section::truncated)
+/// The `truncated` value a budget renders: the caller's flag, any cut TOON cell, or any section that dropped items.
+fn rendered_truncated(b: &BudgetSummary, sections: &[Section], has_cell_cuts: bool) -> bool {
+    b.truncated || has_cell_cuts || sections.iter().any(Section::truncated)
 }
 
 /// Render the `budget:` block, with no trailing newline. With two or more `sections`, the
 /// `sections[n]{name,returned,total,truncated}:` roll-up of those sections follows. `total` is the `totalCount` the
 /// section reports everywhere else; a section that reports none is the TOON `null` cell, because a table row needs a
 /// value in every column.
-pub(crate) fn render_budget_block(b: &BudgetSummary, sections: &[Section]) -> String {
+pub(crate) fn render_budget_block(b: &BudgetSummary, sections: &[Section], has_cell_cuts: bool) -> String {
     let mut out = String::with_capacity(160 + sections.len() * 48);
     out.push_str("budget:");
     for (key, value) in numbers(b) {
@@ -116,7 +116,7 @@ pub(crate) fn render_budget_block(b: &BudgetSummary, sections: &[Section]) -> St
             let _ = write!(out, "\n  {key}: {n}");
         }
     }
-    let _ = write!(out, "\n  truncated: {}", rendered_truncated(b, sections));
+    let _ = write!(out, "\n  truncated: {}", rendered_truncated(b, sections, has_cell_cuts));
     if sections.len() >= 2 {
         table::push_header(&mut out, "sections", sections.len(), ["name", "returned", "total", "truncated"]);
         for s in sections {
@@ -145,7 +145,7 @@ fn numbers(b: &BudgetSummary) -> [(&'static str, Option<u64>); 5] {
 
 /// Append the budget as a JSON object with camelCase keys; absent numbers are omitted. There is no per-section list:
 /// the response's own `sections` array carries each section's counts.
-pub(crate) fn push_budget_json(out: &mut String, b: &BudgetSummary, sections: &[Section]) {
+pub(crate) fn push_budget_json(out: &mut String, b: &BudgetSummary, sections: &[Section], has_cell_cuts: bool) {
     out.push('{');
     for (key, value) in numbers(b) {
         if let Some(n) = value {
@@ -153,7 +153,7 @@ pub(crate) fn push_budget_json(out: &mut String, b: &BudgetSummary, sections: &[
         }
     }
     out.push_str("\"truncated\":");
-    crate::json::push_bool(out, rendered_truncated(b, sections));
+    crate::json::push_bool(out, rendered_truncated(b, sections, has_cell_cuts));
     out.push('}');
 }
 
@@ -177,7 +177,7 @@ mod tests {
 
     fn json(b: &BudgetSummary, sections: &[Section]) -> String {
         let mut out = String::new();
-        push_budget_json(&mut out, b, sections);
+        push_budget_json(&mut out, b, sections, false);
         out
     }
 
@@ -190,27 +190,35 @@ mod tests {
 
     #[test]
     fn spec_example_renders_exactly_with_rollup() {
-        assert_eq!(render_budget_block(&spec_example(), &spec_sections()), format!("{SPEC_BLOCK}{SPEC_ROLLUP}"));
+        assert_eq!(render_budget_block(&spec_example(), &spec_sections(), false), format!("{SPEC_BLOCK}{SPEC_ROLLUP}"));
     }
 
     #[test]
     fn rollup_only_with_two_or_more_sections() {
-        assert_eq!(render_budget_block(&spec_example(), &spec_sections()[..1]), SPEC_BLOCK);
+        assert_eq!(render_budget_block(&spec_example(), &spec_sections()[..1], false), SPEC_BLOCK);
     }
 
     #[test]
     fn absent_fields_are_omitted_not_null() {
         let b = BudgetSummary::new().tokens_used(10).max_items(3);
-        let out = render_budget_block(&b, &[]);
+        let out = render_budget_block(&b, &[], false);
         assert_eq!(out, "budget:\n  tokensUsed: 10\n  maxItems: 3\n  truncated: false");
         assert!(!out.contains("null"));
-        assert_eq!(render_budget_block(&BudgetSummary::new(), &[]), "budget:\n  truncated: false");
+        assert_eq!(render_budget_block(&BudgetSummary::new(), &[], false), "budget:\n  truncated: false");
+    }
+
+    #[test]
+    fn cell_cuts_set_budget_truncated_on_text_and_json() {
+        assert_eq!(render_budget_block(&BudgetSummary::new(), &[], true), "budget:\n  truncated: true");
+        let mut out = String::new();
+        push_budget_json(&mut out, &BudgetSummary::new(), &[], true);
+        assert_eq!(out, "{\"truncated\":true}");
     }
 
     #[test]
     fn unknown_total_is_a_null_cell_and_hostile_names_are_quoted() {
         let sections = [Section::kv("a,b\nbudget: x", vec![]), Section::text("n", "x")];
-        let out = render_budget_block(&BudgetSummary::new(), &sections);
+        let out = render_budget_block(&BudgetSummary::new(), &sections, false);
         assert_eq!(
             out,
             "budget:\n  truncated: false\nsections[2]{name,returned,total,truncated}:\n  \"a,b\\nbudget: x\",0,null,false\n  \

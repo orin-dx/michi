@@ -26,6 +26,9 @@ pub struct Section {
     name: String,
     body: SectionBody,
     total_count: Option<usize>,
+    /// True when created by `AgentResponse::kv_items` sugar so a subsequent `items()` call can disambiguate its
+    /// label instead of colliding on the response's type name.
+    auto_named: bool,
 }
 
 /// What a [`Section`] holds.
@@ -80,8 +83,21 @@ impl Section {
         Self::with(name, SectionBody::Text { text: body.into(), count })
     }
 
+    /// A key-value section created by `AgentResponse::kv_items` sugar.
+    pub(crate) fn kv_auto(name: impl Into<String>, items: Vec<KvItem>) -> Self {
+        Self { name: name.into(), body: SectionBody::Kv(items), total_count: None, auto_named: true }
+    }
+
+    pub(crate) fn is_auto_named(&self) -> bool {
+        self.auto_named
+    }
+
+    pub(crate) fn rename(&mut self, name: String) {
+        self.name = name;
+    }
+
     fn with(name: impl Into<String>, body: SectionBody) -> Self {
-        Self { name: name.into(), body, total_count: None }
+        Self { name: name.into(), body, total_count: None, auto_named: false }
     }
 
     /// Record how many items existed before a cut. `Some(n)` with `n` greater than [`count`](Self::count) renders
