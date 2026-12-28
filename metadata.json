@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ5R85ECGSXK3SEYY2X113A",
+  "strategy": "manual-commit",
+  "branch": "refactor/pre-1-0-api-unification",
+  "checkpoints_count": 2,
+  "files_touched": null,
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 74,
+    "cache_creation_tokens": 46950,
+    "cache_read_tokens": 6251870,
+    "output_tokens": 17139,
+    "api_call_count": 37,
+    "subagent_tokens": {
+      "input_tokens": 36,
+      "cache_creation_tokens": 74850,
+      "cache_read_tokens": 1229980,
+      "output_tokens": 5496,
+      "api_call_count": 18
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 42,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 38,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "296ade5c459f7234d6ea6c0933f902f222a6fa32"
+  ]
+}

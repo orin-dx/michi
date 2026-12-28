@@ -1,0 +1,97 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ5R85ECGSXK3SEYY2X113A",
+  "session_id": "84db4720-8fca-4eeb-9a5a-7154eaa237d5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T20:34:05.72659Z",
+  "branch": "refactor/pre-1-0-api-unification",
+  "checkpoints_count": 2,
+  "save_step_count": 3,
+  "files_touched": [],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "f0d89ad9511d",
+  "previous_checkpoint_id": "01MAZ599AV26SQ6J143CMQZ51Q",
+  "checkpoint_transcript_start": 907,
+  "transcript_lines_at_start": 907,
+  "compact_transcript_start": 66,
+  "token_usage": {
+    "input_tokens": 74,
+    "cache_creation_tokens": 46950,
+    "cache_read_tokens": 6251870,
+    "output_tokens": 17139,
+    "api_call_count": 37,
+    "subagent_tokens": {
+      "input_tokens": 36,
+      "cache_creation_tokens": 74850,
+      "cache_read_tokens": 1229980,
+      "output_tokens": 5496,
+      "api_call_count": 18
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 190,
+    "cache_creation_tokens": 169520,
+    "cache_read_tokens": 12491546,
+    "output_tokens": 39055,
+    "api_call_count": 95,
+    "subagent_tokens": {
+      "input_tokens": 36,
+      "cache_creation_tokens": 74850,
+      "cache_read_tokens": 1229980,
+      "output_tokens": 5496,
+      "api_call_count": 18
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 42,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 38,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 3
+  },
+  "summary": {
+    "intent": "Get the stacked PRs (#165, #167) passing CI and begin Wave 2 work (Track 6 API unification, then Track 7) on top of #167, while checking PR #161 readiness.",
+    "outcome": "Fixed and pushed #167 (merged main, resolved hint() conflict and h.0 -> h.into_inner() break; check/test pass on real rustc 1.101.0) and #165 (oxfmt 0.83 reformat). Confirmed #161 is green and merges cleanly with #167, and launched a Track 6 agent stacked on #167.",
+    "learnings": {
+      "repo": [
+        "CI uses latest stable Rust (1.101.0); doc-check (rustdoc) and trybuild UI stderr snapshots are sensitive to the rustc version.",
+        "Main itself fails doc-check and the toon_ui_fail UI test on 1.101.0 despite green CI on #163, so #167 had to fix those.",
+        "Markdown formatting is checked with a pinned oxfmt 0.83; docs like docs/guides/features-and-upgrading.md must be formatted with it.",
+        "PR #161 and #167 share 4 files but merge cleanly.",
+        "Wave 2 Track 7 (jsonschema validation, proptest fixes, test binary consolidation) must wait for Track 6 because both rewrite the same tests and Cargo.toml."
+      ],
+      "code": [],
+      "workflow": [
+        "RUSTUP_TOOLCHAIN is ignored locally because mise shims pin rustc 1.98.1; put ~/.cargo/bin first on PATH to actually use 1.101.0, and verify with rustc --version.",
+        "Probing main in a separate worktree is a good way to tell whether failures are pre-existing or introduced by the branch.",
+        "Push merge commits without force; run background check/test and read exit codes explicitly.",
+        "Saved a memory note (feedback_local_rust_toolchain.md) so future runs and agents use the correct toolchain."
+      ]
+    },
+    "friction": [
+      "The first two local check/test runs gave false failures because the local toolchain was silently 1.98.1.",
+      "origin/main moved again mid-work, requiring re-checking and re-merging.",
+      "Main was left broken by #163 even though CI was green.",
+      "A leftover probe worktree needed cleanup."
+    ],
+    "open_items": [
+      "Watch CI for #165 (Test and macOS NAPI build still running) and #167 (1.101.0 check run).",
+      "Start Track 7 stacked on Track 6 once Track 6 finishes and its draft PR is open.",
+      "PR #161 needs the user's review.",
+      "Wave 2 design decisions in Gemini's audit may not have been confirmed by the user."
+    ]
+  }
+}
