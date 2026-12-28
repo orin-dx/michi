@@ -59,6 +59,22 @@ jobs:
       - name: typos
         uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
 
+  # Each optional michi-core feature on its own, tests included. Workspace builds unify features (napi turns on serde)
+  # and the lint job turns them all on, so code that leans on a feature it does not name only breaks here.
+  features:
+    name: Feature isolation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: orin-dx/actions/setup-rust@2521888266780dabc7f5fd4c32b02d6ab82849db # v1.1
+        with:
+          components: clippy
+      - run: cargo clippy -p michi-core --all-targets --no-default-features --features miette -- -D warnings
+      - run: cargo clippy -p michi-core --all-targets --no-default-features --features serde -- -D warnings
+      - run: cargo clippy -p michi-core --all-targets --no-default-features --features schemars -- -D warnings
+
   docs:
     name: Docs
     runs-on: ubuntu-latest
@@ -217,13 +233,15 @@ jobs:
       - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
         with:
           tool: cargo-nextest,just
-      - run: cargo nextest run --workspace
+      # No plain `--workspace` pass: with unified features it ran michi-core with napi + serde, a subset of the
+      # all-features run, and each crate's default features run on their own below.
       - run: cargo nextest run --workspace --all-features
       # Each published crate on its own, with only its default features. A workspace-wide run unifies features (the
       # napi shim turns on michi-core's serde), which hid a default-feature failure.
       - run: just test-crates-default
       # nextest does not run doctests (the crate docs and the michi-pipeline and michi-graph README examples).
       # Not `napi`: doctest binaries can't link the Node symbols it references.
+      - run: cargo test --doc -p michi-core
       - run: cargo test --doc -p michi-core --features serde,schemars,miette
       - run: cargo test --doc -p michi-pipeline --all-features
       - run: cargo test --doc -p michi-graph
