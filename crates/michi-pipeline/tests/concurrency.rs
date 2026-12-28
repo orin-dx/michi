@@ -237,3 +237,25 @@ fn options_debug_lists_the_limits() {
     let opts = ExecOptions::new().concurrency_limit("npm", limit(2));
     assert!(format!("{opts:?}").contains("concurrency_limits: {\"npm\": 2}"), "{opts:?}");
 }
+
+#[tokio::test(start_paused = true)]
+async fn an_expired_waiting_step_wakes_the_next_waiting_step_in_the_same_concurrency_key() {
+    // `a` holds key `k` for 50 ms while `b` (group `g`, 10 ms window opened by `opener`) and `c` (no group) wait in
+    // `k`'s queue. When `a` frees the slot, `b` fails with DeadlinePassed without taking the slot and must wake `c`.
+    let log = Log::new();
+    let p = plan(vec![
+        act(&log, "opener", &[], Act::Ok).deadline_group("g"),
+        keyed(&log, "a", &[], "k", after(50, Act::Ok)),
+        keyed(&log, "b", &[], "k", Act::Ok).deadline_group("g"),
+        keyed(&log, "c", &[], "k", Act::Ok),
+    ]);
+    let opts = ExecOptions::new()
+        .mode(parallel(4))
+        .concurrency_limit("k", limit(1))
+        .group_deadline("g", std::time::Duration::from_millis(10));
+    let record = execute(&p, rid("r"), &opts).await;
+    assert_eq!(status(&record, "opener"), StepStatus::Completed);
+    assert_eq!(status(&record, "a"), StepStatus::Completed);
+    assert_eq!(status(&record, "b"), StepStatus::Failed);
+    assert_eq!(status(&record, "c"), StepStatus::Completed, "c must be woken after b fails on a closed window");
+}

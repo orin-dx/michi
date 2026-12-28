@@ -90,7 +90,7 @@ impl StatusResponse {
     pub(crate) fn sections(&self) -> [crate::section::Section; 2] {
         use crate::section::Section;
         use crate::toon::Value;
-        let head = Section::kv(
+        let head = Section::kv_library(
             "status",
             vec![
                 crate::kv::KvItem::new("tool", KvValue::Text(self.tool_name.clone())),
@@ -175,18 +175,7 @@ mod tests {
         );
     }
 
-    #[test]
-    fn ac019_health_is_non_exhaustive() {
-        let src = include_str!("status.rs");
-        let idx = src.find("pub enum Health").expect("pub enum Health present");
-        let preceding = &src[..idx];
-        let attr_start = preceding.rfind("#[non_exhaustive]").expect("#[non_exhaustive] precedes pub enum Health");
-        // confirm no other pub enum/struct declaration sits between the attribute and Health
-        assert!(!preceding[attr_start..].contains("pub enum") && !preceding[attr_start..].contains("pub struct"));
-    }
-
-    // AC-023 (superseded): 3 lines (tool, description, items header) plus one row per item; no items is `items: []` and
-    // `totalCount: 0`.
+    // 3 lines (tool, description, items header) plus one row per item; no items is `items: []` and `totalCount: 0`.
     #[test]
     fn ac023_line_count_is_3_plus_n_with_default_hints() {
         for n in 0..=3 {

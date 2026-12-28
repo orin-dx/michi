@@ -390,8 +390,16 @@ pub fn is_retryable_status(status: u16) -> bool {
 }
 
 /// An opaque idempotency key derived from operation inputs.
+///
+/// The inner string is private so representation details stay encapsulated:
+///
+/// ```compile_fail,E0616
+/// use michi_core::IdempotencyKey;
+/// let k = IdempotencyKey::new("op:1");
+/// let _ = k.0;
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct IdempotencyKey(pub String);
+pub struct IdempotencyKey(String);
 
 impl IdempotencyKey {
     /// Create an idempotency key from any string-like value.
@@ -406,10 +414,28 @@ impl IdempotencyKey {
         &self.0
     }
 
+    /// Consume the key and return the underlying string.
+    #[must_use]
+    pub fn into_inner(self) -> String {
+        self.0
+    }
+
     /// Construct a key from an operation name and raw input bytes, hashed with FNV-1a.
     #[must_use]
     pub fn from_hash(operation: &str, data: &[u8]) -> Self {
         Self(format!("{operation}:{:016x}", fnv1a_64(data)))
+    }
+}
+
+impl AsRef<str> for IdempotencyKey {
+    fn as_ref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for IdempotencyKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
     }
 }
 
@@ -428,7 +454,7 @@ impl From<&str> for IdempotencyKey {
 /// The KV section a composed already-done report is: `operation`, `status: already_done`, `summary`.
 pub(crate) fn already_done_section(operation: String, summary: String) -> crate::section::Section {
     use crate::kv::{KvItem, KvValue};
-    crate::section::Section::kv(
+    crate::section::Section::kv_library(
         "already_done",
         vec![
             KvItem::new("operation", KvValue::Text(operation)),

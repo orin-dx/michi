@@ -24,7 +24,7 @@
 | `kv::render_kv()` | Single item as TOON `key: value` lines; no standard Rust equivalent |
 | `status::StatusResponse` | Typed P8 content-first orientation response |
 | `AgentResponse::already_done()` | Canonical already-done report, composed like every other outcome |
-| `idempotency::PartialSuccess` | General partial-success reporting with per-op recovery hints |
+| `partial_success::PartialSuccess` | General partial-success reporting with per-op recovery hints |
 | `resilience::IdempotencyKey` | Canonical key construction with stable hashing |
 | `AgentResponse` builder | One construction API across every consumer |
 | NAPI wrapper | Cross-language bridge — TypeScript authors never write Rust |
@@ -94,7 +94,7 @@ Format changes are major versions. Treat the rendered string as a contract — t
 
 **MSRV policy:** `rust-version = "1.93"` is the declared minimum. A bump happens only when a needed language or `std` feature requires it, gets recorded in the CHANGELOG, and counts as a **minor** bump — never a patch.
 
-**Third-party types in the public API:** a few public types expose dependency or representation details. `toon::Value::Str` holds a `compact_str::CompactString`, so a `compact_str` major bump is a michi breaking release. `StepContext::deadline()` and `attempt_deadline()` in `michi-pipeline` return `tokio::time::Instant`. `Hint`, `IdempotencyKey` and `Sensitive<T>` have public tuple fields (`Hint(pub String)`, `IdempotencyKey(pub String)`, `Sensitive<T>(pub T)`), so their representation is part of the API. This is a known pre-1.0 limitation to revisit before 1.0, not a promise.
+**Third-party types in the public API:** `toon::Value::Str` holds a `compact_str::CompactString`, so a `compact_str` major bump is a michi breaking release. This is the one remaining third-party type in `michi-core`'s public API (known pre-1.0 trade-off to revisit before 1.0). `michi-pipeline` exposes no `tokio` types in its public API (`StepContext::remaining()` and `attempt_remaining()` return `Option<Duration>`), and `Hint`, `IdempotencyKey` and `Sensitive<T>` keep their inner fields private behind constructors and accessors.
 
 **Version sync:** `michi-core`, `michi-pipeline`, `michi-graph` and the npm package share one version (each crate's own `version`, written by Callisto), released in lockstep as a Callisto fixed group named `michi`. `michi-pipeline` depends on `michi-core` and `michi-graph` through exact `=` pins, so a mixed set never resolves.
 
@@ -120,7 +120,7 @@ Until 1.0, any public item or rendered string can change in a minor release, and
 | The `schemars` feature | JSON Schemas for MCP `outputSchema`; no consumer yet |
 | `michi-pipeline`: `ExecutionError` variants, `StepObserver`, `DurableObserver`, `ExecOptions` defaults | Nothing runs pipelines yet |
 | `michi-pipeline` `serde` shape of `RunRecord` | Callers persist it, so any change is called out in the changeset and old records are reported, never misread |
-| `RecoveryHint.params` as a list of pairs | A representation choice that may become typed (`structured_content` became `Option<JsonObject>`) |
+| `RecoveryHint` parameter storage | Fields are now private (`tool()`, `params()`, `get_reason()`) so keys stay unique by construction; the getter slice shape may still evolve before 1.0 |
 | The rendered `exit_code: 1` line in error blocks | Constant today; kept as the CLI-facing seam |
 
 **What we try to hold still** (an intention, not a promise until 1.0): the TOON structure of each block (entry names, key order, quoting per TOON 4.4), the `ErrorCode` labels, and the reserved list type names (`totalCount`, `help`, `recovery`, `truncated`).

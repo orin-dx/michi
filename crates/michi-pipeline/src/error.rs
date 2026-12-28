@@ -531,7 +531,7 @@ mod tests {
         assert_eq!(d.code(), michi_core::ErrorCode::Unavailable);
         assert!(!d.is_retryable());
         assert_eq!(d.get_retry_after(), None);
-        assert!(d.hints().iter().any(|h| h.0.contains("verify whether the operation completed")));
+        assert!(d.hints().iter().any(|h| h.as_str().contains("verify whether the operation completed")));
     }
 
     fn step_failed(source: ExecutionError) -> ExecutionError {
@@ -611,7 +611,7 @@ mod tests {
         assert_eq!(d.message(), "outcome unknown, the operation may have completed: http 504");
         assert_eq!(d.causes(), ["gateway timeout"]);
         assert_eq!(d.hints().len(), 1);
-        assert_eq!(d.hints()[0].0, VERIFY_BEFORE_RETRY_HINT);
+        assert_eq!(d.hints()[0].as_str(), VERIFY_BEFORE_RETRY_HINT);
     }
 
     #[test]

@@ -26,8 +26,16 @@ pub(crate) enum Initial {
     Done(Box<StepRecord>),
 }
 
-/// Attempts a running step has finished, shared with the scheduler so they survive a panic.
-type Attempts = Arc<Mutex<Vec<AttemptRecord>>>;
+/// Per-step state shared between the scheduler and the spawned step task, so it survives a panic.
+#[derive(Default)]
+struct StepShared {
+    attempts: Mutex<Vec<AttemptRecord>>,
+    /// Set when `record_start` panicked, so the scheduler can count it in `observer_panics`.
+    start_panicked: AtomicBool,
+    /// Set just before the step's own code (its precheck or `run`) is first called. A step that ends without it set
+    /// was never invoked, so its record gets no start time or duration.
+    invoked: AtomicBool,
+}
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -51,14 +59,9 @@ struct Job {
     breaker: Option<(String, Arc<CircuitBreaker>)>,
     budget: Option<Arc<Mutex<RetryBudget>>>,
     grace: Duration,
-    attempts: Attempts,
     /// With durable starts: the observer that must save the step's in-flight marker before anything else runs.
     durable: Option<Arc<dyn crate::DurableObserver>>,
-    /// Set when `record_start` panicked, so the scheduler can count it in `observer_panics`.
-    start_panicked: Arc<AtomicBool>,
-    /// Set just before the step's own code (its precheck or `run`) is first called. A step that ends without it set
-    /// was never invoked, so its record gets no start time or duration.
-    invoked: Arc<AtomicBool>,
+    shared: Arc<StepShared>,
 }
 
 /// When a step's deadline group window ends, with what the "window ended" message needs.
@@ -66,6 +69,8 @@ struct GroupDeadline {
     end: Instant,
     key: String,
     length: Duration,
+    /// Whether this step opened the window; a zero-length window still grants its opening step a 1 ms attempt.
+    opened_window: bool,
 }
 
 /// The outcome of a step whose deadline group window ended before it was invoked. One message for both places this
@@ -92,10 +97,8 @@ struct Running {
     /// The concurrency slot it holds, released when it ends.
     slot: Option<usize>,
     dispatched: Instant,
-    attempts: Attempts,
     replay: Replay,
-    start_panicked: Arc<AtomicBool>,
-    invoked: Arc<AtomicBool>,
+    shared: Arc<StepShared>,
 }
 
 /// Runs `plan` from `initial` and returns the record. Owns its `JoinSet`, so no step outlives the call.
@@ -274,6 +277,9 @@ impl<'a> Scheduler<'a> {
                 let Some(i) = self.next_dispatchable() else { break };
                 if self.window_closed(i) {
                     self.deadline_passed(i);
+                    if let Some(slot) = self.slot_of[i] {
+                        self.wake_waiting(slot);
+                    }
                     continue;
                 }
                 // With durable starts the marker is saved by the step's own task (see `run_step`), not here, so one
@@ -288,15 +294,17 @@ impl<'a> Scheduler<'a> {
                 if let Some(slot) = self.slot_of[i] {
                     self.slots[slot].in_flight += 1;
                 }
+                let mut opened_window = false;
                 if let Some(w) = self.window_of[i] {
                     let window = &mut self.windows[w];
                     if !window.opened {
                         window.opened = true;
+                        opened_window = true;
                         // A window too long for the clock to represent is no deadline, rather than an overflow panic.
                         window.ends = Instant::now().checked_add(window.length);
                     }
                 }
-                let (job, entry) = self.job(i);
+                let (job, entry) = self.job(i, opened_window);
                 let handle = join_set.spawn(run_step(job));
                 running.insert(handle.id(), entry);
             }
@@ -329,34 +337,27 @@ impl<'a> Scheduler<'a> {
     }
 
     /// The next step to dispatch: the earliest-declared ready step whose concurrency key has room. A ready step whose
-    /// key is full moves to its key's waiting set, so it holds back neither the global cap nor other keys; it comes
-    /// back into contention, still by declaration index, once its key has room. With no limited keys this is the
-    /// first ready step.
+    /// key is full moves to its key's waiting set, so it holds back neither the global cap nor other keys; when a slot
+    /// frees (or a waiting step's window closes), [`Self::wake_waiting`] moves the earliest waiting step back into
+    /// `self.ready`, keeping dispatch O(log V) regardless of how many limited keys exist.
     fn next_dispatchable(&mut self) -> Option<usize> {
-        loop {
-            // The earliest ready step, or a waiting step of a key with room if one was declared earlier.
-            let mut best = self.ready.first().map(|&i| (i, None));
-            for (s, slot) in self.slots.iter().enumerate() {
-                if slot.in_flight < slot.limit {
-                    if let Some(&w) = slot.waiting.first() {
-                        if best.is_none_or(|(b, _)| w < b) {
-                            best = Some((w, Some(s)));
-                        }
-                    }
-                }
-            }
-            let (i, waiting_in) = best?;
-            if let Some(s) = waiting_in {
-                self.slots[s].waiting.remove(&i);
-                return Some(i);
-            }
-            self.ready.remove(&i);
+        while let Some(i) = self.ready.pop_first() {
             match self.slot_of[i] {
                 // A step whose window has closed is returned rather than parked, so it fails now.
                 Some(s) if self.slots[s].in_flight >= self.slots[s].limit && !self.window_closed(i) => {
                     self.slots[s].waiting.insert(i);
                 }
                 _ => return Some(i),
+            }
+        }
+        None
+    }
+
+    /// Promotes the earliest waiting step of slot `s` back into `self.ready` when the slot has room.
+    fn wake_waiting(&mut self, s: usize) {
+        if self.slots[s].in_flight < self.slots[s].limit {
+            if let Some(w) = self.slots[s].waiting.pop_first() {
+                self.ready.insert(w);
             }
         }
     }
@@ -380,19 +381,18 @@ impl<'a> Scheduler<'a> {
         self.failed(i, record);
     }
 
-    /// Gives back a finished step's concurrency slot.
+    /// Gives back a finished step's concurrency slot and moves its earliest waiting step back into `self.ready`.
     fn release(&mut self, slot: Option<usize>) {
         if let Some(s) = slot {
             self.slots[s].in_flight = self.slots[s].in_flight.saturating_sub(1);
+            self.wake_waiting(s);
         }
     }
 
     /// Builds the job for step `i` and the scheduler's bookkeeping for it.
-    fn job(&self, i: usize) -> (Job, Running) {
+    fn job(&self, i: usize, opened_window: bool) -> (Job, Running) {
         let step = &self.plan.steps()[i];
-        let attempts: Attempts = Arc::default();
-        let start_panicked = Arc::new(AtomicBool::new(false));
-        let invoked = Arc::new(AtomicBool::new(false));
+        let shared = Arc::new(StepShared::default());
         let replay = step.replay();
         let breaker = self.opts.breakers.as_ref().map(|registry| {
             let key = step.effective_breaker_key().to_string();
@@ -413,26 +413,21 @@ impl<'a> Scheduler<'a> {
             deadline: step.deadline_override().or(self.opts.step_deadline),
             group_deadline: self.window_of[i].and_then(|w| {
                 let window = &self.windows[w];
-                window.ends.map(|end| GroupDeadline { end, key: window.key.clone(), length: window.length })
+                window.ends.map(|end| GroupDeadline {
+                    end,
+                    key: window.key.clone(),
+                    length: window.length,
+                    opened_window,
+                })
             }),
             jitter_seed: self.opts.jitter_seed,
             breaker,
             budget: self.budget.clone(),
             grace: self.opts.cancel_grace,
-            attempts: Arc::clone(&attempts),
             durable: self.opts.durable.clone(),
-            start_panicked: Arc::clone(&start_panicked),
-            invoked: Arc::clone(&invoked),
+            shared: Arc::clone(&shared),
         };
-        let running = Running {
-            index: i,
-            slot: self.slot_of[i],
-            dispatched: Instant::now(),
-            attempts,
-            replay,
-            start_panicked,
-            invoked,
-        };
+        let running = Running { index: i, slot: self.slot_of[i], dispatched: Instant::now(), replay, shared };
         (job, running)
     }
 
@@ -442,10 +437,10 @@ impl<'a> Scheduler<'a> {
         let mut record = StepRecord::new(step.id().clone(), step.name().to_string(), outcome.status);
         record.reason = outcome.reason;
         record.error = outcome.error;
-        if entry.start_panicked.load(Ordering::Acquire) {
+        if entry.shared.start_panicked.load(Ordering::Acquire) {
             self.observer_panics = self.observer_panics.saturating_add(1);
         }
-        record.attempts = std::mem::take(&mut *lock(&entry.attempts));
+        record.attempts = std::mem::take(&mut *lock(&entry.shared.attempts));
         if outcome.status == StepStatus::Panicked {
             let attempt = u32::try_from(record.attempts.len()).unwrap_or(u32::MAX);
             record.attempts.push(AttemptRecord {
@@ -457,7 +452,7 @@ impl<'a> Scheduler<'a> {
         }
         // A step that was never invoked (its start not recorded, a cancel or window end during the save, an open
         // breaker) has no start time or duration, however long it spent waiting before that was decided.
-        if entry.invoked.load(Ordering::Acquire) {
+        if entry.shared.invoked.load(Ordering::Acquire) {
             record.started_at = Some(entry.dispatched.duration_since(self.run_start));
             record.elapsed = Some(entry.dispatched.elapsed());
         }
@@ -522,7 +517,9 @@ impl<'a> Scheduler<'a> {
     }
 
     fn set_terminal(&mut self, i: usize, mut record: StepRecord) {
-        record.replay = self.plan.steps().get(i).map(|s| s.replay());
+        if record.replay.is_none() {
+            record.replay = self.plan.steps().get(i).map(|s| s.replay());
+        }
         let opts = self.opts;
         if observe(opts, |o| o.on_step_finished(&self.run_id, &record)) {
             self.observer_panics = self.observer_panics.saturating_add(1);
@@ -689,7 +686,7 @@ async fn record_start(durable: Arc<dyn crate::DurableObserver>, job: &Job) -> Re
     match saved {
         Ok(Ok(result)) => result,
         Ok(Err(payload)) => {
-            job.start_panicked.store(true, Ordering::Release);
+            job.shared.start_panicked.store(true, Ordering::Release);
             Err(format!("record_start panicked: {}", panic_message(payload.as_ref())))
         }
         // The blocking pool shut down under us (the runtime is being dropped).
@@ -722,7 +719,7 @@ async fn run_step(job: Job) -> Outcome {
             return cancelled_before_start();
         }
         if let Some(group) = &job.group_deadline {
-            if Instant::now() >= group.end {
+            if !(group.opened_window && group.length.is_zero()) && Instant::now() >= group.end {
                 return deadline_passed_outcome(group.length, &group.key);
             }
         }
@@ -742,7 +739,7 @@ async fn run_step(job: Job) -> Outcome {
     };
     let probe = guard.as_ref().is_some_and(AdmissionGuard::is_probe);
     // Past admission nothing returns before the step's precheck or first attempt is called.
-    job.invoked.store(true, Ordering::Release);
+    job.shared.invoked.store(true, Ordering::Release);
     let started = Instant::now();
     // A deadline too far away for the clock to represent is no deadline, rather than an overflow panic. With a
     // deadline group as well, the earlier end applies, and the reason names the one that did.
@@ -793,6 +790,9 @@ async fn run_step(job: Job) -> Outcome {
                         break (err, format!("the precheck refused to continue: {refusal}"));
                     }
                     _ => {
+                        if let Some(err) = &prior {
+                            report_failure(guard, err);
+                        }
                         let reason = format!("precheck: {refusal}");
                         return Outcome { status: StepStatus::Failed, error: Some(refusal), reason: Some(reason) };
                     }
@@ -819,12 +819,26 @@ async fn run_step(job: Job) -> Outcome {
                     }
                 }
             }
+            // Precheck returned NotApplied; do not invoke `Step::run` if the deadline elapsed while prechecking.
+            if deadline.is_some_and(|d| Instant::now() >= d) {
+                match prior {
+                    Some(err) => break (err, format!("{deadline_name} reached")),
+                    None => {
+                        let message = format!("{deadline_name} reached during precheck, before the step started");
+                        return Outcome {
+                            status: StepStatus::Failed,
+                            reason: Some(format!("{message}, so it was not run")),
+                            error: Some(ExecutionError::DeadlinePassed { message }),
+                        };
+                    }
+                }
+            }
         }
         let attempt_start = Instant::now();
         let limit = attempt_limit_from(attempt_start);
         let ctx = ctx.bounded(attempt_start.checked_add(limit), job.attempt_timeout);
         let result = attempt_once(job.runner.as_ref(), &ctx, limit, &job.token, job.grace).await;
-        lock(&job.attempts).push(AttemptRecord {
+        lock(&job.shared.attempts).push(AttemptRecord {
             attempt,
             class: result.as_ref().err().map(ExecutionError::replay_class),
             error: result.as_ref().err().map(ToString::to_string),

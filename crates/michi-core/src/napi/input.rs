@@ -52,6 +52,10 @@ const _: () = assert!(6 * MAX_INPUT_BYTES + 600 * (MAX_FIELDS + MAX_HINTS) < MAX
 pub(crate) const MAX_STRING_BYTES: usize = 1024 * 1024;
 /// Longest type name, field name, key, tool name, error code, truncation hint or other identifier, in UTF-8 bytes.
 pub(crate) const MAX_NAME_BYTES: usize = 4 * 1024;
+/// Longest `Retry-After` header value accepted by `parseRetryAfter`, in UTF-8 bytes.
+pub(crate) const MAX_RETRY_AFTER_BYTES: usize = 256;
+/// Longest audience label accepted by `AgentResponse.renderFor`, in UTF-8 bytes.
+pub(crate) const MAX_AUDIENCE_BYTES: usize = 16;
 
 /// `"{what} length {len} exceeds maximum of {max}"` when `len > max`.
 pub(crate) fn check_len(what: &str, len: usize, max: usize) -> napi::Result<()> {
@@ -187,6 +191,14 @@ impl Budget {
             return Err(napi::Error::from_reason(format!(
                 "{what} byte length (at least {units}) exceeds maximum of {max}"
             )));
+        }
+        // Every UTF-16 code unit expands to at most 3 UTF-8 bytes, so when `units * 3` fits within both `max` and
+        // the remaining call budget, skip the extra `utf8_len()` V8 scan and charge the actual byte length after copy.
+        let remaining = MAX_INPUT_BYTES.saturating_sub(self.bytes);
+        if units.saturating_mul(3) <= max.min(remaining) {
+            let owned = s.into_utf8()?.into_owned()?;
+            self.charge_bytes(owned.len())?;
+            return Ok(owned);
         }
         let len = s.utf8_len()?;
         if len > max {

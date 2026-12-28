@@ -21,6 +21,8 @@
 //! second line of defense after keeping secrets out of messages in the first place. "Redacted" here means "we looked
 //! for these shapes", never "safe to show".
 
+use std::borrow::Cow;
+
 /// What a redacted value is replaced with.
 pub const REDACTED: &str = "[REDACTED]";
 
@@ -54,22 +56,51 @@ pub fn redact_secrets(text: &str, secrets: &[&str]) -> String {
         return text.to_owned();
     }
     secrets.sort_by_key(|s| std::cmp::Reverse(s.len()));
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(c) = rest.chars().next() {
-        // Secrets first, longest first: a secret that starts with (or equals) the marker must not be cut short by it.
-        if let Some(s) = secrets.iter().find(|s| rest.starts_with(**s)) {
-            out.push_str(REDACTED);
-            rest = &rest[s.len()..];
-        } else if rest.starts_with(REDACTED) {
-            out.push_str(REDACTED);
-            rest = &rest[REDACTED.len()..];
-        } else {
-            out.push(c);
-            rest = &rest[c.len_utf8()..];
+
+    // First-byte filter over all secrets and the marker. Every `&str` starts with a valid UTF-8 leading byte (never a
+    // continuation byte 0x80..=0xBF), so any byte matching this set is guaranteed to sit on a UTF-8 char boundary.
+    let mut first_bytes = [0u64; 4];
+    for s in &secrets {
+        if let Some(&b) = s.as_bytes().first() {
+            first_bytes[usize::from(b >> 6)] |= 1u64 << (b & 63);
         }
     }
-    out
+    if let Some(&b) = REDACTED.as_bytes().first() {
+        first_bytes[usize::from(b >> 6)] |= 1u64 << (b & 63);
+    }
+
+    let bytes = text.as_bytes();
+    let redacted_bytes = REDACTED.as_bytes();
+    let mut out: Option<String> = None;
+    let mut span_start = 0;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if (first_bytes[usize::from(b >> 6)] & (1u64 << (b & 63))) == 0 {
+            i += 1;
+            continue;
+        }
+        let rest = &bytes[i..];
+        // Secrets first, longest first: a secret that starts with (or equals) the marker must not be cut short by it.
+        if let Some(s) = secrets.iter().find(|s| rest.starts_with(s.as_bytes())) {
+            let buf = out.get_or_insert_with(|| String::with_capacity(text.len()));
+            buf.push_str(&text[span_start..i]);
+            buf.push_str(REDACTED);
+            i += s.len();
+            span_start = i;
+        } else if rest.starts_with(redacted_bytes) {
+            i += redacted_bytes.len();
+        } else {
+            i += 1;
+        }
+    }
+    match out {
+        Some(mut buf) => {
+            buf.push_str(&text[span_start..]);
+            buf
+        }
+        None => text.to_owned(),
+    }
 }
 
 /// Replaces the `user:password@` part of every `scheme://…` URL in `text` with [`REDACTED`], keeping the rest.
@@ -103,16 +134,19 @@ pub fn redact_url_userinfo(text: &str) -> String {
 /// Runs `pass` until the text stops changing, so the result is a fixed point and redacting it again changes nothing.
 ///
 /// One pass can expose a shape another pass then matches (a URL nested in a password, a marker beside a quote). Each
-/// change replaces non-marker text with a marker, so this settles fast; the cap only bounds hostile input.
-fn settle(text: &str, pass: fn(&str) -> String) -> String {
+/// change replaces non-marker text with a marker, so this settles fast; the cap only bounds hostile input. When the
+/// first pass borrows the input unchanged, no further pass is needed.
+fn settle(text: &str, pass: fn(&str) -> Cow<'_, str>) -> String {
     const MAX_PASSES: usize = 8;
-    let mut current = pass(text);
+    let Cow::Owned(mut current) = pass(text) else {
+        return text.to_owned();
+    };
     for _ in 0..MAX_PASSES {
-        let next = pass(&current);
-        if next == current {
-            break;
+        match pass(&current) {
+            Cow::Borrowed(_) => break,
+            Cow::Owned(next) if next == current => break,
+            Cow::Owned(next) => current = next,
         }
-        current = next;
     }
     current
 }
@@ -121,17 +155,22 @@ fn settle(text: &str, pass: fn(&str) -> String) -> String {
 ///
 /// Each search the pass needs (the next separator, a URL's end and its last `@`, the end of a quote's region) starts
 /// where the one before it left off, or reuses what the one before it found, so no suffix is scanned twice.
-fn userinfo_pass(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
+fn userinfo_pass(text: &str) -> Cow<'_, str> {
+    let mut out: Option<String> = None;
     let mut scan = UrlScan::new(text);
+    let mut written = 0;
     let mut pos = 0;
     while let Some((i, len, encoded)) = next_separator(text, pos) {
         let start = i + len;
-        out.push_str(&text[pos..start]);
         // A userinfo that would be empty (the URL starts with `@`) is not redacted.
         match scan.userinfo_end(start, encoded).filter(|at| *at > start) {
             Some(at) => {
-                out.push_str(REDACTED);
+                if &text[start..at] != REDACTED {
+                    let buf = out.get_or_insert_with(|| String::with_capacity(text.len()));
+                    buf.push_str(&text[written..start]);
+                    buf.push_str(REDACTED);
+                    written = at;
+                }
                 // Resume at the `@`: the rest of the URL is kept and scanned for further URLs.
                 pos = at;
             }
@@ -139,8 +178,13 @@ fn userinfo_pass(text: &str) -> String {
             None => pos = start,
         }
     }
-    out.push_str(&text[pos..]);
-    out
+    match out {
+        Some(mut buf) => {
+            buf.push_str(&text[written..]);
+            Cow::Owned(buf)
+        }
+        None => Cow::Borrowed(text),
+    }
 }
 
 /// The earliest URL separator at or after `from`: its byte offset, its length, and whether it is percent-encoded.
@@ -267,7 +311,9 @@ impl<'a> UrlScan<'a> {
                 '@' => run.last_at = Some(i),
                 // The two characters after `%` cannot end the URL, so a match is inside it.
                 '%' if bytes[i + 1..].starts_with(b"40") => run.last_pct = Some(i),
-                '/' | '\\' | '?' | '#' => run.last_stop = Some(i),
+                '/' | '?' | '#' => run.last_stop = Some(i),
+                // A JSON-escaped `\"` inside a password is a quote, not a path separator ending the authority.
+                '\\' if bytes.get(i + 1) != Some(&b'"') => run.last_stop = Some(i),
                 _ => {}
             }
         }
@@ -315,7 +361,8 @@ fn is_url_end(c: char) -> bool {
 ///   value runs to whitespace, `&`, a quote, a backtick, `)`, `<` or `>`. `scheme://` after a `:` is a URL, not a
 ///   value.
 /// - `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, `npm_` and `pypi-` followed by at least 16 token
-///   characters, and `Bearer ` (either case) followed by at least 16. A short lookalike (`pypi-mirror`) is kept.
+///   characters, and `Bearer` (any ASCII case) followed by spaces or tabs and at least 16. A short lookalike
+///   (`pypi-mirror`) is kept.
 ///
 /// Not covered: see the module docs. A match is a heuristic; this never makes text safe to show, it removes the
 /// shapes that leaked in practice.
@@ -335,13 +382,25 @@ pub fn redact_common_shapes(text: &str) -> String {
     settle(text, redact_pass)
 }
 
-fn redact_pass(text: &str) -> String {
+fn redact_pass(text: &str) -> Cow<'_, str> {
     // Token shapes first: a `Bearer` token inside `auth=Bearer xyz` would otherwise be left behind when the key=value
     // pass only takes the word after the `=`. Userinfo goes before the key=value pass so a `?` inside a password
     // cannot be read as a query.
     let shaped = redact_token_shapes(text);
-    let userinfo = redact_url_userinfo(&shaped);
-    redact_secret_pairs(&userinfo)
+    let userinfo = match shaped {
+        Cow::Borrowed(s) => userinfo_pass(s),
+        Cow::Owned(s) => match userinfo_pass(&s) {
+            Cow::Borrowed(_) => Cow::Owned(s),
+            Cow::Owned(u) => Cow::Owned(u),
+        },
+    };
+    match userinfo {
+        Cow::Borrowed(s) => redact_secret_pairs(s),
+        Cow::Owned(s) => match redact_secret_pairs(&s) {
+            Cow::Borrowed(_) => Cow::Owned(s),
+            Cow::Owned(p) => Cow::Owned(p),
+        },
+    }
 }
 
 /// Prefixes of well-known token formats, redacted whole.
@@ -358,8 +417,17 @@ fn token_tail_len(s: &str) -> usize {
     s.find(|c: char| !is_token_char(c)).unwrap_or(s.len())
 }
 
-fn redact_token_shapes(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
+/// Length of an ASCII-case-insensitive `bearer` prefix plus one or more spaces or tabs, if `rest` starts with one.
+fn match_bearer_prefix(rest: &str) -> Option<usize> {
+    const BEARER: &str = "bearer";
+    let head = rest.get(..BEARER.len()).filter(|h| h.eq_ignore_ascii_case(BEARER))?;
+    let after = &rest[head.len()..];
+    let blanks = after.len() - after.trim_start_matches([' ', '\t']).len();
+    (blanks > 0).then_some(head.len() + blanks)
+}
+
+fn redact_token_shapes(text: &str) -> Cow<'_, str> {
+    let mut out: Option<String> = None;
     let mut pos = 0;
     let mut prev_alnum = false;
     for (i, c) in text.char_indices() {
@@ -369,23 +437,27 @@ fn redact_token_shapes(text: &str) -> String {
             continue;
         }
         let rest = &text[i..];
-        // `(prefix kept, token start)`: Bearer keeps its word, the other shapes are redacted whole.
-        let hit = if let Some(word) = ["Bearer ", "bearer "].iter().find(|w| rest.starts_with(**w)) {
-            Some((i + word.len(), i + word.len()))
-        } else {
-            TOKEN_PREFIXES.iter().find(|p| rest.starts_with(**p)).map(|p| (i, i + p.len()))
-        };
+        // `(prefix kept, token start)`: Bearer keeps its word and whitespace, the other shapes are redacted whole.
+        let hit = match_bearer_prefix(rest)
+            .map(|len| (i + len, i + len))
+            .or_else(|| TOKEN_PREFIXES.iter().find(|p| rest.starts_with(**p)).map(|p| (i, i + p.len())));
         let Some((redact_from, tail_start)) = hit else { continue };
         let tail = token_tail_len(&text[tail_start..]);
         if tail < MIN_TOKEN_TAIL {
             continue;
         }
-        out.push_str(&text[pos..redact_from]);
-        out.push_str(REDACTED);
+        let buf = out.get_or_insert_with(|| String::with_capacity(text.len()));
+        buf.push_str(&text[pos..redact_from]);
+        buf.push_str(REDACTED);
         pos = tail_start + tail;
     }
-    out.push_str(&text[pos..]);
-    out
+    match out {
+        Some(mut buf) => {
+            buf.push_str(&text[pos..]);
+            Cow::Owned(buf)
+        }
+        None => Cow::Borrowed(text),
+    }
 }
 
 fn is_key_char(b: u8) -> bool {
@@ -396,16 +468,41 @@ fn is_value_end(c: char) -> bool {
     c.is_whitespace() || matches!(c, '&' | '"' | '\'' | '`' | ')' | '<' | '>')
 }
 
-fn is_secret_key(key: &str) -> bool {
-    let key = key.to_ascii_lowercase().replace('-', "_");
-    const CONTAINS: [&str; 9] =
-        ["token", "secret", "passw", "signature", "apikey", "api_key", "credential", "authoriz", "cookie"];
-    CONTAINS.iter().any(|w| key.contains(w))
-        || matches!(key.as_str(), "key" | "sig" | "auth" | "pwd")
-        || key.ends_with("_key")
-        || key.ends_with("_sig")
-        || key.ends_with("_auth")
-        || key.starts_with("auth_")
+enum KeyKind {
+    Other,
+    Secret,
+    Cookie,
+}
+
+fn classify_key(key: &str) -> KeyKind {
+    let mut stack = [0u8; 64];
+    let owned;
+    let normalized: &str = if key.len() <= stack.len() {
+        for (dst, &b) in stack.iter_mut().zip(key.as_bytes()) {
+            *dst = if b == b'-' { b'_' } else { b.to_ascii_lowercase() };
+        }
+        // Replacing ASCII `-` and uppercase ASCII letters with ASCII bytes preserves UTF-8 validity.
+        std::str::from_utf8(&stack[..key.len()]).unwrap_or("")
+    } else {
+        owned = key.to_ascii_lowercase().replace('-', "_");
+        &owned
+    };
+    if normalized.contains("cookie") {
+        return KeyKind::Cookie;
+    }
+    const CONTAINS: [&str; 8] =
+        ["token", "secret", "passw", "signature", "apikey", "api_key", "credential", "authoriz"];
+    let is_secret = CONTAINS.iter().any(|w| normalized.contains(w))
+        || matches!(normalized, "key" | "sig" | "auth" | "pwd")
+        || normalized.ends_with("_key")
+        || normalized.ends_with("_sig")
+        || normalized.ends_with("_auth")
+        || normalized.starts_with("auth_");
+    if is_secret {
+        KeyKind::Secret
+    } else {
+        KeyKind::Other
+    }
 }
 
 /// Separators between a key and its value: `=`, `:` (headers, JSON) and the fullwidth forms of both.
@@ -415,29 +512,32 @@ const PAIR_SEPARATORS: [char; 4] = ['=', ':', '\u{FF1D}', '\u{FF1A}'];
 /// `digest` carries several comma-separated parameters, so its credential is the rest of the line.
 const AUTH_SCHEMES: [&str; 7] = ["basic", "bearer", "token", "negotiate", "ntlm", "bot", "digest"];
 
-/// Offsets (relative to `rest`, the text after a separator and its blanks) of the part of a value to replace, or `None`
-/// when there is nothing to replace. Text before the start (an opening quote, a scheme word) and after the end (a
-/// closing quote) is kept. `line_value` takes the rest of the line (a cookie, whose value holds `;` and spaces).
-fn value_span(rest: &str, line_value: bool) -> Option<(usize, usize)> {
-    // Each scan below stops at the value's own end (or a newline) and the caller resumes after it, so a long text of
-    // `key="` pairs costs one pass, not one pass per pair.
+/// If `rest` begins with a quoted value (`\"`, `"`, or `'`), returns `Some(inner_span)` where `inner_span` is `None`
+/// for an empty quoted value and `Some((from, to))` for a non-empty one (keeping the opening and closing quotes).
+/// Returns `None` when `rest` does not start with a quote.
+fn quoted_value_span(rest: &str) -> Option<Option<(usize, usize)>> {
     let is_eol = |c: char| matches!(c, '\n' | '\r');
-    // An escaped quote (`\"`, JSON inside a JSON string) closes at the next `\"`; a newline ends an unclosed one.
+    // An escaped quote (`\"`, JSON inside a JSON string) closes at `\"` with `bs % 4 == 1` (1, 5, ... backslashes),
+    // while `\\\"` (`bs % 4 == 3`) is an escaped quote inside the JSON-in-JSON value and continues.
     if let Some(inner) = rest.strip_prefix("\\\"") {
         let mut end = inner.len();
-        let mut prev_backslash = false;
+        let mut backslashes = 0usize;
         for (i, c) in inner.char_indices() {
             if is_eol(c) {
                 end = i;
                 break;
             }
-            if prev_backslash && c == '"' {
+            if c == '"' && backslashes % 4 == 1 {
                 end = i - 1;
                 break;
             }
-            prev_backslash = c == '\\';
+            if c == '\\' {
+                backslashes += 1;
+            } else {
+                backslashes = 0;
+            }
         }
-        return (end > 0).then_some((2, 2 + end));
+        return Some((end > 0).then_some((2, 2 + end)));
     }
     if let Some(q) = rest.chars().next().filter(|c| matches!(c, '"' | '\'')) {
         let inner = &rest[1..];
@@ -452,35 +552,56 @@ fn value_span(rest: &str, line_value: bool) -> Option<(usize, usize)> {
                 chars.next();
             }
         }
-        return (end > 0).then_some((1, 1 + end));
+        return Some((end > 0).then_some((1, 1 + end)));
+    }
+    None
+}
+
+/// Offsets (relative to `rest`, the text after a separator and its blanks) of the part of a value to replace, or `None`
+/// when there is nothing to replace. Text before the start (an opening quote, a scheme word) and after the end (a
+/// closing quote) is kept. `line_value` takes the rest of the line (a cookie, whose value holds `;` and spaces).
+fn value_span(rest: &str, line_value: bool) -> Option<(usize, usize)> {
+    // Each scan below stops at the value's own end (or a newline) and the caller resumes after it, so a long text of
+    // `key="` pairs costs one pass, not one pass per pair.
+    if let Some(span) = quoted_value_span(rest) {
+        return span;
     }
     if line_value {
-        let eol = rest.find(is_eol).unwrap_or(rest.len());
+        let eol = rest.find(['\n', '\r']).unwrap_or(rest.len());
         return (eol > 0).then_some((0, eol));
     }
     for scheme in AUTH_SCHEMES {
         let Some(head) = rest.get(..scheme.len()).filter(|h| h.eq_ignore_ascii_case(scheme)) else { continue };
         let after = &rest[head.len()..];
         let blanks = after.len() - after.trim_start_matches([' ', '\t']).len();
+        if blanks == 0 {
+            continue;
+        }
+        let start = head.len() + blanks;
         let credential = &after[blanks..];
-        let len = if scheme == "digest" {
-            credential.find(['\n', '\r']).unwrap_or(credential.len())
+        if scheme == "digest" {
+            let len = credential.find(['\n', '\r']).unwrap_or(credential.len());
+            if len > 0 {
+                return Some((start, start + len));
+            }
+        } else if let Some(span) = quoted_value_span(credential) {
+            return span.map(|(from, to)| (start + from, start + to));
         } else {
-            credential.find(is_value_end).unwrap_or(credential.len())
-        };
-        if blanks > 0 && len > 0 {
-            let start = head.len() + blanks;
-            return Some((start, start + len));
+            let len = credential.find(is_value_end).unwrap_or(credential.len());
+            if len > 0 {
+                return Some((start, start + len));
+            }
         }
     }
     let len = rest.find(is_value_end).unwrap_or(rest.len());
     (len > 0).then_some((0, len))
 }
 
-fn redact_secret_pairs(text: &str) -> String {
+fn redact_secret_pairs(text: &str) -> Cow<'_, str> {
     let bytes = text.as_bytes();
-    let mut out = String::with_capacity(text.len());
-    let mut pos = 0;
+    let mut out: Option<String> = None;
+    let mut written = 0;
+    let mut floor = 0;
     let mut search = 0;
     while let Some((i, sep)) =
         text[search..].char_indices().find(|(_, c)| PAIR_SEPARATORS.contains(c)).map(|(i, c)| (search + i, c))
@@ -490,29 +611,44 @@ fn redact_secret_pairs(text: &str) -> String {
         let before = text[..i].trim_end_matches([' ', '\t']);
         let key_end =
             before.len() - if before.ends_with("\\\"") { 2 } else { usize::from(before.ends_with(['"', '\''])) };
-        if key_end < pos {
+        if key_end < floor {
             continue;
         }
         let mut key_start = key_end;
-        while key_start > pos && is_key_char(bytes[key_start - 1]) {
+        while key_start > floor && is_key_char(bytes[key_start - 1]) {
             key_start -= 1;
         }
-        if key_start == key_end || !is_secret_key(&text[key_start..key_end]) {
+        if key_start == key_end {
             continue;
         }
+        let line_value = match classify_key(&text[key_start..key_end]) {
+            KeyKind::Other => continue,
+            KeyKind::Secret => false,
+            KeyKind::Cookie => true,
+        };
         let after = &text[search..];
         // `scheme://` is a URL, not a header: the URL pass owns it.
         if sep == ':' && (after.starts_with("//") || after.starts_with("\\/")) {
             continue;
         }
         let blanks = after.len() - after.trim_start_matches([' ', '\t']).len();
-        let line_value = text[key_start..key_end].to_ascii_lowercase().contains("cookie");
         let Some((from, to)) = value_span(&after[blanks..], line_value) else { continue };
-        out.push_str(&text[pos..search + blanks + from]);
-        out.push_str(REDACTED);
-        pos = search + blanks + to;
-        search = pos;
+        let val_start = search + blanks + from;
+        let val_end = search + blanks + to;
+        if &text[val_start..val_end] != REDACTED {
+            let buf = out.get_or_insert_with(|| String::with_capacity(text.len()));
+            buf.push_str(&text[written..val_start]);
+            buf.push_str(REDACTED);
+            written = val_end;
+        }
+        floor = val_end;
+        search = val_end;
     }
-    out.push_str(&text[pos..]);
-    out
+    match out {
+        Some(mut buf) => {
+            buf.push_str(&text[written..]);
+            Cow::Owned(buf)
+        }
+        None => Cow::Borrowed(text),
+    }
 }

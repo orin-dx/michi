@@ -8,8 +8,8 @@ use crate::audience::Audience;
 /// `annotations` and `annotations.audience` are optional, as in MCP, and default to no audience; other annotation
 /// fields (such as `priority`) are ignored. A `type` other than `"text"` is rejected.
 #[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "serde", serde(into = "ContentBlockWire", from = "ContentBlockWire"))]
+#[cfg_attr(feature = "serde", derive(serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(from = "ContentBlockWire"))]
 #[non_exhaustive]
 pub struct ContentBlock {
     /// The block's text content.
@@ -26,7 +26,7 @@ impl ContentBlock {
 }
 
 #[cfg(feature = "serde")]
-#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[derive(Default, serde::Deserialize)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "schemars", schemars(rename = "Annotations"))]
 #[serde(rename_all = "camelCase")]
@@ -36,15 +36,32 @@ struct AnnotationsWire {
 }
 
 #[cfg(feature = "serde")]
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(serde::Deserialize)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "schemars", schemars(rename = "ContentBlock"))]
 struct ContentBlockWire {
     #[serde(rename = "type")]
+    #[allow(dead_code)]
     kind: TextKind,
     text: String,
     #[serde(default)]
     annotations: AnnotationsWire,
+}
+
+#[cfg(feature = "serde")]
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct AnnotationsWireRef<'a> {
+    audience: &'a [Audience],
+}
+
+#[cfg(feature = "serde")]
+#[derive(serde::Serialize)]
+struct ContentBlockWireRef<'a> {
+    #[serde(rename = "type")]
+    kind: TextKind,
+    text: &'a str,
+    annotations: AnnotationsWireRef<'a>,
 }
 
 /// The only content type `ContentBlock` models. Any other `type` (e.g. `"image"`) fails to deserialize instead of
@@ -58,9 +75,14 @@ enum TextKind {
 }
 
 #[cfg(feature = "serde")]
-impl From<ContentBlock> for ContentBlockWire {
-    fn from(b: ContentBlock) -> Self {
-        Self { kind: TextKind::Text, text: b.text, annotations: AnnotationsWire { audience: b.audience } }
+impl serde::Serialize for ContentBlock {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        ContentBlockWireRef {
+            kind: TextKind::Text,
+            text: &self.text,
+            annotations: AnnotationsWireRef { audience: &self.audience },
+        }
+        .serialize(serializer)
     }
 }
 
@@ -387,7 +409,7 @@ impl JsonChecker<'_> {
 }
 
 #[cfg(feature = "serde")]
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(serde::Deserialize)]
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[cfg_attr(feature = "schemars", schemars(rename = "CallToolResult"))]
 #[serde(rename_all = "camelCase")]
@@ -395,8 +417,18 @@ struct CallToolResultWire {
     content: Vec<ContentBlock>,
     #[serde(default)]
     is_error: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[cfg_attr(feature = "schemars", schemars(schema_with = "object_schema"))]
+    structured_content: Option<serde_json::Map<String, serde_json::Value>>,
+}
+
+#[cfg(feature = "serde")]
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct CallToolResultWireRef<'a> {
+    content: &'a [ContentBlock],
+    is_error: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     structured_content: Option<serde_json::Map<String, serde_json::Value>>,
 }
 
@@ -417,7 +449,7 @@ impl serde::Serialize for CallToolResult {
             .map(|j| serde_json::from_str(j.as_str()))
             .transpose()
             .map_err(serde::ser::Error::custom)?;
-        CallToolResultWire { content: self.content.clone(), is_error: self.is_error, structured_content }
+        CallToolResultWireRef { content: &self.content, is_error: self.is_error, structured_content }
             .serialize(serializer)
     }
 }

@@ -54,6 +54,26 @@ fn gate() -> (Arc<Gate>, mpsc::SyncSender<()>, mpsc::Receiver<()>) {
     (Arc::new(Gate { open: Mutex::new(Some(open_rx)), done: done_tx }), open_tx, done_rx)
 }
 
+/// Resumes until the in-flight marker drops after a blocking closure returns, with a bounded iteration cap so the
+/// test neither depends on a fixed sleep nor loops forever if a guard were leaked.
+async fn resume_until_in_flight_released(
+    prior: &michi_pipeline::RunRecord,
+    plan: &michi_pipeline::Plan,
+    opts: &ResumeOptions,
+    step_id: &str,
+) -> michi_pipeline::RunRecord {
+    let mut record = prior.clone();
+    for _ in 0..500 {
+        record = resume(&record, plan, opts).await.unwrap();
+        if status(&record, step_id) == StepStatus::Completed {
+            return record;
+        }
+        tokio::task::yield_now().await;
+        tokio::time::sleep(ms(1)).await;
+    }
+    record
+}
+
 /// A blocking step whose first call waits at the gate; later calls return at once.
 fn gated(
     gate: &Arc<Gate>,
@@ -128,9 +148,7 @@ async fn a_timed_out_non_idempotent_closure_is_never_run_twice_at_once() {
     // Once the first closure has finished, a verified resume runs the step.
     open.send(()).unwrap();
     done.recv_timeout(Duration::from_secs(5)).unwrap();
-    // The in-flight marker is released just after the closure body returns, a moment after `done`.
-    tokio::time::sleep(ms(100)).await;
-    let last = resume(&again, &p, &resume_opts).await.unwrap();
+    let last = resume_until_in_flight_released(&again, &p, &resume_opts, "publish").await;
     assert_eq!(status(&last, "publish"), StepStatus::Completed);
     assert_eq!(counter.calls(), 2);
     assert_eq!(counter.max.load(Ordering::SeqCst), 1, "never two closures at once");
@@ -264,8 +282,79 @@ async fn the_duplicate_guard_survives_a_plan_rebuilt_from_a_factory() {
     // Once the first closure has returned, the key is free again.
     open.send(()).unwrap();
     done.recv_timeout(Duration::from_secs(5)).unwrap();
-    tokio::time::sleep(ms(100)).await;
-    let last = resume(&again, &second_plan, &resume_opts).await.unwrap();
+    let last = resume_until_in_flight_released(&again, &second_plan, &resume_opts, "publish").await;
     assert_eq!(status(&last, "publish"), StepStatus::Completed);
     assert_eq!(counter.max.load(Ordering::SeqCst), 1, "never two closures of the same run and step at once");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn panicked_non_idempotent_blocking_step_frees_in_flight_guard_for_resume() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let p = plan(vec![ExecStep::new(sid("publish"), "Publish", {
+        let calls = Arc::clone(&calls);
+        step_blocking(move |_ctx| {
+            if calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                panic!("boom during upload");
+            }
+            Ok(())
+        })
+    })]);
+    let first = execute(&p, rid("panic-resume"), &ExecOptions::new()).await;
+    assert_eq!(status(&first, "publish"), StepStatus::Panicked);
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+    // `InFlight` dropped during unwind, so a verified resume can start the next attempt immediately.
+    let opts = ResumeOptions::default().verified(sid("publish"), Verification::NotApplied);
+    let second = resume(&first, &p, &opts).await.unwrap();
+    assert_eq!(status(&second, "publish"), StepStatus::Completed);
+    assert_eq!(second.outcome(), RunOutcome::Succeeded);
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn uncooperative_blocking_step_cancelled_past_grace_ends_unknown_and_guards_overlap() {
+    let counter = Concurrency::default();
+    let (gate, open, done) = gate();
+    let (entered_tx, entered_rx) = mpsc::sync_channel(1);
+    let entered_tx = Mutex::new(Some(entered_tx));
+    let p = plan(vec![ExecStep::new(sid("publish"), "Publish", {
+        let gate = Arc::clone(&gate);
+        let counter = counter.clone();
+        step_blocking(move |_ctx| {
+            let n = counter.enter();
+            if n == 0 {
+                if let Some(tx) = entered_tx.lock().unwrap().take() {
+                    let _ = tx.send(());
+                }
+                let rx = gate.open.lock().unwrap().take().unwrap();
+                rx.recv().unwrap();
+                gate.done.send(()).unwrap();
+            }
+            counter.exit();
+            Ok(())
+        })
+    })]);
+    let token = CancellationToken::new();
+    let opts = ExecOptions::new().cancellation(token.clone()).cancel_grace(ms(30));
+    let canceller = tokio::spawn(async move {
+        tokio::task::spawn_blocking(move || entered_rx.recv_timeout(Duration::from_secs(5)).unwrap()).await.unwrap();
+        token.cancel();
+    });
+    let first = execute(&p, rid("cancel-grace"), &opts).await;
+    canceller.await.unwrap();
+    assert_eq!(status(&first, "publish"), StepStatus::OutcomeUnknown(UnknownCause::Cancelled));
+    assert_eq!(counter.calls(), 1);
+
+    // While the uncooperative closure is still blocked, resume refuses to start a second copy.
+    let resume_opts = ResumeOptions::new(ExecOptions::new()).verified(sid("publish"), Verification::NotApplied);
+    let blocked = resume(&first, &p, &resume_opts).await.unwrap();
+    assert_eq!(status(&blocked, "publish"), StepStatus::OutcomeUnknown(UnknownCause::StepFailed));
+    assert_eq!(counter.calls(), 1);
+
+    // Once released, wait deterministically (bounded retries) until `InFlight` drops and resume succeeds.
+    open.send(()).unwrap();
+    done.recv_timeout(Duration::from_secs(5)).unwrap();
+    let last = resume_until_in_flight_released(&blocked, &p, &resume_opts, "publish").await;
+    assert_eq!(status(&last, "publish"), StepStatus::Completed);
+    assert_eq!(counter.max.load(Ordering::SeqCst), 1);
 }

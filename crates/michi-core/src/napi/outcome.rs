@@ -95,11 +95,11 @@ pub(super) fn build_partial_success(
     completed: Vec<JsCompletedOp>,
     failed: Vec<JsFailedOp>,
     skipped: Vec<JsSkippedOp>,
-) -> napi::Result<crate::idempotency::PartialSuccess> {
+) -> napi::Result<crate::partial_success::PartialSuccess> {
     let failed = failed
         .into_iter()
         .map(|f| {
-            let op = crate::idempotency::FailedOp::new(f.index.get(), f.operation, f.reason);
+            let op = crate::partial_success::FailedOp::new(f.index.get(), f.operation, f.reason);
             match f.recovery {
                 Some(h) => op.recovery(h.into()),
                 None => op,
@@ -107,18 +107,18 @@ pub(super) fn build_partial_success(
         })
         .collect();
     let completed =
-        completed.into_iter().map(|o| crate::idempotency::CompletedOp::new(o.index.get(), o.operation)).collect();
+        completed.into_iter().map(|o| crate::partial_success::CompletedOp::new(o.index.get(), o.operation)).collect();
     let skipped = skipped
         .into_iter()
         .map(|o| {
-            let op = crate::idempotency::SkippedOp::new(o.index.get(), o.operation);
+            let op = crate::partial_success::SkippedOp::new(o.index.get(), o.operation);
             match o.reason {
                 Some(r) => op.reason(r),
                 None => op,
             }
         })
         .collect();
-    crate::idempotency::PartialSuccess::try_new(completed, failed, skipped)
+    crate::partial_success::PartialSuccess::try_new(completed, failed, skipped)
         .map_err(|e| napi::Error::from_reason(e.to_string()))
 }
 

@@ -3,7 +3,10 @@
 use napi::bindgen_prelude::Unknown;
 use napi_derive::napi;
 
-use super::input::{self, Budget, List, MAX_FIELDS, MAX_HINTS, MAX_NAME_BYTES, MAX_ROWS, MAX_STEPS, MAX_STRING_BYTES};
+use super::input::{
+    self, Budget, List, MAX_AUDIENCE_BYTES, MAX_FIELDS, MAX_HINTS, MAX_NAME_BYTES, MAX_ROWS, MAX_STEPS,
+    MAX_STRING_BYTES,
+};
 use super::num::JsCount;
 use super::outcome::{JsCompletedOp, JsFailedOp, JsPipelineStep, JsSkippedOp};
 use super::toon::JsStatusItem;
@@ -97,6 +100,13 @@ pub struct JsAgentResponse {
 }
 
 impl JsAgentResponse {
+    fn from_name(type_name: String) -> napi::Result<Self> {
+        input::check_bytes("typeName", &type_name, MAX_NAME_BYTES)?;
+        let tracker = FootprintTracker::new(&type_name, crate::response::DEFAULT_TRUNCATE_CELLS);
+        let inner = Some(crate::response::AgentResponse::new(type_name));
+        Ok(Self { inner, hint_count: 0, recovery_count: 0, tracker })
+    }
+
     fn take(&mut self) -> napi::Result<crate::response::AgentResponse> {
         self.inner.take().ok_or_else(consumed)
     }
@@ -117,13 +127,24 @@ impl JsAgentResponse {
             .into_iter()
             .map(|row| row.into_iter().map(|v| Ok(v.into_cell()?.into())).collect::<napi::Result<Vec<_>>>())
             .collect::<napi::Result<Vec<_>>>()?;
-        let name = self.built()?.name_str().to_string();
+        let built = self.built()?;
+        let name = built.name_str().to_string();
         let section = crate::section::Section::toon(name, fields, converted).total_count(total_count.map(JsCount::get));
+        if built.would_rename_for(section.name()) {
+            // Rare path (`kvItems` called before `items`): simulate disambiguating the earlier KV label before
+            // committing so the builder stays unchanged on footprint rejection and `tracker` stays exact.
+            let candidate = built.clone().commit_items_section(section);
+            let next = FootprintTracker::from_response(&candidate);
+            check_footprint(next.footprint())?;
+            self.inner = Some(candidate);
+            self.tracker = next;
+            return Ok(());
+        }
         let mut next = self.tracker;
         next.add_section(&section);
         check_footprint(next.footprint())?;
         let b = self.take()?;
-        self.inner = Some(b.section(section));
+        self.inner = Some(b.commit_items_section(section));
         self.tracker = next;
         Ok(())
     }
@@ -134,15 +155,89 @@ impl JsAgentResponse {
             .into_iter()
             .map(|i| Ok(crate::kv::KvItem::new(i.key, i.value.into_cell()?.into())))
             .collect::<napi::Result<Vec<_>>>()?;
-        let name = self.built()?.name_str().to_string();
-        let section = crate::section::Section::kv(name, converted).total_count(total_count.map(JsCount::get));
+        let (section, next_seq) = self.built()?.next_kv_sugar_section(converted, total_count.map(JsCount::get));
         let mut next = self.tracker;
         next.add_section(&section);
         check_footprint(next.footprint())?;
         let b = self.take()?;
-        self.inner = Some(b.section(section));
+        self.inner = Some(b.commit_kv_sugar_section(section, next_seq));
         self.tracker = next;
         Ok(())
+    }
+
+    fn add_hint(&mut self, hint: String) -> napi::Result<()> {
+        if self.hint_count >= MAX_HINTS {
+            return Err(napi::Error::from_reason(format!("cumulative hint count exceeds maximum of {MAX_HINTS}")));
+        }
+        input::check_bytes("hint", &hint, MAX_STRING_BYTES)?;
+        let h = crate::hints::Hint::new(hint);
+        let mut next = self.tracker;
+        next.add_hint(&h);
+        check_footprint(next.footprint())?;
+        let b = self.take()?;
+        self.inner = Some(b.hint(h.into_inner()));
+        self.hint_count += 1;
+        self.tracker = next;
+        Ok(())
+    }
+
+    fn add_recovery_hint(&mut self, tool: String, reason: Option<String>) -> napi::Result<()> {
+        if self.recovery_count >= MAX_HINTS {
+            return Err(napi::Error::from_reason(format!(
+                "cumulative recovery hint count exceeds maximum of {MAX_HINTS}"
+            )));
+        }
+        input::check_bytes("tool", &tool, MAX_NAME_BYTES)?;
+        if let Some(reason) = &reason {
+            input::check_bytes("reason", reason, MAX_STRING_BYTES)?;
+        }
+        let mut hint = crate::recovery::RecoveryHint::new(tool);
+        if let Some(reason) = reason {
+            hint = hint.reason(reason);
+        }
+        let mut next = self.tracker;
+        next.add_recovery(&hint);
+        check_footprint(next.footprint())?;
+        let b = self.take()?;
+        self.inner = Some(b.recovery_hint(hint));
+        self.recovery_count += 1;
+        self.tracker = next;
+        Ok(())
+    }
+
+    fn set_truncation_hint(&mut self, hint: String) -> napi::Result<()> {
+        input::check_bytes("truncationHint", &hint, MAX_NAME_BYTES)?;
+        let mut next = self.tracker;
+        next.set_truncation_hint(&hint);
+        check_footprint(next.footprint())?;
+        let b = self.take()?;
+        self.inner = Some(b.truncation_hint(hint));
+        self.tracker = next;
+        Ok(())
+    }
+
+    fn set_human_content(&mut self, text: String) -> napi::Result<()> {
+        input::check_bytes("humanContent", &text, MAX_STRING_BYTES)?;
+        let mut next = self.tracker;
+        next.set_human_content(&text);
+        check_footprint(next.footprint())?;
+        let b = self.take()?;
+        self.inner = Some(b.human_content(text));
+        self.tracker = next;
+        Ok(())
+    }
+
+    fn render_for_str(&self, audience: &str) -> napi::Result<String> {
+        let audience = match audience {
+            "assistant" => crate::audience::Audience::Assistant,
+            "user" => crate::audience::Audience::User,
+            other => {
+                return Err(napi::Error::from_reason(format!(
+                    "unknown audience {other:?}: expected \"assistant\" or \"user\""
+                )))
+            }
+        };
+        Ok(self.built()?.render_for(audience))
     }
 
     /// Set the error block; see [`Self::error`].
@@ -176,7 +271,7 @@ impl JsAgentResponse {
     ) -> napi::Result<()> {
         let outcome = super::outcome::build_partial_success(completed, failed, skipped)?;
         let recoveries = outcome.recovery_hints();
-        let fields = crate::idempotency::FIELDS.map(String::from).to_vec();
+        let fields = crate::partial_success::FIELDS.map(String::from).to_vec();
         let section = crate::section::Section::toon(name, fields, outcome.rows());
         let mut next = self.tracker;
         next.add_section(&section);
@@ -211,24 +306,36 @@ impl JsAgentResponse {
     fn add_status(&mut self, tool_name: String, description: String, items: Vec<JsStatusItem>) -> napi::Result<()> {
         let status = super::toon::build_status(tool_name, description, items)?;
         let [head, items_section] = status.sections();
-        let mut next = self.tracker;
-        next.add_section(&head);
-        next.add_section(&items_section);
-        check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.section(head).section(items_section));
-        self.tracker = next;
-        Ok(())
+        self.add_report_sections(vec![head, items_section])
     }
 
     /// Append the already-done section; see [`Self::already_done`].
     fn add_already_done(&mut self, operation: String, summary: String) -> napi::Result<()> {
-        let section = crate::resilience::already_done_section(operation, summary);
+        self.add_report_sections(vec![crate::resilience::already_done_section(operation, summary)])
+    }
+
+    /// Append a composed report's sections with the same footprint rule as [`Self::add_items`]. When one of them
+    /// claims the type name an earlier `kvItems` section holds, that section is renamed, so the footprint is
+    /// recounted from the result instead of added to (rare; it keeps `tracker` exact and the builder unchanged on
+    /// rejection).
+    fn add_report_sections(&mut self, sections: Vec<crate::section::Section>) -> napi::Result<()> {
+        let built = self.built()?;
+        if sections.iter().any(|s| built.would_rename_for(s.name())) {
+            let candidate =
+                sections.into_iter().fold(built.clone(), crate::response::AgentResponse::commit_report_section);
+            let next = FootprintTracker::from_response(&candidate);
+            check_footprint(next.footprint())?;
+            self.inner = Some(candidate);
+            self.tracker = next;
+            return Ok(());
+        }
         let mut next = self.tracker;
-        next.add_section(&section);
+        for s in &sections {
+            next.add_section(s);
+        }
         check_footprint(next.footprint())?;
         let b = self.take()?;
-        self.inner = Some(b.section(section));
+        self.inner = Some(sections.into_iter().fold(b, crate::response::AgentResponse::commit_report_section));
         self.tracker = next;
         Ok(())
     }
@@ -244,13 +351,11 @@ impl JsAgentResponse {
     ///
     /// # Errors
     ///
-    /// Rejects a `typeName` over 4 KiB.
-    #[napi(constructor, catch_unwind)]
-    pub fn new(type_name: String) -> napi::Result<Self> {
-        input::check_bytes("typeName", &type_name, MAX_NAME_BYTES)?;
-        let tracker = FootprintTracker::new(&type_name, crate::response::DEFAULT_TRUNCATE_CELLS);
-        let inner = Some(crate::response::AgentResponse::new(type_name));
-        Ok(Self { inner, hint_count: 0, recovery_count: 0, tracker })
+    /// Rejects a non-string `typeName` or one over 4 KiB UTF-8 bytes before copying it out of V8.
+    #[napi(constructor, catch_unwind, ts_args_type = "typeName: string")]
+    pub fn new(type_name: Unknown<'_>) -> napi::Result<Self> {
+        let type_name = Budget::new().string(type_name, "typeName", MAX_NAME_BYTES)?;
+        Self::from_name(type_name)
     }
 
     /// Append a TOON list section named for the response's type. Every call adds a section, rendered in call order;
@@ -391,7 +496,7 @@ impl JsAgentResponse {
     }
 
     /// Append a status report: `tool` and `description` lines, then `items[N]{key,value,health,reason}:`. An item
-    /// without `health` renders `ok`. Add hints with `hint()`.
+    /// without `health` renders `null`. Add hints with `hint()`.
     ///
     /// # Errors
     ///
@@ -427,54 +532,37 @@ impl JsAgentResponse {
     ///
     /// # Errors
     ///
-    /// Rejects a hint over 1 MiB, any hint after the 10,000th, and a hint that would take the response past its
-    /// 16 MiB total.
-    #[napi(catch_unwind)]
-    pub fn hint(&mut self, hint: String) -> napi::Result<()> {
+    /// Rejects a hint over 1 MiB (before copying out of V8), any hint after the 10,000th, and a hint that would push
+    /// the response past its held or rendered limit.
+    #[napi(catch_unwind, ts_args_type = "hint: string")]
+    pub fn hint(&mut self, hint: Unknown<'_>) -> napi::Result<()> {
         if self.hint_count >= MAX_HINTS {
             return Err(napi::Error::from_reason(format!("cumulative hint count exceeds maximum of {MAX_HINTS}")));
         }
-        input::check_bytes("hint", &hint, MAX_STRING_BYTES)?;
-        let h = crate::hints::Hint::new(hint);
-        let mut next = self.tracker;
-        next.add_hint(&h);
-        check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.hint(h.0));
-        self.hint_count += 1;
-        self.tracker = next;
-        Ok(())
+        let hint = Budget::new().string(hint, "hint", MAX_STRING_BYTES)?;
+        self.add_hint(hint)
     }
 
     /// Append a recovery hint naming a tool.
     ///
     /// # Errors
     ///
-    /// Rejects a `tool` over 4 KiB, a `reason` over 1 MiB, any recovery hint after the 10,000th, and one that would
-    /// push the response past its held or rendered limit.
-    #[napi(catch_unwind)]
-    pub fn recovery_hint(&mut self, tool: String, reason: Option<String>) -> napi::Result<()> {
+    /// Rejects a `tool` over 4 KiB or `reason` over 1 MiB (before copying out of V8), any recovery hint after the
+    /// 10,000th, and one that would push the response past its held or rendered limit.
+    #[napi(catch_unwind, ts_args_type = "tool: string, reason?: string | undefined | null")]
+    pub fn recovery_hint(&mut self, tool: Unknown<'_>, reason: Option<Unknown<'_>>) -> napi::Result<()> {
         if self.recovery_count >= MAX_HINTS {
             return Err(napi::Error::from_reason(format!(
                 "cumulative recovery hint count exceeds maximum of {MAX_HINTS}"
             )));
         }
-        input::check_bytes("tool", &tool, MAX_NAME_BYTES)?;
-        if let Some(reason) = &reason {
-            input::check_bytes("reason", reason, MAX_STRING_BYTES)?;
-        }
-        let mut hint = crate::recovery::RecoveryHint::new(tool);
-        if let Some(reason) = reason {
-            hint = hint.reason(reason);
-        }
-        let mut next = self.tracker;
-        next.add_recovery(&hint);
-        check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.recovery_hint(hint));
-        self.recovery_count += 1;
-        self.tracker = next;
-        Ok(())
+        let mut budget = Budget::new();
+        let tool = budget.string(tool, "tool", MAX_NAME_BYTES)?;
+        let reason = match reason {
+            Some(v) if !input::is_nullish(v)? => Some(budget.string(v, "reason", MAX_STRING_BYTES)?),
+            _ => None,
+        };
+        self.add_recovery_hint(tool, reason)
     }
 
     /// Set the caller's instruction for getting a cut TOON cell in full (e.g. `"full=true"`), delivered in `help[]`
@@ -483,19 +571,13 @@ impl JsAgentResponse {
     ///
     /// # Errors
     ///
-    /// Rejects a hint over 4 KiB, or one that would push the response past its held or rendered limit. A hint over
-    /// 256 chars is accepted here but renders as a `toon_validation_failed` error block, like any other options
-    /// michi-core's TOON validation rejects.
-    #[napi(catch_unwind)]
-    pub fn truncation_hint(&mut self, hint: String) -> napi::Result<()> {
-        input::check_bytes("truncationHint", &hint, MAX_NAME_BYTES)?;
-        let mut next = self.tracker;
-        next.set_truncation_hint(&hint);
-        check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.truncation_hint(hint));
-        self.tracker = next;
-        Ok(())
+    /// Rejects a hint over 4 KiB (before copying out of V8), or one that would push the response past its held or
+    /// rendered limit. A hint over 256 chars is accepted here but renders as a `toon_validation_failed` error block,
+    /// like any other options michi-core's TOON validation rejects.
+    #[napi(catch_unwind, ts_args_type = "hint: string")]
+    pub fn truncation_hint(&mut self, hint: Unknown<'_>) -> napi::Result<()> {
+        let hint = Budget::new().string(hint, "truncationHint", MAX_NAME_BYTES)?;
+        self.set_truncation_hint(hint)
     }
 
     /// Mark this response as an error state.
@@ -514,18 +596,12 @@ impl JsAgentResponse {
     ///
     /// # Errors
     ///
-    /// Rejects text over 1 MiB, or text that would push the response past its held or rendered limit. The builder is
-    /// unchanged on error.
-    #[napi(catch_unwind)]
-    pub fn human_content(&mut self, text: String) -> napi::Result<()> {
-        input::check_bytes("humanContent", &text, MAX_STRING_BYTES)?;
-        let mut next = self.tracker;
-        next.set_human_content(&text);
-        check_footprint(next.footprint())?;
-        let b = self.take()?;
-        self.inner = Some(b.human_content(text));
-        self.tracker = next;
-        Ok(())
+    /// Rejects text over 1 MiB (before copying out of V8), or text that would push the response past its held or
+    /// rendered limit. The builder is unchanged on error.
+    #[napi(catch_unwind, ts_args_type = "text: string")]
+    pub fn human_content(&mut self, text: Unknown<'_>) -> napi::Result<()> {
+        let text = Budget::new().string(text, "humanContent", MAX_STRING_BYTES)?;
+        self.set_human_content(text)
     }
 
     /// Render the response as text: the error block, its sections in call order, then `help[]` and `recovery[]`. The
@@ -569,22 +645,12 @@ impl JsAgentResponse {
     ///
     /// # Errors
     ///
-    /// Returns an error if `audience` is anything other than `"assistant"`
-    /// or `"user"`, or if an internal invariant is violated (should not
-    /// happen in normal use).
-    #[napi(catch_unwind)]
-    #[allow(clippy::needless_pass_by_value)] // napi-derive requires owned String for JS string params
-    pub fn render_for(&self, audience: String) -> napi::Result<String> {
-        let audience = match audience.as_str() {
-            "assistant" => crate::audience::Audience::Assistant,
-            "user" => crate::audience::Audience::User,
-            other => {
-                return Err(napi::Error::from_reason(format!(
-                    "unknown audience {other:?}: expected \"assistant\" or \"user\""
-                )))
-            }
-        };
-        Ok(self.built()?.render_for(audience))
+    /// Returns an error if `audience` is not a string, exceeds 16 bytes, or is anything other than `"assistant"`
+    /// or `"user"`, or if an internal invariant is violated (should not happen in normal use).
+    #[napi(catch_unwind, ts_args_type = "audience: string")]
+    pub fn render_for(&self, audience: Unknown<'_>) -> napi::Result<String> {
+        let audience = Budget::new().string(audience, "audience", MAX_AUDIENCE_BYTES)?;
+        self.render_for_str(&audience)
     }
 
     /// Whether `.humanContent()` was set on this builder.
@@ -607,10 +673,14 @@ impl JsAgentResponse {
     /// Returns an error only if an internal invariant is violated (should not happen in normal use).
     #[napi(catch_unwind)]
     pub fn to_call_tool_result(&self) -> napi::Result<JsCallToolResult> {
-        let result = self.built()?.to_call_tool_result();
-        let structured_content =
-            serde_json::from_str(result.structured_content.as_ref().map_or("null", |j| j.as_str()))
-                .map_err(|e| napi::Error::from_reason(format!("structured_content was not valid JSON: {e}")))?;
+        let mut result = self.built()?.to_call_tool_result();
+        // Drop the raw JSON string immediately after parsing so large structured companions do not sit in memory
+        // alongside the parsed `serde_json::Value` while content blocks are converted.
+        let structured_content = {
+            let raw = result.structured_content.take();
+            serde_json::from_str(raw.as_ref().map_or("null", |j| j.as_str()))
+                .map_err(|e| napi::Error::from_reason(format!("structured_content was not valid JSON: {e}")))?
+        };
         Ok(JsCallToolResult {
             content: result
                 .content
@@ -642,7 +712,7 @@ mod tests {
     use super::*;
 
     fn new_response(name: impl Into<String>) -> JsAgentResponse {
-        JsAgentResponse::new(name.into()).expect("a valid type name")
+        JsAgentResponse::from_name(name.into()).expect("a valid type name")
     }
 
     fn value(t: &str) -> JsToonValue {
@@ -652,7 +722,7 @@ mod tests {
     #[test]
     fn js_agent_response_truncation_hint_reaches_toon_body() {
         let mut r = new_response("t".to_string());
-        r.truncation_hint("full=true".to_string()).expect("fresh builder accepts a hint");
+        r.set_truncation_hint("full=true".to_string()).expect("fresh builder accepts a hint");
         r.add_items(
             vec![vec![JsToonValue { str_val: Some("a".repeat(500)), ..value("str") }]],
             vec!["a".to_string()],
@@ -755,7 +825,7 @@ mod tests {
     fn js_agent_response_hint_and_render_hints_only() {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
-        r.hint("do this".to_string()).unwrap();
+        r.add_hint("do this".to_string()).unwrap();
         assert_eq!(r.render_hints_only().unwrap(), "help[1]: do this");
     }
 
@@ -770,22 +840,22 @@ mod tests {
             None,
         )
         .unwrap();
-        assert_eq!(r.render_for("assistant".to_string()).unwrap(), r.render_text().unwrap());
+        assert_eq!(r.render_for_str("assistant").unwrap(), r.render_text().unwrap());
     }
 
     #[test]
     fn render_for_user_returns_human_content_when_set() {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
-        r.human_content("hi there".to_string()).unwrap();
-        assert_eq!(r.render_for("user".to_string()).unwrap(), "hi there");
+        r.set_human_content("hi there".to_string()).unwrap();
+        assert_eq!(r.render_for_str("user").unwrap(), "hi there");
     }
 
     #[test]
     fn render_for_user_falls_back_when_unset() {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
-        assert_eq!(r.render_for("user".to_string()).unwrap(), r.render_text().unwrap());
+        assert_eq!(r.render_for_str("user").unwrap(), r.render_text().unwrap());
     }
 
     // --- AC-017: with items() populated (not kv_items()) and human_content
@@ -801,8 +871,8 @@ mod tests {
             None,
         )
         .unwrap();
-        let user = r.render_for("user".to_string()).unwrap();
-        let assistant = r.render_for("assistant".to_string()).unwrap();
+        let user = r.render_for_str("user").unwrap();
+        let assistant = r.render_for_str("assistant").unwrap();
         assert_eq!(
             user, assistant,
             "with human_content unset, 'user' must fall back to the same output as 'assistant'"
@@ -814,7 +884,7 @@ mod tests {
     fn render_for_rejects_unknown_audience() {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
-        let err = r.render_for("nonsense".to_string()).expect_err("should reject");
+        let err = r.render_for_str("nonsense").expect_err("should reject");
         assert!(err.reason.contains("nonsense"), "got: {}", err.reason);
     }
 
@@ -823,7 +893,7 @@ mod tests {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
         assert!(!r.has_human_content().unwrap());
-        r.human_content("hi".to_string()).unwrap();
+        r.set_human_content("hi".to_string()).unwrap();
         assert!(r.has_human_content().unwrap());
     }
 
@@ -840,9 +910,9 @@ mod tests {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
         for i in 0..MAX_HINTS {
-            r.hint(format!("hint {i}")).expect("under limit should succeed");
+            r.add_hint(format!("hint {i}")).expect("under limit should succeed");
         }
-        let result = r.hint("one too many".to_string());
+        let result = r.add_hint("one too many".to_string());
         assert!(result.is_err(), "expected error after exceeding MAX_HINTS cumulative hints");
     }
 
@@ -851,9 +921,9 @@ mod tests {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
         for _ in 0..MAX_HINTS {
-            r.recovery_hint("retry".to_string(), None).expect("under limit should succeed");
+            r.add_recovery_hint("retry".to_string(), None).expect("under limit should succeed");
         }
-        let result = r.recovery_hint("retry".to_string(), None);
+        let result = r.add_recovery_hint("retry".to_string(), None);
         assert!(result.is_err(), "expected error after exceeding MAX_HINTS cumulative recovery hints");
     }
 
@@ -868,7 +938,7 @@ mod tests {
         let mut r = new_response("t".to_string());
         let mut accepted = 0;
         let err = loop {
-            match r.hint(big(MAX_STRING_BYTES)) {
+            match r.add_hint(big(MAX_STRING_BYTES)) {
                 Ok(()) => accepted += 1,
                 Err(e) => break e,
             }
@@ -880,18 +950,18 @@ mod tests {
         assert!(err.reason.ends_with(&format!(", maximum {}", input::MAX_HELD_BYTES)), "{}", err.reason);
         let rendered = r.render_text().expect("still usable after the rejected hint");
         assert!(rendered.len() <= input::MAX_HELD_BYTES + 4096, "rendered {} bytes", rendered.len());
-        r.hint(String::new()).expect("an empty hint still fits under the remaining headroom");
+        r.add_hint(String::new()).expect("an empty hint still fits under the remaining headroom");
     }
 
     #[test]
     fn agent_response_recovery_bytes_share_the_budget() {
         let mut r = new_response("t".to_string());
         for _ in 0..20 {
-            r.hint(big(MAX_STRING_BYTES)).expect("20 MiB of hints fit");
+            r.add_hint(big(MAX_STRING_BYTES)).expect("20 MiB of hints fit");
         }
         let mut accepted = 0;
         let err = loop {
-            match r.recovery_hint("retry".to_string(), Some(big(MAX_STRING_BYTES))) {
+            match r.add_recovery_hint("retry".to_string(), Some(big(MAX_STRING_BYTES))) {
                 Ok(()) => accepted += 1,
                 Err(e) => break e,
             }
@@ -904,15 +974,15 @@ mod tests {
     #[test]
     fn agent_response_human_content_is_capped() {
         let mut r = new_response("t".to_string());
-        let err = r.human_content(big(MAX_STRING_BYTES + 1)).expect_err("over 1 MiB");
+        let err = r.set_human_content(big(MAX_STRING_BYTES + 1)).expect_err("over 1 MiB");
         assert_eq!(
             err.reason,
             format!("humanContent byte length {} exceeds maximum of {MAX_STRING_BYTES}", MAX_STRING_BYTES + 1)
         );
         assert!(!r.has_human_content().expect("usable"), "the builder is unchanged on error");
-        r.human_content(big(MAX_STRING_BYTES)).expect("exactly 1 MiB is accepted");
-        r.human_content("short".to_string()).expect("replacing returns the old bytes to the footprint");
-        assert_eq!(r.render_for("user".to_string()).expect("renders"), "short");
+        r.set_human_content(big(MAX_STRING_BYTES)).expect("exactly 1 MiB is accepted");
+        r.set_human_content("short".to_string()).expect("replacing returns the old bytes to the footprint");
+        assert_eq!(r.render_for_str("user").expect("renders"), "short");
     }
 
     #[test]
@@ -934,9 +1004,9 @@ mod tests {
         assert!(err.reason.starts_with("response would hold "), "{}", err.reason);
         r.add_kv_items(kv(1), None).expect("1 more MiB fits");
         // A replaced slot gives its old bytes back.
-        r.truncation_hint("a".repeat(2000)).expect("fits");
+        r.set_truncation_hint("a".repeat(2000)).expect("fits");
         let after_first = r.tracker.footprint().held_bytes;
-        r.truncation_hint("b".to_string()).expect("replacing returns the old bytes");
+        r.set_truncation_hint("b".to_string()).expect("replacing returns the old bytes");
         assert!(r.tracker.footprint().held_bytes < after_first);
     }
 
@@ -1003,12 +1073,12 @@ mod tests {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
         for i in 0..MAX_HINTS {
-            r.hint(format!("h{i}")).expect("hint calls under MAX_HINTS must all succeed");
+            r.add_hint(format!("h{i}")).expect("hint calls under MAX_HINTS must all succeed");
         }
         // hint_count is now exhausted; recovery_count must be a separate counter,
         // still at 0, so this call must succeed rather than failing on account
         // of hint()'s exhausted cap.
-        r.recovery_hint("retry".to_string(), None)
+        r.add_recovery_hint("retry".to_string(), None)
             .expect("recovery_hint must succeed after hint()'s cap is exhausted — the two counters are independent");
     }
 
@@ -1051,7 +1121,7 @@ mod tests {
     fn js_agent_response_to_call_tool_result_includes_user_block_with_correct_annotations() {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
-        r.human_content("friendly summary".to_string()).unwrap();
+        r.set_human_content("friendly summary".to_string()).unwrap();
         let result = r.to_call_tool_result().unwrap();
         assert_eq!(result.content.len(), 2);
         assert_eq!(result.content[1].content_type, "text");
@@ -1062,7 +1132,7 @@ mod tests {
     fn js_agent_response_human_content_adds_user_audience_block() {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
-        r.human_content("friendly summary".to_string()).unwrap();
+        r.set_human_content("friendly summary".to_string()).unwrap();
         let result = r.to_call_tool_result().unwrap();
         assert_eq!(result.content.len(), 2);
         assert_eq!(result.content[1].text, "friendly summary");
@@ -1081,7 +1151,7 @@ mod tests {
             None,
         )
         .unwrap();
-        r.hint("h".to_string()).unwrap();
+        r.add_hint("h".to_string()).unwrap();
 
         let json = r.render_json().expect("render_json must succeed");
         assert!(json.starts_with('{'), "got: {json}");
@@ -1106,7 +1176,7 @@ mod tests {
                 None,
             )
             .unwrap();
-        r_no_reason.recovery_hint("retry".to_string(), None).unwrap();
+        r_no_reason.add_recovery_hint("retry".to_string(), None).unwrap();
         let out_no_reason = r_no_reason.render_text().unwrap();
         assert!(out_no_reason.contains("retry"), "got: {out_no_reason}");
 
@@ -1118,7 +1188,7 @@ mod tests {
                 None,
             )
             .unwrap();
-        r_with_reason.recovery_hint("retry".to_string(), Some("r".to_string())).unwrap();
+        r_with_reason.add_recovery_hint("retry".to_string(), Some("r".to_string())).unwrap();
         let out_with_reason = r_with_reason.render_text().unwrap();
         assert!(out_with_reason.contains("retry"), "got: {out_with_reason}");
         assert!(out_with_reason.contains('r'), "got: {out_with_reason}");

@@ -16,8 +16,8 @@ mod escape;
 pub(crate) mod render;
 pub(crate) mod table;
 
-pub(crate) use escape::push_f64;
 pub use escape::{escape_key, escape_value, escape_value_quoted};
+pub(crate) use escape::{push_escaped_key, push_escaped_quoted, push_escaped_value, push_f64};
 pub use render::{ToonDocument, Value};
 
 /// Every root key michi writes itself, the one list each writer and the response's collision check share. No caller
@@ -311,16 +311,22 @@ fn json_value_to_toon_value(v: Option<&serde_json::Value>) -> Value {
 ///
 /// # Errors
 ///
-/// Returns [`ToonError::InvalidItem`] if an item fails to serialize or does
-/// not produce a JSON object (struct or map required). Returns
-/// [`ToonError::InvalidTypeName`] if `type_name` is a reserved root key
-/// (see the variant). Returns [`ToonError::TooManyFields`] if the items' keys add up to more than
-/// [`MAX_FIELDS`] distinct names, or [`ToonError::TooManyCells`] if `items.len()` times that header width is past
-/// [`MAX_CELLS`]; both are checked before any row is built.
+/// Returns [`ToonError::InvalidTypeName`] immediately if `type_name` is a reserved root key (see the variant).
+/// Returns [`ToonError::TooManyCells`] if `items.len()` times the header width (at least one cell per row) passes
+/// [`MAX_CELLS`], [`ToonError::TooManyFields`] if the items' keys add up to more than [`MAX_FIELDS`] distinct names,
+/// or [`ToonError::InvalidItem`] if an item fails to serialize or does not produce a JSON object (struct or map
+/// required). Shape limits are checked as keys accumulate so sparse wide item sets bail early before any row is
+/// materialized.
 #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
 #[cfg(feature = "serde")]
 pub fn list<T: serde::Serialize>(type_name: impl Into<String>, items: &[T]) -> Result<String, ToonError> {
     let type_name = type_name.into();
+    if is_reserved_root_key(&type_name) {
+        return Err(ToonError::InvalidTypeName { name: type_name });
+    }
+    if cell_count(items.len(), 0) > MAX_CELLS {
+        return Err(ToonError::TooManyCells { rows: items.len(), fields: 0, max: MAX_CELLS });
+    }
     let mut fields: Vec<String> = Vec::new();
     #[allow(clippy::disallowed_types, reason = "internal key-to-column lookup, never rendered")]
     let mut column: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
@@ -348,24 +354,24 @@ pub fn list<T: serde::Serialize>(type_name: impl Into<String>, items: &[T]) -> R
             let col = match column.get(key) {
                 Some(&col) => col,
                 None => {
-                    column.insert(key.clone(), fields.len());
+                    let col = fields.len();
+                    if col + 1 > MAX_FIELDS {
+                        return Err(ToonError::TooManyFields { count: col + 1, max: MAX_FIELDS });
+                    }
+                    column.insert(key.clone(), col);
                     fields.push(key.clone());
-                    fields.len() - 1
+                    col
                 }
             };
             cells.push((col, json_value_to_toon_value(Some(value))));
         }
+        if cell_count(row_index + 1, fields.len()) > MAX_CELLS {
+            return Err(ToonError::TooManyCells { rows: items.len(), fields: fields.len(), max: MAX_CELLS });
+        }
         sparse.push(cells);
     }
-    // Check the shape before padding rows: a sparse item set whose key union is wide would otherwise expand into
-    // rows × fields cells here, before validate() could reject it.
-    if !is_reserved_root_key(&type_name) {
-        if fields.len() > MAX_FIELDS {
-            return Err(ToonError::TooManyFields { count: fields.len(), max: MAX_FIELDS });
-        }
-        if cell_count(sparse.len(), fields.len()) > MAX_CELLS {
-            return Err(ToonError::TooManyCells { rows: sparse.len(), fields: fields.len(), max: MAX_CELLS });
-        }
+    if cell_count(sparse.len(), fields.len()) > MAX_CELLS {
+        return Err(ToonError::TooManyCells { rows: sparse.len(), fields: fields.len(), max: MAX_CELLS });
     }
     let rows: Vec<Vec<Value>> = sparse
         .into_iter()
@@ -706,15 +712,9 @@ mod list_tests {
     }
 
     #[test]
-    fn ac029_serialization_failure_takes_precedence_over_type_name_violation() {
+    fn reserved_type_name_is_rejected_before_serializing_items() {
         let result = list("help", &[serde_json::json!({"a": 1}), serde_json::json!(7)]);
-        assert_eq!(
-            result,
-            Err(ToonError::InvalidItem {
-                row_index: 1,
-                reason: "item is not a JSON object (struct or map required)".to_string()
-            })
-        );
+        assert_eq!(result, Err(ToonError::InvalidTypeName { name: "help".to_string() }));
     }
 
     struct FailsToSerialize;
@@ -785,8 +785,8 @@ mod list_tests {
 
     #[test]
     fn list_rejects_sparse_items_whose_header_times_rows_exceeds_max_cells() {
-        // 2000 items each with one distinct key: only 2000 values, but the union header makes a 2000 x 1000 table.
-        // Rejected before any row is materialized (the 10k x 10k case allocated 2.84 GiB).
+        // 2000 items with 1000 distinct keys: bails inside the loop once (row_index + 1) * fields > MAX_CELLS
+        // (at row 1000) before scanning the remaining items or materializing rows.
         let items: Vec<serde_json::Value> =
             (0..2_000).map(|i| serde_json::json!({ format!("k{}", i % 1_000): 1 })).collect();
         assert_eq!(list("t", &items), Err(ToonError::TooManyCells { rows: 2_000, fields: 1_000, max: MAX_CELLS }));
@@ -806,6 +806,33 @@ mod list_tests {
         let items: Vec<serde_json::Value> =
             (0..=MAX_FIELDS).map(|i| serde_json::json!({ format!("k{i}"): 1 })).collect();
         assert_eq!(list("help", &items), Err(ToonError::InvalidTypeName { name: "help".to_string() }));
+
+        // Sparse items whose key union times rows would exceed MAX_CELLS (2_000 x 1_000 = 2_000_000) must also fail
+        // immediately with InvalidTypeName instead of materializing a giant dense matrix first.
+        let sparse: Vec<serde_json::Value> =
+            (0..2_000).map(|i| serde_json::json!({ format!("k{}", i % 1_000): 1 })).collect();
+        assert_eq!(list("help", &sparse), Err(ToonError::InvalidTypeName { name: "help".to_string() }));
+    }
+
+    #[test]
+    fn list_bails_early_in_loop_before_serializing_trailing_items() {
+        // Item 1,001 would fail serialization if reached; because 1,001 rows x 1,000 fields already exceeds MAX_CELLS
+        // at row 1,000, list() bails early without touching item 1,001.
+        enum RowOrFail {
+            Key(usize),
+            Fail,
+        }
+        impl serde::Serialize for RowOrFail {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                match self {
+                    Self::Key(i) => serde_json::json!({ format!("k{}", i % 1_000): 1 }).serialize(serializer),
+                    Self::Fail => Err(serde::ser::Error::custom("should not be reached")),
+                }
+            }
+        }
+        let mut items: Vec<RowOrFail> = (0..1_001).map(RowOrFail::Key).collect();
+        items.push(RowOrFail::Fail);
+        assert_eq!(list("t", &items), Err(ToonError::TooManyCells { rows: 1_002, fields: 1_000, max: MAX_CELLS }));
     }
 
     #[test]

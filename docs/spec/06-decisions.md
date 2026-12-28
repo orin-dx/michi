@@ -918,3 +918,17 @@ NAPI had accumulated three parallel size models (`input::Budget`, `HeldBytes`/`C
 - **One acceptance rule in NAPI.** `napi/input.rs` keeps its per-call conversion guards (count caps, per-string caps, 16 MiB conversion byte budget). `JsAgentResponse` deletes `HeldBytes`, `Charge` and `napi/cost.rs`, speculatively updates its `FootprintTracker` on each mutation, and accepts iff `held_bytes <= 32 MiB` (`response would hold N bytes, maximum 33554432`) and `max_string_bytes() <= 256 MiB` (`response would render up to N bytes, maximum 268435456`, half of V8's `2^29 - 24` string limit). Rejected mutations leave the builder unchanged without cloning the response. `renderToon` checks `toon_text_bound <= 256 MiB` (`output would render up to N bytes, maximum 268435456`).
 - **Open gap closed and scaling preserved.** A second cut section activates the `section` column in `truncated`, so a 4 KiB control-character section name over thousands of cut cells is rejected automatically by the render cap. Because `FootprintTracker` is `Copy` and O(1) per `hint`/`recoveryHint`, 10,000 hints on top of a 100,000-row table stay linear instead of O(N×H).
 - **Proof:** property tests in `footprint::tests` assert `actual <= bound` across every render surface and byte-for-byte agreement between `FootprintTracker` and `AgentResponse::footprint()` over arbitrary hostile responses (mutating out the multi-section `section` name repeat fails the test); `fuzz/fuzz_targets/response_render.rs` fuzzes the full `AgentResponse` composer.
+
+### Resolved 2026-12-28 — Encapsulate pre-1.0 newtypes and remove `tokio::time::Instant` from `michi-pipeline`
+
+Closes the representation and third-party API leaks flagged in `05-scope-and-quality.md` before 1.0-alpha:
+
+- **`Hint`, `IdempotencyKey`, and `Sensitive<T>` keep their inner fields private.** `Hint` gains `Eq`, `Hash`, `AsRef<str>`, and `into_inner()`; `IdempotencyKey` gains `Display`, `AsRef<str>`, and `into_inner()`; `Sensitive<T>` gains `new()`, `expose()`, `into_inner()`, and `From<T>`. `compile_fail,E0616` doctests pin field privacy so callers cannot bypass `Sensitive::expose()` or couple to tuple layout.
+- **`michi-pipeline` exposes no `tokio` types in its public API.** `StepContext::deadline()` and `StepContext::attempt_deadline()` (which returned `Option<tokio::time::Instant>`) are replaced by `StepContext::remaining()` and `StepContext::attempt_remaining()`, both returning `Option<Duration>` derived from `tokio::time::Instant::now()` so paused-clock tests keep working. Crate-internal `poll.rs` retains private instant getters.
+
+### Resolved 2026-12-28 — Rename `idempotency` module to `partial_success` and make `RecoveryHint` fields private
+
+Closes two remaining pre-1.0 API-convention items noted in `05-scope-and-quality.md` and `06-decisions.md`:
+
+- **`michi_core::idempotency` is renamed to `michi_core::partial_success`.** The module holds `PartialSuccess`, `CompletedOp`, `FailedOp`, `SkippedOp`, and `DuplicateOpIndex`, while `IdempotencyKey` lives in `resilience` and already-done reports live on `AgentResponse::already_done`. Root re-exports are unchanged.
+- **`RecoveryHint` fields (`tool`, `params`, `reason`) are now private** behind `tool()`, `params()`, and `get_reason()` (following the `get_x()` getter convention where builder `reason()` owns the bare name, with a `compile_fail,E0616` doctest). Unique parameter keys are now enforced by construction, removing the per-render deduplication `HashMap` in `json::push_params`.

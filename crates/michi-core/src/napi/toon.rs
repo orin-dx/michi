@@ -109,22 +109,27 @@ pub struct JsStatusItem {
     /// Component value.
     #[napi(ts_type = "ToonValue")]
     pub value: JsToonValue,
-    /// Health state: `"ok"`, `"degraded: <reason>"`, or `"error: <reason>"`.
+    /// Health state: `"ok"`, `"degraded: <reason>"`, or `"error: <reason>"`; omitted renders `null`.
     pub health: Option<String>,
 }
 
-/// A `health` string as the status table's [`crate::status::Health`].
-fn parse_health(health: Option<&str>) -> napi::Result<crate::status::Health> {
+/// A `health` string as the status table's optional [`crate::status::Health`].
+fn parse_health(health: Option<&str>) -> napi::Result<Option<crate::status::Health>> {
     use crate::status::Health;
     match health {
-        Some("ok") | None => Ok(Health::Ok),
-        Some(h) if h.starts_with("degraded:") => {
-            Ok(Health::Degraded(h.trim_start_matches("degraded:").trim().to_string()))
+        None => Ok(None),
+        Some("ok") => Ok(Some(Health::Ok)),
+        Some(h) => {
+            if let Some(reason) = h.strip_prefix("degraded:") {
+                Ok(Some(Health::Degraded(reason.trim().to_string())))
+            } else if let Some(reason) = h.strip_prefix("error:") {
+                Ok(Some(Health::Error(reason.trim().to_string())))
+            } else {
+                Err(napi::Error::from_reason(format!(
+                    "unknown health value {h:?}: expected \"ok\", \"degraded: <reason>\", or \"error: <reason>\""
+                )))
+            }
         }
-        Some(h) if h.starts_with("error:") => Ok(Health::Error(h.trim_start_matches("error:").trim().to_string())),
-        Some(other) => Err(napi::Error::from_reason(format!(
-            "unknown health value {other:?}: expected \"ok\", \"degraded: <reason>\", or \"error: <reason>\""
-        ))),
     }
 }
 
@@ -137,8 +142,11 @@ pub(super) fn build_status(
     let status_items = items
         .into_iter()
         .map(|i| {
-            let health = parse_health(i.health.as_deref())?;
-            Ok(crate::status::StatusItem::new(i.key, i.value.into_cell()?.into()).health(health))
+            let mut item = crate::status::StatusItem::new(i.key, i.value.into_cell()?.into());
+            if let Some(health) = parse_health(i.health.as_deref())? {
+                item = item.health(health);
+            }
+            Ok(item)
         })
         .collect::<napi::Result<Vec<_>>>()?;
     Ok(crate::status::StatusResponse::new(tool_name, description, status_items))
@@ -306,7 +314,7 @@ mod tests {
         )
         .unwrap()
         .render();
-        assert!(status.contains("lag,1e-7,ok,null"), "status items use the same rule: {status}");
+        assert!(status.contains("lag,1e-7,null,null"), "status items use the same rule: {status}");
     }
 
     #[test]
@@ -340,6 +348,31 @@ mod tests {
             assert!(out.contains("tool:"), "got: {out}");
             assert!(out.ends_with(tail), "got: {out}");
         }
+    }
+
+    #[test]
+    fn render_status_omitted_health_renders_null_and_prefix_strips_once() {
+        let omitted = build_status(
+            "t".into(),
+            "d".into(),
+            vec![JsStatusItem { key: "k".into(), value: str_cell("v"), health: None }],
+        )
+        .unwrap()
+        .render();
+        assert!(omitted.ends_with("\n  k,v,null,null"), "omitted health must render null, got: {omitted}");
+
+        let nested_degraded =
+            build_status("t".into(), "d".into(), status("degraded: degraded: slow")).unwrap().render();
+        assert!(
+            nested_degraded.ends_with("\n  k,v,degraded,\"degraded: slow\""),
+            "degraded prefix must strip once, got: {nested_degraded}"
+        );
+
+        let nested_error = build_status("t".into(), "d".into(), status("error: error: boom")).unwrap().render();
+        assert!(
+            nested_error.ends_with("\n  k,v,error,\"error: boom\""),
+            "error prefix must strip once, got: {nested_error}"
+        );
     }
 
     #[test]

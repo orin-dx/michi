@@ -9,9 +9,9 @@ pub use audience::Audience;
 pub use budget::BudgetSummary;
 pub use error::{DomainError, ErrorClass, ErrorCode, Sensitive, MAY_HAVE_TAKEN_EFFECT_HINT};
 pub use hints::{append_hints, render_hints, Hint};
-pub use idempotency::{CompletedOp, DuplicateOpIndex, FailedOp, PartialSuccess, SkippedOp};
 pub use kv::{render_kv, KvError, KvItem, KvValue};
 pub use mcp::{CallToolResult, ContentBlock, JsonObject, StructuredContentError};
+pub use partial_success::{CompletedOp, DuplicateOpIndex, FailedOp, PartialSuccess, SkippedOp};
 pub use provenance::{ProvenanceBlock, ProvenanceEntry};
 pub use recovery::{append_recovery, render_recovery, RecoveryHint};
 pub use response::{AgentResponse, OutputFormat};
@@ -138,7 +138,7 @@ pub fn list<T: serde::Serialize>(
 
 Items are serialized to JSON text and read back (so an `f32` field keeps its own shortest digits, `0.1` rather than `0.10000000149011612`) and must produce JSON objects (structs or maps). Non-object items and a reserved `type_name` (the same list `validate` rejects) return `Err(ToonError)`, and so does a key union wider than `MAX_FIELDS` or an `items.len() × fields` table larger than `MAX_CELLS` (checked before any row is built). A key missing from some items renders as `null` in those rows; nested arrays/objects become their compact JSON text, quoted.
 
-## Response Compositor (`error`, `response`, `idempotency`)
+## Response Compositor (`error`, `response`, `partial_success`)
 
 ### `DomainError`
 
@@ -213,7 +213,12 @@ pub const MAY_HAVE_TAKEN_EFFECT_HINT: &str =
     "the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent";
 
 /// Omits its content from Debug and Display (both print "<redacted>").
-pub struct Sensitive<T>(pub T);
+pub struct Sensitive<T>(/* private */); // also From<T>, Debug/Display -> "<redacted>"
+impl<T> Sensitive<T> {
+    pub const fn new(value: T) -> Self;
+    pub const fn expose(&self) -> &T;
+    pub fn into_inner(self) -> T;
+}
 ```
 
 - `render(OutputFormat::Text)` outputs a TOON 4.4 document: `error: <code>`, `message: …` (quoted per §7.2), `causes[N]: …` when there are causes, `exit_code: 1`, then `help[N]: …` and `recovery[1]{tool,params,reason}:` when set. See [02-toon-format.md](02-toon-format.md#agent-facing-blocks).
@@ -307,7 +312,7 @@ impl AgentResponse {
 
 There is no `render_json()` on any type: JSON is `render(OutputFormat::Json)`, and only `AgentResponse` writes it.
 
-A response keeps its body in one place, an ordered `Vec<Section>`. `items()` and `kv_items()` are shorthand that append a section named for the response's type, so mixing them renders every body in call order. Because a section is a root key of the document, the shorthand serves one list (and one KV block) per response: a second `items()` call repeats the key and renders the `toon_validation_failed` error, never invalid TOON. For several lists use `section(Section::toon(distinct_name, ..))`. There is no response-level `total_count`: a total belongs to the section it counts, set with `Section::total_count`. `is_error()` validates without rendering. Hints and recovery are appended to the rendered body in place. `render(OutputFormat::Json)` is `{"body":…,"error":{…},"sections":[…],"hints":[…],"recovery":[…],"isError":bool}`, the same object `to_call_tool_result()` puts in `structured_content`; `error` appears when one was set or the response failed validation (see "A validation failure" below), `sections` once the response has a section.
+A response keeps its body in one place, an ordered `Vec<Section>`. `items()` and `kv_items()` are shorthand that append a section named for the response's type, so mixing them renders every body in call order. Because a section is a root key of the document, the shorthand serves one list (and one KV block) per response: a second `items()` call repeats the key and renders the `toon_validation_failed` error, never invalid TOON. For several lists use `section(Section::toon(distinct_name, ..))`. When `items()`, `status()` or `already_done()` takes the type name that an earlier `kv_items()` section holds, that section moves to `{name}_kv` (then `{name}_kv_2`, …), and the KV labels `status()` and `already_done()` fix are not checked for duplicates, so `new("status").status(s)` composes with the shorthand in any order. There is no response-level `total_count`: a total belongs to the section it counts, set with `Section::total_count`. `is_error()` validates without rendering. Hints and recovery are appended to the rendered body in place. `render(OutputFormat::Json)` is `{"body":…,"error":{…},"sections":[…],"hints":[…],"recovery":[…],"isError":bool}`, the same object `to_call_tool_result()` puts in `structured_content`; `error` appears when one was set or the response failed validation (see "A validation failure" below), `sections` once the response has a section.
 
 #### Outcomes compose into one response
 
@@ -408,7 +413,7 @@ Text order: the sections in call order, `budget:`, `provenance:`, `help[]`, `rec
 ### Idempotency
 
 ```rust
-// In michi_core::idempotency (also at the root: PartialSuccess, CompletedOp, SkippedOp, FailedOp, DuplicateOpIndex)
+// In michi_core::partial_success (also at the root: PartialSuccess, CompletedOp, SkippedOp, FailedOp, DuplicateOpIndex)
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompletedOp {
@@ -476,10 +481,11 @@ impl FailedOp {
 
 // In michi_core::resilience (also at michi_core::IdempotencyKey). An operation your store says already ran is reported
 // with AgentResponse::already_done(operation, summary).
-pub struct IdempotencyKey(pub String); // also From<String>, From<&str>
+pub struct IdempotencyKey(/* private */); // also From<String>, From<&str>, AsRef<str>, Display, Eq, Hash
 impl IdempotencyKey {
     pub fn new(s: impl Into<String>) -> Self;
     pub fn as_str(&self) -> &str;
+    pub fn into_inner(self) -> String;
     /// "{operation}:{FNV-1a 64 of data, 16 lowercase hex digits}"
     pub fn from_hash(operation: &str, data: &[u8]) -> Self;
 }
@@ -504,21 +510,25 @@ pub enum KvError { ReservedKey { key: String }, DuplicateKey { key: String } }
 pub fn render_kv(items: &[KvItem]) -> Result<String, KvError>;
 
 // michi_core::hints
-pub struct Hint(pub String); // also From<&str>, From<String>, Display
+pub struct Hint(/* private */); // also From<&str>, From<String>, AsRef<str>, Display, Eq, Hash
 impl Hint {
     pub fn new(s: impl Into<String>) -> Self;
     pub fn as_str(&self) -> &str;
+    pub fn into_inner(self) -> String;
 }
 pub fn render_hints(hints: &[Hint]) -> String;               // help[N]: h1,h2
 pub fn append_hints(out: &mut String, hints: &[Hint]);
 
 // michi_core::recovery
 #[non_exhaustive]
-pub struct RecoveryHint { pub tool: String, pub params: Vec<(String, KvValue)>, pub reason: Option<String> }
+pub struct RecoveryHint { /* private: tool, params, reason */ }
 impl RecoveryHint {
     pub fn new(tool: impl Into<String>) -> Self;
     pub fn param(self, key: impl Into<String>, value: KvValue) -> Self;
     pub fn reason(self, reason: impl Into<String>) -> Self;
+    pub fn tool(&self) -> &str;
+    pub fn params(&self) -> &[(String, KvValue)];
+    pub fn get_reason(&self) -> Option<&str>;
 }
 pub fn render_recovery(hints: &[RecoveryHint]) -> String;    // recovery[N]{tool,params,reason}:
 pub fn append_recovery(out: &mut String, hints: &[RecoveryHint]);

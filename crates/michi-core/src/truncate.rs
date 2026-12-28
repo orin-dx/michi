@@ -76,14 +76,34 @@ impl Truncated {
 /// stays valid UTF-8.
 #[must_use]
 pub fn truncate(content: &str, max_chars: usize) -> Truncated {
-    let chars = content.chars().count();
+    if content.is_ascii() {
+        let len = content.len();
+        if len <= max_chars {
+            return Truncated { content: content.to_string(), original_chars: len, removed: 0 };
+        }
+        let kept = max_chars.saturating_sub(1);
+        let mut out = String::with_capacity(kept + if max_chars > 0 { ELLIPSIS.len_utf8() } else { 0 });
+        out.push_str(&content[..kept]);
+        if max_chars > 0 {
+            out.push(ELLIPSIS);
+        }
+        return Truncated { content: out, original_chars: len, removed: len - kept };
+    }
+
+    let kept = max_chars.saturating_sub(1);
+    let mut byte_end = content.len();
+    let mut chars = 0usize;
+    for (i, _) in content.char_indices() {
+        if chars == kept {
+            byte_end = i;
+        }
+        chars += 1;
+    }
     if chars <= max_chars {
         return Truncated { content: content.to_string(), original_chars: chars, removed: 0 };
     }
 
-    let kept = max_chars.saturating_sub(1);
-    let byte_end = content.char_indices().nth(kept).map_or(content.len(), |(i, _)| i);
-    let mut out = String::with_capacity(byte_end + ELLIPSIS.len_utf8());
+    let mut out = String::with_capacity(byte_end + if max_chars > 0 { ELLIPSIS.len_utf8() } else { 0 });
     out.push_str(&content[..byte_end]);
     if max_chars > 0 {
         out.push(ELLIPSIS);

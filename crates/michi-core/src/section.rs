@@ -26,6 +26,20 @@ pub struct Section {
     name: String,
     body: SectionBody,
     total_count: Option<usize>,
+    /// Who chose `name`. A sugar label can be renamed when a later block claims the response's type name; a library
+    /// label is fixed by michi (`status`, `already_done`), so it is left out of the section-name uniqueness check.
+    label: Label,
+}
+
+/// Who chose a [`Section`]'s name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Label {
+    /// The caller, through a public constructor.
+    Caller,
+    /// `AgentResponse::kv_items` sugar: the type name or a `{name}_kv_N` label it picked.
+    Sugar,
+    /// michi itself, for the KV head of a composed report. The caller cannot rename it.
+    Library,
 }
 
 /// What a [`Section`] holds.
@@ -80,8 +94,28 @@ impl Section {
         Self::with(name, SectionBody::Text { text: body.into(), count })
     }
 
+    /// A key-value section created by `AgentResponse::kv_items` sugar.
+    pub(crate) fn kv_auto(name: impl Into<String>, items: Vec<KvItem>) -> Self {
+        Self { name: name.into(), body: SectionBody::Kv(items), total_count: None, label: Label::Sugar }
+    }
+
+    /// A key-value section whose name michi fixes: the head of a composed status or already-done report.
+    pub(crate) fn kv_library(name: impl Into<String>, items: Vec<KvItem>) -> Self {
+        Self { name: name.into(), body: SectionBody::Kv(items), total_count: None, label: Label::Library }
+    }
+
+    /// True for a [`kv_library`](Self::kv_library) section: its name is michi's, so two of them, or one beside a
+    /// caller's section of that name, are not a naming conflict the caller could fix.
+    pub(crate) fn has_library_label(&self) -> bool {
+        self.label == Label::Library
+    }
+
+    pub(crate) fn rename(&mut self, name: String) {
+        self.name = name;
+    }
+
     fn with(name: impl Into<String>, body: SectionBody) -> Self {
-        Self { name: name.into(), body, total_count: None }
+        Self { name: name.into(), body, total_count: None, label: Label::Caller }
     }
 
     /// Record how many items existed before a cut. `Some(n)` with `n` greater than [`count`](Self::count) renders

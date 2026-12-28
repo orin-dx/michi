@@ -122,18 +122,27 @@ where
 {
     async fn poll(&self, ctx: &StepContext) -> Result<(), ExecutionError> {
         let started = Instant::now();
-        let bound = ctx.attempt_deadline().or(ctx.deadline());
+        let bound = ctx.attempt_deadline_instant().or_else(|| ctx.deadline_instant());
         let token = ctx.cancellation();
         let mut checks = 0usize;
         loop {
-            let limit = match bound {
-                Some(end) => ctx.attempt_timeout().min(end.saturating_duration_since(Instant::now())),
-                None => ctx.attempt_timeout(),
+            let now = Instant::now();
+            let own = now.checked_add(ctx.attempt_timeout());
+            let check_deadline = match (own, bound) {
+                (Some(own), Some(end)) => Some(own.min(end)),
+                (own, bound) => own.or(bound),
             };
+            let limit = check_deadline.map_or_else(|| ctx.attempt_timeout(), |d| d.saturating_duration_since(now));
             let answer = tokio::select! {
                 biased;
                 () = token.cancelled() => return Err(ExecutionError::Cancelled),
-                answer = tokio::time::timeout(limit, (self.check)(ctx.clone())) => answer,
+                answer = async {
+                    let fut = (self.check)(ctx.clone());
+                    match check_deadline {
+                        Some(deadline) => tokio::time::timeout_at(deadline, fut).await,
+                        None => Ok(fut.await),
+                    }
+                } => answer,
             };
             checks = checks.saturating_add(1);
             let last = match answer {

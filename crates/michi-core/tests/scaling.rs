@@ -430,3 +430,21 @@ fn redact_common_shapes_is_linear_in_urls() {
         }
     });
 }
+
+/// Each `kv_items()` call picks a free label; finding it must not rescan every section (review finding on PR #167:
+/// 40k calls took 30 s when each call scanned).
+#[test]
+fn repeated_kv_items_calls_are_linear() {
+    assert_linear(
+        "kv_items calls",
+        2_000,
+        |n| n,
+        |&n| {
+            let mut r = michi_core::AgentResponse::new("t");
+            for _ in 0..n {
+                r = r.kv_items(Vec::new());
+            }
+            black_box(r);
+        },
+    );
+}
