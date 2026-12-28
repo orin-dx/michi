@@ -1,0 +1,81 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ2BX3XCFFA50XXN8J632ZG",
+  "session_id": "074304a7-707c-41e0-aae2-6e4e0fb42293",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T19:34:54.226738Z",
+  "branch": "docs/user-focused-overhaul",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "PRINCIPLES.md",
+    "README.md",
+    "crates/michi-core/Cargo.toml",
+    "crates/michi-core/README.md",
+    "docs/00-overview.md",
+    "docs/01-spec.md",
+    "docs/README.md",
+    "docs/guides/errors-and-redaction.md",
+    "docs/guides/features-and-upgrading.md",
+    "docs/guides/mcp-tools.md",
+    "docs/guides/resumable-pipelines.md",
+    "docs/projects/01-mvp.md",
+    "docs/spec/01-overview-and-setup.md",
+    "docs/spec/03-rust-api.md",
+    "docs/spec/05-scope-and-quality.md",
+    "docs/spec/07-wisp-and-monokl-envelope.md",
+    "docs/spec/10-pipeline-effects.md",
+    "docs/spec/README.md",
+    "docs/superpowers/archive/2026-08-04-edge-case-fixes.md",
+    "docs/superpowers/plans/2026-07-03-michi-core.md",
+    "docs/superpowers/plans/2026-07-08-spec-parity.md",
+    "docs/superpowers/plans/2026-07-15-mcp-integration.md",
+    "docs/superpowers/plans/2026-07-17-mcp-conformance-remediation.md",
+    "docs/superpowers/plans/2026-07-22-render-for-audience.md",
+    "docs/superpowers/plans/2026-07-24-moon-proto-crate-boundaries.md",
+    "docs/superpowers/specs/2026-07-03-michi-design.md",
+    "docs/superpowers/specs/2026-07-09-mcp-integration-design.md",
+    "docs/superpowers/specs/2026-07-22-cli-agent-render-for.md",
+    "docs/superpowers/specs/2026-08-04-edge-case-architecture.md",
+    "packages/michi-node/README.md",
+    "scripts/check-api-docs.py"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "5cd2f5f99d85",
+  "previous_checkpoint_id": "01MAZ2A349ZZV8NGH68XD74JS7",
+  "checkpoint_transcript_start": 1110,
+  "transcript_lines_at_start": 1110,
+  "token_usage": {
+    "input_tokens": 13065,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 913921,
+    "output_tokens": 2146,
+    "api_call_count": 5
+  },
+  "session_token_usage": {
+    "input_tokens": 5237199,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 109070307,
+    "output_tokens": 354116,
+    "api_call_count": 389
+  },
+  "redaction": {
+    "replacements": 32,
+    "layers": {
+      "betterleaks": 9,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 22,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 17
+  }
+}
