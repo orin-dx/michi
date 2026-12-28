@@ -95,20 +95,7 @@ fn domain_errors() -> Vec<DomainError> {
 #[test]
 fn domain_error_schema_matches_render_json() {
     let root = serde_json::to_value(schemars::schema_for!(DomainError)).expect("schema serializes");
-    let codes: Vec<&str> = [
-        ErrorCode::InvalidInput,
-        ErrorCode::NotFound,
-        ErrorCode::Unauthorized,
-        ErrorCode::Forbidden,
-        ErrorCode::Conflict,
-        ErrorCode::RateLimited,
-        ErrorCode::Unavailable,
-        ErrorCode::Timeout,
-        ErrorCode::ExternalFailure,
-    ]
-    .iter()
-    .map(ErrorCode::label)
-    .collect();
+    let codes: Vec<&str> = ErrorCode::ALL.iter().map(ErrorCode::label).collect();
     let fields_schema = resolve(&root, &resolve(&root, &root)["properties"]["error"]);
     let error_schema = resolve(&root, &fields_schema["properties"]["code"]);
     // Documented variants become a `oneOf` of `const` values; undocumented ones would be a plain `enum`.
@@ -279,8 +266,10 @@ fn variant<'a>(root: &'a serde_json::Value, name: &str) -> &'a serde_json::Value
         .unwrap_or_else(|| panic!("no variant {name} in {root:#}"))
 }
 
-/// One integer position: its schema, the bounds serde enforces, and a probe that deserializes a number there.
+/// One integer position: the root schema it lives in (its `$ref`s resolve against that root's `$defs`), its schema,
+/// the bounds serde enforces, and a probe that deserializes a number there.
 struct IntCase<'a> {
+    root: &'a serde_json::Value,
     schema: &'a serde_json::Value,
     min: &'static str,
     max: &'static str,
@@ -311,6 +300,7 @@ fn integer_schemas_carry_the_bounds_serde_enforces() {
     let (i64_below, i64_above) = ("-9223372036854775809", "9223372036854775808");
     let cases = [
         IntCase {
+            root: &kv,
             schema: variant(&kv, "Int"),
             min: i64_min,
             max: i64_max,
@@ -319,6 +309,7 @@ fn integer_schemas_carry_the_bounds_serde_enforces() {
             accepts: |n| serde_json::from_str::<KvValue>(&format!(r#"{{"Int":{n}}}"#)).is_ok(),
         },
         IntCase {
+            root: &kv,
             schema: &variant(&kv, "Float")["prefixItems"][1],
             min: "0",
             max: "255",
@@ -327,6 +318,7 @@ fn integer_schemas_carry_the_bounds_serde_enforces() {
             accepts: |n| serde_json::from_str::<KvValue>(&format!(r#"{{"Float":[1.5,{n}]}}"#)).is_ok(),
         },
         IntCase {
+            root: &value,
             schema: variant(&value, "Int"),
             min: i64_min,
             max: i64_max,
@@ -335,6 +327,7 @@ fn integer_schemas_carry_the_bounds_serde_enforces() {
             accepts: |n| serde_json::from_str::<michi_core::toon::Value>(&format!(r#"{{"Int":{n}}}"#)).is_ok(),
         },
         IntCase {
+            root: &value,
             schema: variant(&value, "UInt"),
             min: "0",
             max: "18446744073709551615",
@@ -344,7 +337,7 @@ fn integer_schemas_carry_the_bounds_serde_enforces() {
         },
     ];
     for c in cases {
-        let schema = resolve(&kv, c.schema);
+        let schema = resolve(c.root, c.schema);
         for n in [c.min, c.max, c.below, c.above] {
             assert_eq!(bounds_admit(schema, n), (c.accepts)(n), "schema and serde disagree on {n}: {schema}");
         }
@@ -502,4 +495,269 @@ fn agent_response_output_schema_matches_render_json() {
             }
         }
     }
+}
+
+// Real JSON Schema 2020-12 validation. The structural checks above compare keys by hand; these run every published
+// schema through a validator, so `type`, `const`, `oneOf`, `required`, integer bounds and `$ref`s are all enforced the
+// way an MCP client would enforce them.
+
+/// `T`'s published schema, checked against the 2020-12 meta-schema and compiled into a validator.
+fn validator<T: schemars::JsonSchema>() -> jsonschema::Validator {
+    let schema = serde_json::to_value(schemars::schema_for!(T)).expect("schema serializes");
+    let name = std::any::type_name::<T>();
+    if let Err(e) = jsonschema::draft202012::meta::validate(&schema) {
+        panic!("{name}: schema is not valid JSON Schema 2020-12: {e}\n{schema:#}");
+    }
+    jsonschema::draft202012::new(&schema).unwrap_or_else(|e| panic!("{name}: schema does not compile: {e}"))
+}
+
+#[track_caller]
+fn assert_valid(v: &jsonschema::Validator, instance: &serde_json::Value) {
+    let errors: Vec<String> = v.iter_errors(instance).map(|e| e.to_string()).collect();
+    assert!(errors.is_empty(), "schema rejects the wire form: {errors:#?}\n{instance:#}");
+}
+
+#[track_caller]
+fn assert_invalid(v: &jsonschema::Validator, instance: &serde_json::Value) {
+    assert!(!v.is_valid(instance), "schema accepts a value that is not the wire form: {instance:#}");
+}
+
+fn json<T: serde::Serialize>(value: &T) -> serde_json::Value {
+    serde_json::to_value(value).expect("serializes")
+}
+
+/// Responses covering every top-level block, every section kind and every failure path that still renders JSON.
+fn responses() -> Vec<michi_core::AgentResponse> {
+    use michi_core::kv::KvItem;
+    use michi_core::toon::Value;
+    use michi_core::{
+        AgentResponse, BudgetSummary, CompletedOp, FailedOp, PartialSuccess, ProvenanceBlock, Section, SkippedOp,
+        StatusItem, StatusResponse,
+    };
+
+    let full = AgentResponse::new("brief")
+        .error(DomainError::new(ErrorCode::ExternalFailure, "partial").cause("upstream 503"))
+        .section(
+            Section::toon(
+                "symbols",
+                vec!["name".into(), "line".into(), "big".into(), "score".into(), "ok".into(), "none".into()],
+                vec![vec![
+                    Value::from("Foo"),
+                    Value::Int(-12),
+                    Value::UInt(u64::MAX),
+                    Value::Float(f64::NAN),
+                    Value::Bool(true),
+                    Value::Null,
+                ]],
+            )
+            .total_count(Some(40)),
+        )
+        .section(Section::kv(
+            "meta",
+            vec![
+                KvItem::new("k", KvValue::Text("v".into())),
+                KvItem::new("dur", KvValue::Duration(std::time::Duration::from_millis(1500))),
+                KvItem::new("missing", KvValue::Missing),
+                KvItem::new("nan", KvValue::Float(f64::NAN, 2)),
+                KvItem::new("on", KvValue::Bool(false)),
+            ],
+        ))
+        .section(Section::text("summary", "all good"))
+        .budget(BudgetSummary::new().tokens_used(812).max_tokens(1000).bytes_used(3).max_bytes(9).max_items(2))
+        .provenance(ProvenanceBlock::new().entry("analyzer", "ra").fingerprint("abc123"))
+        .hint("narrow query")
+        .recovery_hint(RecoveryHint::new("search").param("limit", KvValue::Int(5)).reason("smaller page"));
+    let partial = PartialSuccess::try_new(
+        vec![CompletedOp::new(0, "a")],
+        vec![FailedOp::new(1, "b", "boom").recovery(RecoveryHint::new("retry_b"))],
+        vec![SkippedOp::new(2, "c").reason("after b")],
+    )
+    .expect("distinct op indices");
+    vec![
+        AgentResponse::new("items"),
+        full,
+        AgentResponse::new("t").items(vec![vec![Value::from("x"), Value::Int(1)]], &["name", "n"]),
+        AgentResponse::new("t").kv_items(vec![KvItem::new("a", KvValue::Int(1))]),
+        AgentResponse::new("t").status(StatusResponse::new(
+            "tool",
+            "desc",
+            vec![StatusItem::new("up", KvValue::Bool(true))],
+        )),
+        AgentResponse::new("t").already_done("deploy", "deployed earlier"),
+        AgentResponse::new("t").partial_success("batch", partial),
+        AgentResponse::new("t").truncation_hint("ask for fewer"),
+        // Validation failures still render a JSON document; it must match the schema too.
+        AgentResponse::new("help"),
+        AgentResponse::new("t").kv_items(vec![KvItem::new("a", KvValue::Int(1)), KvItem::new("a", KvValue::Int(2))]),
+        AgentResponse::new("t").section(Section::toon("error", vec!["a".into()], vec![vec![Value::from("x")]])),
+    ]
+}
+
+#[test]
+fn agent_response_json_and_call_tool_result_validate_against_their_schemas() {
+    let response_schema = validator::<michi_core::AgentResponse>();
+    let result_schema = validator::<CallToolResult>();
+    let block_schema = validator::<ContentBlock>();
+    let audience_schema = validator::<Audience>();
+    for resp in responses() {
+        let rendered: serde_json::Value =
+            serde_json::from_str(&resp.render(michi_core::OutputFormat::Json)).expect("render(Json) is JSON");
+        assert_valid(&response_schema, &rendered);
+
+        let result = resp.to_call_tool_result();
+        let structured: serde_json::Value =
+            serde_json::from_str(result.structured_content.as_ref().expect("structured content").as_str())
+                .expect("structured content is JSON");
+        assert_valid(&response_schema, &structured);
+        let wire = json(&result);
+        assert_valid(&result_schema, &wire);
+        for block in &result.content {
+            assert_valid(&block_schema, &json(block));
+        }
+        for audience in wire["content"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|b| b["annotations"]["audience"].as_array().cloned().unwrap_or_default())
+        {
+            assert_valid(&audience_schema, &audience);
+        }
+    }
+}
+
+#[test]
+fn domain_error_and_recovery_hint_validate_against_their_schemas() {
+    let error_schema = validator::<DomainError>();
+    let hint_schema = validator::<RecoveryHint>();
+    let code_schema = validator::<ErrorCode>();
+    for err in domain_errors() {
+        let rendered: serde_json::Value =
+            serde_json::from_str(&err.render(michi_core::OutputFormat::Json)).expect("render_json is JSON");
+        assert_valid(&error_schema, &rendered);
+        assert_valid(&error_schema, &json(&err));
+        for hint in rendered["recovery"].as_array().expect("recovery is an array") {
+            assert_valid(&hint_schema, hint);
+        }
+    }
+    for code in ErrorCode::ALL {
+        assert_valid(&code_schema, &serde_json::json!(code.label()));
+        let err: serde_json::Value =
+            serde_json::from_str(&DomainError::new(code, "m").render(michi_core::OutputFormat::Json)).expect("JSON");
+        assert_valid(&error_schema, &err);
+    }
+}
+
+#[test]
+fn value_types_validate_against_their_schemas() {
+    use michi_core::toon::Value;
+    use michi_core::{BudgetSummary, Hint, ProvenanceBlock, ProvenanceEntry};
+
+    let kv = validator::<KvValue>();
+    for value in [
+        KvValue::Text("t\n\"q\"".into()),
+        KvValue::Int(i64::MIN),
+        KvValue::Int(i64::MAX),
+        KvValue::Float(0.25, 2),
+        KvValue::Float(f64::NAN, 0),
+        KvValue::Float(f64::INFINITY, 255),
+        KvValue::Bool(true),
+        KvValue::Duration(std::time::Duration::new(u64::MAX, 999_999_999)),
+        KvValue::Missing,
+    ] {
+        assert_valid(&kv, &json(&value));
+    }
+
+    let toon = validator::<Value>();
+    for value in [
+        Value::from("s"),
+        Value::Int(i64::MIN),
+        Value::UInt(u64::MAX),
+        Value::Float(f64::NEG_INFINITY),
+        Value::Float(-0.5),
+        Value::Bool(false),
+        Value::Null,
+    ] {
+        assert_valid(&toon, &json(&value));
+    }
+
+    let budget = validator::<BudgetSummary>();
+    assert_valid(&budget, &json(&BudgetSummary::new()));
+    let all = BudgetSummary::new().max_tokens(1).max_bytes(2).max_items(3).tokens_used(4).bytes_used(u64::MAX);
+    assert_valid(&budget, &json(&all.truncated(true)));
+
+    let provenance = validator::<ProvenanceBlock>();
+    assert_valid(&provenance, &json(&ProvenanceBlock::new()));
+    assert_valid(&provenance, &json(&ProvenanceBlock::new().entry("a", "1").entry("b", "2").fingerprint("f")));
+    assert_valid(&validator::<ProvenanceEntry>(), &json(&ProvenanceEntry::new("a", "1")));
+
+    assert_valid(&validator::<Hint>(), &json(&Hint::new("try again")));
+    let audience = validator::<Audience>();
+    for a in [Audience::Assistant, Audience::User] {
+        assert_valid(&audience, &json(&a));
+    }
+}
+
+#[test]
+fn step_status_and_its_reasons_validate_against_their_schemas() {
+    use michi_core::pipeline::{NotRunReason, SkipReason, StepStatus, UnknownCause};
+
+    let status = validator::<StepStatus>();
+    let (skip, not_run, unknown) =
+        (validator::<SkipReason>(), validator::<NotRunReason>(), validator::<UnknownCause>());
+    for s in StepStatus::ALL {
+        assert_valid(&status, &json(&s));
+        match s {
+            StepStatus::Skipped(r) => assert_valid(&skip, &json(&r)),
+            StepStatus::NotRun(r) => assert_valid(&not_run, &json(&r)),
+            StepStatus::OutcomeUnknown(r) => assert_valid(&unknown, &json(&r)),
+            _ => {}
+        }
+    }
+}
+
+/// The validator is not vacuous: values that are not the wire form fail it.
+#[test]
+fn schemas_reject_values_that_are_not_the_wire_form() {
+    use michi_core::pipeline::StepStatus;
+    use michi_core::toon::Value;
+    use serde_json::json as j;
+
+    let response = validator::<michi_core::AgentResponse>();
+    let rendered: serde_json::Value =
+        serde_json::from_str(&michi_core::AgentResponse::new("b").render(michi_core::OutputFormat::Json))
+            .expect("JSON");
+    assert_valid(&response, &rendered);
+    let mut wrong_flag = rendered.clone();
+    wrong_flag["isError"] = j!("no");
+    assert_invalid(&response, &wrong_flag);
+    let mut no_body = rendered;
+    no_body.as_object_mut().expect("object").remove("body");
+    assert_invalid(&response, &no_body);
+    assert_invalid(
+        &response,
+        &j!({"body": "b", "hints": [], "recovery": [], "isError": false,
+        "sections": [{"kind": "toon", "name": "x"}]}),
+    );
+
+    let error = validator::<DomainError>();
+    let mut bad_code: serde_json::Value =
+        serde_json::from_str(&DomainError::new(ErrorCode::NotFound, "m").render(michi_core::OutputFormat::Json))
+            .expect("JSON");
+    bad_code["error"]["code"] = j!("exploded");
+    assert_invalid(&error, &bad_code);
+    assert_invalid(&validator::<ErrorCode>(), &j!("NotFound"));
+
+    assert_invalid(&validator::<CallToolResult>(), &j!({"content": [{"type": "image", "text": "x"}]}));
+    assert_invalid(&validator::<ContentBlock>(), &j!({"type": "text"}));
+    assert_invalid(&validator::<Audience>(), &j!("robot"));
+    assert_invalid(&validator::<RecoveryHint>(), &j!({"params": {}}));
+    assert_invalid(&validator::<KvValue>(), &j!({"Int": 1.5}));
+    assert_invalid(&validator::<KvValue>(), &j!({"Float": [1.5, 256]}));
+    assert_invalid(&validator::<Value>(), &j!({"UInt": -1}));
+    assert_invalid(&validator::<Value>(), &j!({"Int": 9_223_372_036_854_775_808_u64}));
+    assert_invalid(&validator::<michi_core::BudgetSummary>(), &j!({"maxTokens": 1}));
+    assert_invalid(&validator::<michi_core::ProvenanceBlock>(), &j!({"fingerprint": "f"}));
+    assert_invalid(&validator::<michi_core::Hint>(), &j!(1));
+    assert_invalid(&validator::<StepStatus>(), &j!("exploded"));
+    assert_invalid(&validator::<StepStatus>(), &j!({"skipped": "exploded"}));
 }
