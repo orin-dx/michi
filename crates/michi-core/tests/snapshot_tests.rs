@@ -1,6 +1,6 @@
 use michi_core::error::{DomainError, ErrorCode};
-use michi_core::idempotency::{CompletedOp, FailedOp, PartialSuccess, SkippedOp};
 use michi_core::kv::{render_kv, KvItem, KvValue};
+use michi_core::partial_success::{CompletedOp, FailedOp, PartialSuccess, SkippedOp};
 use michi_core::recovery::RecoveryHint;
 use michi_core::response::{AgentResponse, OutputFormat};
 use michi_core::section::Section;

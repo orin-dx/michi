@@ -1,9 +1,9 @@
 use crate::budget::BudgetSummary;
 use crate::error::DomainError;
 use crate::hints::Hint;
-use crate::idempotency::PartialSuccess;
 use crate::json;
 use crate::kv::KvItem;
+use crate::partial_success::PartialSuccess;
 use crate::pipeline::Pipeline;
 use crate::provenance::ProvenanceBlock;
 use crate::recovery::RecoveryHint;
@@ -244,7 +244,7 @@ impl AgentResponse {
     #[must_use]
     pub fn partial_success(mut self, name: impl Into<String>, outcome: PartialSuccess) -> Self {
         self.recovery.extend(outcome.recovery_hints());
-        let fields = crate::idempotency::FIELDS.map(String::from).to_vec();
+        let fields = crate::partial_success::FIELDS.map(String::from).to_vec();
         self.section(Section::toon(name, fields, outcome.rows()))
     }
 

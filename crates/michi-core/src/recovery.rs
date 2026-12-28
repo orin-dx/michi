@@ -9,21 +9,26 @@ use crate::kv::KvValue;
 /// and serde_json give it; [`KvValue::FULL_PRECISION`] when that needs more than 254 places), booleans to `Bool` and
 /// `null` to `Missing`. Arrays and objects are rejected. The JSON Schema admits exactly these values.
 ///
-/// `#[non_exhaustive]`: build it with [`RecoveryHint::new`] and its builder methods; the fields stay public.
+/// `#[non_exhaustive]`: build it with [`RecoveryHint::new`] and its builder methods, and read its fields with
+/// [`tool`](Self::tool), [`params`](Self::params) and [`get_reason`](Self::get_reason). The fields are private so
+/// parameter keys stay unique by construction:
+///
+/// ```compile_fail,E0616
+/// use michi_core::{KvValue, RecoveryHint};
+/// let mut r = RecoveryHint::new("retry");
+/// r.params.push(("k".into(), KvValue::Int(1)));
+/// ```
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(into = "RecoveryHintWire", try_from = "RecoveryHintWire"))]
 #[non_exhaustive]
 pub struct RecoveryHint {
     /// The tool/operation name the agent should call to recover.
-    pub tool: String,
-    /// Ordered key-value parameters to call `tool` with.
-    ///
-    /// Keys should be unique; [`RecoveryHint::param`] keeps them so. If this field is filled directly with a repeated
-    /// key, every renderer emits that key once, at its first position, with its last value.
-    pub params: Vec<(String, KvValue)>,
+    tool: String,
+    /// Ordered, unique key-value parameters to call `tool` with.
+    params: Vec<(String, KvValue)>,
     /// Optional human-readable reason this recovery path applies.
-    pub reason: Option<String>,
+    reason: Option<String>,
 }
 
 impl RecoveryHint {
@@ -54,6 +59,24 @@ impl RecoveryHint {
     pub fn reason(mut self, reason: impl Into<String>) -> Self {
         self.reason = Some(reason.into());
         self
+    }
+
+    /// The tool/operation name the agent should call to recover.
+    #[must_use]
+    pub fn tool(&self) -> &str {
+        &self.tool
+    }
+
+    /// Ordered, unique key-value parameters to pass to [`tool`](Self::tool).
+    #[must_use]
+    pub fn params(&self) -> &[(String, KvValue)] {
+        &self.params
+    }
+
+    /// The human-readable reason this recovery path applies, if one was set with [`reason`](Self::reason).
+    #[must_use]
+    pub fn get_reason(&self) -> Option<&str> {
+        self.reason.as_deref()
     }
 }
 
@@ -357,34 +380,20 @@ mod tests {
     fn param_with_an_existing_key_replaces_the_value_in_place() {
         let hint =
             RecoveryHint::new("t").param("x", KvValue::Int(1)).param("y", KvValue::Int(2)).param("x", KvValue::Int(3));
-        assert_eq!(hint.params, vec![("x".to_string(), KvValue::Int(3)), ("y".to_string(), KvValue::Int(2))]);
+        assert_eq!(hint.params(), &[("x".to_string(), KvValue::Int(3)), ("y".to_string(), KvValue::Int(2))]);
+        assert_eq!(params_json(hint.params()), "{\"x\":3,\"y\":2}");
     }
 
-    // `params` is a public field, so duplicates can still be pushed directly; every writer then keeps one entry per
-    // key, at its first position with its last value -- the same result `param` would give.
-    #[test]
-    fn directly_pushed_duplicate_params_render_one_key_with_the_last_value() {
-        let mut hint = RecoveryHint::new("t");
-        hint.params.push(("x".to_string(), KvValue::Int(1)));
-        hint.params.push(("y".to_string(), KvValue::Int(2)));
-        hint.params.push(("x".to_string(), KvValue::Int(3)));
-        assert_eq!(params_json(&hint.params), "{\"x\":3,\"y\":2}");
-    }
-
-    // Deduplication used to rescan earlier params for every param: 40k params took 1.77 s to render. 50k distinct
-    // params is over 1e9 comparisons that way, and milliseconds when linear.
+    // Rendering many params stays linear (no O(P^2) rescan).
     #[test]
     fn rendering_many_params_is_linear() {
-        let mut hint = RecoveryHint::new("t");
-        hint.params = (0..50_000).map(|i| (format!("k{i}"), KvValue::Int(i))).collect();
-        hint.params.push(("k7".to_string(), KvValue::Int(-1)));
+        let params: Vec<(String, KvValue)> = (0..50_000).map(|i| (format!("k{i}"), KvValue::Int(i))).collect();
         let start = std::time::Instant::now();
-        let json = params_json(&hint.params);
+        let json = params_json(&params);
         let elapsed = start.elapsed();
         assert!(elapsed < std::time::Duration::from_secs(2), "took {elapsed:?}");
         assert!(json.starts_with("{\"k0\":0,"), "{}", &json[..20]);
-        assert!(json.contains("\"k7\":-1,\"k8\":8"), "a repeated key keeps its first position and last value");
-        assert_eq!(json.matches("\"k7\"").count(), 1);
+        assert!(json.contains("\"k7\":7,\"k8\":8"));
     }
 
     #[test]
@@ -393,10 +402,7 @@ mod tests {
         let hint = RecoveryHint::new("t").param("x", KvValue::Int(1)).param("x", KvValue::Int(2));
         let back: RecoveryHint = serde_json::from_str(&serde_json::to_string(&hint).unwrap()).unwrap();
         assert_eq!(back, hint);
-        let mut direct = RecoveryHint::new("t");
-        direct.params.push(("x".to_string(), KvValue::Int(1)));
-        direct.params.push(("x".to_string(), KvValue::Int(2)));
-        assert_eq!(serde_json::to_string(&direct).unwrap(), "{\"tool\":\"t\",\"params\":{\"x\":2}}");
+        assert_eq!(serde_json::to_string(&hint).unwrap(), "{\"tool\":\"t\",\"params\":{\"x\":2}}");
     }
 
     #[test]

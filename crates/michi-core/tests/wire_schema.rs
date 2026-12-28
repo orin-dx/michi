@@ -135,9 +135,7 @@ fn domain_error_schema_matches_render_json() {
 /// Serializing a `DomainError` and calling `render(OutputFormat::Json)` produce the same JSON, so one schema covers both.
 #[test]
 fn domain_error_serializes_to_its_render_json_form() {
-    let mut dup = RecoveryHint::new("t");
-    dup.params.push(("x".to_string(), KvValue::Int(1)));
-    dup.params.push(("x".to_string(), KvValue::Int(2)));
+    let dup = RecoveryHint::new("t").param("x", KvValue::Int(1)).param("x", KvValue::Int(2));
     let mut errors = domain_errors();
     errors.push(DomainError::new(ErrorCode::Conflict, "a\nb \"q\"").retryable(true).recovery(dup));
     for err in errors {
@@ -265,7 +263,7 @@ fn recovery_hint_float_params_round_trip() {
             .param("y", KvValue::Float(f, KvValue::FULL_PRECISION));
         let json = serde_json::to_string(&hint).expect("serializes");
         let back: RecoveryHint = serde_json::from_str(&json).unwrap_or_else(|e| panic!("{json} rejected: {e}"));
-        for (key, value) in &back.params {
+        for (key, value) in back.params() {
             let KvValue::Float(got, _) = value else { panic!("{key} of {json} read back as {value:?}") };
             assert_eq!(got.to_bits(), f.to_bits(), "{key} of {json}");
         }
