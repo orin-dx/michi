@@ -33,10 +33,43 @@ pub const MAY_HAVE_TAKEN_EFFECT_HINT: &str =
 
 /// Wraps a value so its inner content is omitted from `Debug` and `Display`.
 ///
-/// That is all it does: the field is public, and none of michi's renderers takes a `Sensitive`. Text passed to a hint,
-/// an error message or a cause is rendered as given, so keep secrets out of those strings in the first place.
+/// The inner value is private and only reachable through [`expose`](Self::expose) or [`into_inner`](Self::into_inner)
+/// so callers opt in explicitly before reading a secret. None of michi's renderers takes a `Sensitive`: text passed to
+/// a hint, an error message or a cause is rendered as given, so keep secrets out of those strings in the first place.
+///
+/// ```compile_fail,E0616
+/// use michi_core::Sensitive;
+/// let s = Sensitive::new("token");
+/// let _ = s.0;
+/// ```
 #[derive(Clone)]
-pub struct Sensitive<T>(pub T);
+pub struct Sensitive<T>(T);
+
+impl<T> Sensitive<T> {
+    /// Wrap a sensitive value so `Debug` and `Display` redact it.
+    #[must_use]
+    pub const fn new(value: T) -> Self {
+        Self(value)
+    }
+
+    /// Borrow the underlying sensitive value explicitly.
+    #[must_use]
+    pub const fn expose(&self) -> &T {
+        &self.0
+    }
+
+    /// Consume the wrapper and return the underlying value.
+    #[must_use]
+    pub fn into_inner(self) -> T {
+        self.0
+    }
+}
+
+impl<T> From<T> for Sensitive<T> {
+    fn from(value: T) -> Self {
+        Self(value)
+    }
+}
 
 impl<T> std::fmt::Debug for Sensitive<T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -866,14 +899,14 @@ mod tests {
 
     #[test]
     fn ac003_sensitive_debug_is_always_redacted() {
-        assert_eq!(format!("{:?}", Sensitive(NoDebugOrDisplay)), "<redacted>");
-        assert_eq!(format!("{:?}", Sensitive("plain str")), "<redacted>");
+        assert_eq!(format!("{:?}", Sensitive::new(NoDebugOrDisplay)), "<redacted>");
+        assert_eq!(format!("{:?}", Sensitive::new("plain str")), "<redacted>");
     }
 
     #[test]
     fn ac004_sensitive_display_is_always_redacted() {
-        assert_eq!(format!("{}", Sensitive(NoDebugOrDisplay)), "<redacted>");
-        assert_eq!(format!("{}", Sensitive("plain str")), "<redacted>");
+        assert_eq!(format!("{}", Sensitive::new(NoDebugOrDisplay)), "<redacted>");
+        assert_eq!(format!("{}", Sensitive::new("plain str")), "<redacted>");
     }
 
     // AC-001/AC-002: a compile-time bound proof that ErrorClass/ErrorCode are

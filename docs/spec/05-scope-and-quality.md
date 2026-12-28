@@ -12,7 +12,7 @@
 | Retry delay calculation | Inside caller's retry loop | `resilience::next_retry_delay()` |
 | Retry-After header parsing | Ad hoc string parsing | `resilience::parse_retry_after()` |
 | Retryable status classification | Hardcoded booleans per caller | `resilience::is_retryable_status()` |
-| Error classification shape | Ad hoc per tool | `error::Error`, `error::DomainError`, `error::ErrorCode` |
+| Error classification shape | Ad hoc per tool | `error::DomainError`, `error::ErrorCode` |
 | Empty state handling | Ad hoc per tool (often silent) | an empty `AgentResponse` or `Section` |
 | Truncation | Ad hoc per tool, no standard signal | `truncate::truncate()`; for lists, `TruncationOutcome` and `AgentResponse::truncated_section()` |
 
@@ -94,7 +94,7 @@ Format changes are major versions. Treat the rendered string as a contract — t
 
 **MSRV policy:** `rust-version = "1.93"` is the declared minimum. A bump happens only when a needed language or `std` feature requires it, gets recorded in the CHANGELOG, and counts as a **minor** bump — never a patch.
 
-**Third-party types in the public API:** a few public types expose dependency or representation details. `toon::Value::Str` holds a `compact_str::CompactString`, so a `compact_str` major bump is a michi breaking release. `StepContext::deadline()` and `attempt_deadline()` in `michi-pipeline` return `tokio::time::Instant`. `Hint`, `IdempotencyKey` and `Sensitive<T>` have public tuple fields (`Hint(pub String)`, `IdempotencyKey(pub String)`, `Sensitive<T>(pub T)`), so their representation is part of the API. This is a known pre-1.0 limitation to revisit before 1.0, not a promise.
+**Third-party types in the public API:** `toon::Value::Str` holds a `compact_str::CompactString`, so a `compact_str` major bump is a michi breaking release. This is the one remaining third-party type in `michi-core`'s public API (known pre-1.0 trade-off to revisit before 1.0). `michi-pipeline` exposes no `tokio` types in its public API (`StepContext::remaining()` and `attempt_remaining()` return `Option<Duration>`), and `Hint`, `IdempotencyKey` and `Sensitive<T>` keep their inner fields private behind constructors and accessors.
 
 **Version sync:** `michi-core`, `michi-pipeline`, `michi-graph` and the npm package share one version (each crate's own `version`, written by Callisto), released in lockstep as a Callisto fixed group named `michi`. `michi-pipeline` depends on `michi-core` and `michi-graph` through exact `=` pins, so a mixed set never resolves.
 
