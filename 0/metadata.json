@@ -1,0 +1,99 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAYWX747YV4T7JB27YR4YPFM",
+  "session_id": "074304a7-707c-41e0-aae2-6e4e0fb42293",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-28T17:59:31.448591Z",
+  "branch": "refactor/partial-success-and-recovery-params",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/core-partial-success-and-recovery-fields.md",
+    "AGENTS.md",
+    "crates/michi-core/src/error.rs",
+    "crates/michi-core/src/idempotency.rs",
+    "crates/michi-core/src/json.rs",
+    "crates/michi-core/src/lib.rs",
+    "crates/michi-core/src/napi/cost.rs",
+    "crates/michi-core/src/napi/outcome.rs",
+    "crates/michi-core/src/partial_success.rs",
+    "crates/michi-core/src/recovery.rs",
+    "crates/michi-core/src/response.rs",
+    "crates/michi-core/tests/recovery_wire.rs",
+    "crates/michi-core/tests/snapshot_tests.rs",
+    "crates/michi-core/tests/wire_schema.rs",
+    "docs/spec/03-rust-api.md",
+    "docs/spec/05-scope-and-quality.md",
+    "docs/spec/06-decisions.md",
+    "docs/spec/README.md"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "211f30545170",
+  "previous_checkpoint_id": "01MAYWQDREY7DD0J0XRJPBPCK7",
+  "checkpoint_transcript_start": 870,
+  "transcript_lines_at_start": 870,
+  "token_usage": {
+    "input_tokens": 535859,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 6234182,
+    "output_tokens": 13002,
+    "api_call_count": 14
+  },
+  "session_token_usage": {
+    "input_tokens": 4774359,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 97077942,
+    "output_tokens": 280360,
+    "api_call_count": 316
+  },
+  "redaction": {
+    "replacements": 29,
+    "layers": {
+      "betterleaks": 6,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 22,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 13
+  },
+  "summary": {
+    "intent": "Reduce the footprint of michi-core (PR #158 / Trail #585, branch refactor/core-footprint) by renaming the idempotency module to partial_success and encapsulating RecoveryHint fields, with specs and docs updated to match.",
+    "outcome": "Renamed `michi_core::idempotency` to `michi_core::partial_success`, made RecoveryHint fields private behind accessors (`tool()`, `params()`, `get_reason()`), and removed the per-render dedup HashMap in `json::push_params`. Specs, tests, napi bindings and a changeset were updated. 150 Node tests passed under a 1536 MB heap cap, and the work was committed (d8f3944) and pushed, with full local verification still running at the end of the transcript.",
+    "learnings": {
+      "repo": [
+        "Node tests are run with `--max-old-space-size=1536` to stay well under macOS Intel's ~2.3 GiB heap limit.",
+        "Public API changes in michi-core require a changeset (.changeset/*.md) and matching updates to docs/spec (03-rust-api, 05-scope-and-quality, 06-decisions, README) and AGENTS.md.",
+        "Wire and snapshot tests (recovery_wire.rs, snapshot_tests.rs, wire_schema.rs) cover RecoveryHint and partial-success output, so they must be updated alongside renames or field changes.",
+        "michi-core has napi bindings (napi/cost.rs, napi/outcome.rs) that reference the renamed module and need updating on module renames."
+      ],
+      "code": [
+        {
+          "path": "crates/michi-core/src/json.rs",
+          "finding": "`push_params` previously used a per-render deduplication HashMap, which was removed as part of the footprint reduction. Exact line numbers are not in the transcript."
+        },
+        {
+          "path": "crates/michi-core/src/recovery.rs",
+          "finding": "RecoveryHint fields were encapsulated behind accessors `tool()`, `params()` and `get_reason()`. Exact line numbers are not in the transcript."
+        }
+      ],
+      "workflow": [
+        "Local verification (full Rust and Node test run) was done before pushing, with the memory cap applied to simulate constrained environments.",
+        "Large rename refactors were done as many small edit_file calls plus one new file (partial_success.rs), with the old idempotency.rs also in the modified list."
+      ]
+    },
+    "friction": [
+      "The module rename touched many files (source, napi bindings, tests, four spec docs, AGENTS.md), so a wide blast radius had to be updated consistently."
+    ],
+    "open_items": [
+      "Full local verification was still running at the end of the transcript, so its result is not confirmed.",
+      "The old idempotency.rs appears in the modified-files list. Confirm it was deleted or removed from the module tree rather than left as dead code."
+    ]
+  }
+}

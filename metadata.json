@@ -1,0 +1,59 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAYWX747YV4T7JB27YR4YPFM",
+  "strategy": "manual-commit",
+  "branch": "refactor/partial-success-and-recovery-params",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/core-partial-success-and-recovery-fields.md",
+    "AGENTS.md",
+    "crates/michi-core/src/error.rs",
+    "crates/michi-core/src/idempotency.rs",
+    "crates/michi-core/src/json.rs",
+    "crates/michi-core/src/lib.rs",
+    "crates/michi-core/src/napi/cost.rs",
+    "crates/michi-core/src/napi/outcome.rs",
+    "crates/michi-core/src/partial_success.rs",
+    "crates/michi-core/src/recovery.rs",
+    "crates/michi-core/src/response.rs",
+    "crates/michi-core/tests/recovery_wire.rs",
+    "crates/michi-core/tests/snapshot_tests.rs",
+    "crates/michi-core/tests/wire_schema.rs",
+    "docs/spec/03-rust-api.md",
+    "docs/spec/05-scope-and-quality.md",
+    "docs/spec/06-decisions.md",
+    "docs/spec/README.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 535859,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 6234182,
+    "output_tokens": 13002,
+    "api_call_count": 14
+  },
+  "redaction": {
+    "replacements": 29,
+    "layers": {
+      "betterleaks": 6,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 2,
+      "entropy": 22,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "066f3df1a981e807e41631f84330b3f2a1ef4c6a"
+  ]
+}
