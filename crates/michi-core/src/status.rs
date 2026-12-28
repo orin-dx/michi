@@ -90,7 +90,7 @@ impl StatusResponse {
     pub(crate) fn sections(&self) -> [crate::section::Section; 2] {
         use crate::section::Section;
         use crate::toon::Value;
-        let head = Section::kv(
+        let head = Section::kv_library(
             "status",
             vec![
                 crate::kv::KvItem::new("tool", KvValue::Text(self.tool_name.clone())),

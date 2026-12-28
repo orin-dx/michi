@@ -172,3 +172,93 @@ fn text_section_total_count_renders_when_it_exceeds_the_count() {
     let same = AgentResponse::new("t").section(Section::text("note", "x").total_count(Some(1)));
     assert_eq!(same.render(OutputFormat::Text), "note: x");
 }
+
+/// `status()` and `already_done()` add a KV section whose label michi fixes (`status`, `already_done`). When the
+/// response's type name is that label, every ordering with the `items()`/`kv_items()` sugar stays a valid response:
+/// the label is not a root key, so it cannot collide (review finding on PR #167).
+mod report_sections_named_like_the_type {
+    use super::*;
+    use michi_core::{StatusItem, StatusResponse};
+
+    fn status() -> StatusResponse {
+        StatusResponse::new("tool", "desc", vec![StatusItem::new("db", KvValue::Text("ok".into()))])
+    }
+
+    fn assert_valid(r: &AgentResponse) {
+        let text = r.render(OutputFormat::Text);
+        assert!(!r.is_error(), "{text}");
+        assert!(!r.to_call_tool_result().is_error, "mcp: {text}");
+        assert!(r.render(OutputFormat::Json).contains("\"isError\":false"), "json: {text}");
+        decode(&text).unwrap_or_else(|e| panic!("invalid TOON ({e}): {text}"));
+    }
+
+    /// The section labels in JSON `sections`, in order.
+    fn labels(r: &AgentResponse) -> Vec<String> {
+        let json = r.render(OutputFormat::Json);
+        json.match_indices("\"name\":\"")
+            .map(|(i, m)| {
+                let rest = &json[i + m.len()..];
+                rest[..rest.find('"').unwrap_or(0)].to_string()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn kv_items_then_status() {
+        let r = AgentResponse::new("status").kv_items(vec![kv("id")]).status(status());
+        assert_valid(&r);
+        assert_eq!(labels(&r), ["status_kv", "status", "items"], "the earlier kv_items label moves aside");
+    }
+
+    #[test]
+    fn status_then_kv_items() {
+        let r = AgentResponse::new("status").status(status()).kv_items(vec![kv("id")]);
+        assert_valid(&r);
+        assert_eq!(labels(&r), ["status", "items", "status_kv"]);
+    }
+
+    #[test]
+    fn status_then_items() {
+        let r = AgentResponse::new("status").status(status()).items(rows(), &["a"]);
+        assert_valid(&r);
+    }
+
+    #[test]
+    fn items_then_status() {
+        let r = AgentResponse::new("status").items(rows(), &["a"]).status(status());
+        assert_valid(&r);
+    }
+
+    #[test]
+    fn kv_items_then_already_done() {
+        let r = AgentResponse::new("already_done").kv_items(vec![kv("id")]).already_done("sync", "done before");
+        assert_valid(&r);
+        assert_eq!(labels(&r), ["already_done_kv", "already_done"]);
+    }
+
+    #[test]
+    fn already_done_then_kv_items() {
+        let r = AgentResponse::new("already_done").already_done("sync", "done before").kv_items(vec![kv("id")]);
+        assert_valid(&r);
+    }
+
+    #[test]
+    fn already_done_then_items() {
+        let r = AgentResponse::new("already_done").already_done("sync", "done before").items(rows(), &["a"]);
+        assert_valid(&r);
+    }
+
+    #[test]
+    fn items_then_already_done() {
+        let r = AgentResponse::new("already_done").items(rows(), &["a"]).already_done("sync", "done before");
+        assert_valid(&r);
+    }
+
+    /// A caller's own sections still need distinct names: only michi's fixed labels are exempt.
+    #[test]
+    fn caller_sections_sharing_a_name_still_collide() {
+        let r =
+            AgentResponse::new("t").section(Section::kv("k", vec![kv("a")])).section(Section::kv("k", vec![kv("b")]));
+        assert_collision(&r, "k");
+    }
+}

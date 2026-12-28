@@ -454,7 +454,7 @@ impl From<&str> for IdempotencyKey {
 /// The KV section a composed already-done report is: `operation`, `status: already_done`, `summary`.
 pub(crate) fn already_done_section(operation: String, summary: String) -> crate::section::Section {
     use crate::kv::{KvItem, KvValue};
-    crate::section::Section::kv(
+    crate::section::Section::kv_library(
         "already_done",
         vec![
             KvItem::new("operation", KvValue::Text(operation)),

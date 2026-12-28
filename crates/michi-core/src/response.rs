@@ -48,6 +48,13 @@ pub struct AgentResponse {
     sections: Vec<Section>,
     /// Monotonic suffix counter used to assign distinct labels to `kv_items()` sugar sections when `name` is taken.
     kv_seq: usize,
+    /// How many sections hold each name, so `kv_items()` finds a free label without scanning every section (a scan
+    /// per call made repeated calls quadratic).
+    #[allow(clippy::disallowed_types, reason = "internal name-to-count lookup, never rendered")]
+    section_names: std::collections::HashMap<String, usize>,
+    /// The `kv_items()` sugar section holding the type name, if any. `items()`, `status()` and `already_done()`
+    /// rename it to the next free `{name}_kv_N` label when they claim that name.
+    name_holder: Option<usize>,
     /// Response-level budget report, set with `budget()`.
     budget: Option<BudgetSummary>,
     /// Response-level provenance block, set with `provenance()`.
@@ -85,6 +92,8 @@ impl AgentResponse {
             truncation_hint: None,
             sections: Vec::new(),
             kv_seq: 0,
+            section_names: Default::default(),
+            name_holder: None,
             budget: None,
             provenance: None,
             error: None,
@@ -161,14 +170,38 @@ impl AgentResponse {
         self.commit_kv_sugar_section(section, next_seq)
     }
 
-    /// True when `name` matches an existing section name; checks length and last byte first to avoid O(N) prefix
-    /// comparisons when repeated long names differ only by their numeric suffix.
+    /// True when a section already holds `candidate`.
     fn has_section_name(&self, candidate: &str) -> bool {
-        let cb = candidate.as_bytes();
-        self.sections.iter().any(|s| {
-            let sb = s.name().as_bytes();
-            sb.len() == cb.len() && sb.last() == cb.last() && sb == cb
-        })
+        self.section_names.contains_key(candidate)
+    }
+
+    /// Append `section`, counting its name.
+    fn push_section(&mut self, section: Section) {
+        *self.section_names.entry(section.name().to_string()).or_insert(0) += 1;
+        self.sections.push(section);
+    }
+
+    /// Move the `kv_items()` section holding the type name, if any, to the next free `{name}_kv_N` label, so a block
+    /// about to claim the type name does not share it.
+    fn release_type_name(&mut self) {
+        let Some(idx) = self.name_holder.take() else { return };
+        let (new_name, next_seq) = self.pick_kv_sugar_name();
+        self.kv_seq = next_seq;
+        if let Some(n) = self.section_names.get_mut(&self.name) {
+            *n -= 1;
+            if *n == 0 {
+                self.section_names.remove(&self.name);
+            }
+        }
+        *self.section_names.entry(new_name.clone()).or_insert(0) += 1;
+        if let Some(s) = self.sections.get_mut(idx) {
+            s.rename(new_name);
+        }
+    }
+
+    /// True when appending a section named `name` would rename the `kv_items()` section holding the type name.
+    pub(crate) fn would_rename_for(&self, name: &str) -> bool {
+        self.name_holder.is_some() && name == self.name
     }
 
     /// Pick a unique label for a `kv_items()` sugar section without mutating `self`: uses `self.name` when no
@@ -196,26 +229,27 @@ impl AgentResponse {
     /// Commit a section previously constructed by [`Self::next_kv_sugar_section`].
     pub(crate) fn commit_kv_sugar_section(mut self, section: Section, next_seq: usize) -> Self {
         self.kv_seq = next_seq;
-        self.sections.push(section);
+        if section.name() == self.name {
+            self.name_holder = Some(self.sections.len());
+        }
+        self.push_section(section);
         self
     }
 
-    /// True if an earlier `kv_items()` sugar section currently holds `self.name` and will be disambiguated when
-    /// `items()` claims `self.name`.
-    #[allow(dead_code)]
-    pub(crate) fn has_auto_named_kv_conflict(&self) -> bool {
-        self.sections.iter().any(|s| s.is_auto_named() && s.name() == self.name)
+    /// Append a `Toon` section from `items()` sugar, renaming the earlier `kv_items()` section that holds `self.name`.
+    pub(crate) fn commit_items_section(mut self, section: Section) -> Self {
+        self.release_type_name();
+        self.push_section(section);
+        self
     }
 
-    /// Append a `Toon` section from `items()` sugar, disambiguating any earlier auto-named `kv_items()` section that
-    /// currently holds `self.name`.
-    pub(crate) fn commit_items_section(mut self, section: Section) -> Self {
-        if let Some(idx) = self.sections.iter().position(|s| s.is_auto_named() && s.name() == self.name) {
-            let (new_name, next_seq) = self.pick_kv_sugar_name();
-            self.kv_seq = next_seq;
-            self.sections[idx].rename(new_name);
+    /// Append a section of a composed report (`status()`, `already_done()`), renaming the earlier `kv_items()`
+    /// section that holds `self.name` when this one is named the same.
+    pub(crate) fn commit_report_section(mut self, section: Section) -> Self {
+        if section.name() == self.name {
+            self.release_type_name();
         }
-        self.sections.push(section);
+        self.push_section(section);
         self
     }
 
@@ -227,7 +261,7 @@ impl AgentResponse {
     /// document, so names must be distinct (see [`Section`]).
     #[must_use]
     pub fn section(mut self, section: Section) -> Self {
-        self.sections.push(section);
+        self.push_section(section);
         self
     }
 
@@ -314,7 +348,7 @@ impl AgentResponse {
     #[must_use]
     pub fn status(self, status: StatusResponse) -> Self {
         let [head, items] = status.sections();
-        self.section(head).section(items)
+        self.commit_report_section(head).commit_report_section(items)
     }
 
     /// Append a pipeline's state as a TOON list section named `name`: `{id,name,status,reason}`, one row per step in
@@ -330,7 +364,7 @@ impl AgentResponse {
     /// `summary: …`. Use it when an idempotency check found the operation completed in an earlier call.
     #[must_use]
     pub fn already_done(self, operation: impl Into<String>, summary: impl Into<String>) -> Self {
-        self.section(crate::resilience::already_done_section(operation.into(), summary.into()))
+        self.commit_report_section(crate::resilience::already_done_section(operation.into(), summary.into()))
     }
 
     /// Append a contextual hint.
@@ -536,10 +570,12 @@ impl AgentResponse {
             }
         }
         // Section names must also be distinct across all sections (including `Section::kv`, whose name labels it in
-        // JSON `sections`, `totalCount`, and the budget roll-up even though its item keys are the root keys).
+        // JSON `sections`, `totalCount`, and the budget roll-up even though its item keys are the root keys). The KV
+        // head of a composed report (`status`, `already_done`) is left out: michi fixes that label and the caller
+        // cannot rename it, so `new("status").status(s).items(rows)` stays valid.
         let mut seen_sections = std::collections::HashSet::with_capacity(blocks.len());
         for (s, failed) in blocks.iter().zip(failed) {
-            if *failed {
+            if *failed || s.has_library_label() {
                 continue;
             }
             if !seen_sections.insert(s.name()) {
