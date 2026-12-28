@@ -1,7 +1,7 @@
 //! Keyed circuit breakers: one state machine per downstream key, shared across runs.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::time::Duration;
 
 use crate::error::millis;
@@ -27,13 +27,10 @@ pub struct BreakerConfig {
 }
 
 impl BreakerConfig {
-    /// Normalizing constructor: a `failure_threshold` of 0 is floored to 1 and a zero `open_duration` to 1 ms.
+    /// Normalizing constructor: a `failure_threshold` of 0 is floored to 1 and an `open_duration` under 1 ms to 1 ms.
     #[must_use]
     pub fn new(failure_threshold: u32, open_duration: Duration) -> Self {
-        Self {
-            failure_threshold: failure_threshold.max(1),
-            open_duration: if open_duration.is_zero() { Duration::from_millis(1) } else { open_duration },
-        }
+        Self { failure_threshold: failure_threshold.max(1), open_duration: open_duration.max(Duration::from_millis(1)) }
     }
 
     /// Consecutive call-level failures that open the breaker.
@@ -253,20 +250,26 @@ impl Drop for AdmissionGuard {
 #[derive(Debug, Default)]
 pub struct BreakerRegistry {
     config: BreakerConfig,
-    breakers: Mutex<BTreeMap<String, Arc<CircuitBreaker>>>,
+    breakers: RwLock<BTreeMap<String, Arc<CircuitBreaker>>>,
 }
 
 impl BreakerRegistry {
     /// An empty registry whose breakers use `config`.
     #[must_use]
     pub fn new(config: BreakerConfig) -> Self {
-        Self { config, breakers: Mutex::new(BTreeMap::new()) }
+        Self { config, breakers: RwLock::new(BTreeMap::new()) }
     }
 
     /// The breaker for `key`, created closed if it does not exist yet.
     #[must_use]
     pub(crate) fn breaker(&self, key: &str) -> Arc<CircuitBreaker> {
-        let mut breakers = self.breakers.lock().unwrap_or_else(PoisonError::into_inner);
+        {
+            let breakers = self.breakers.read().unwrap_or_else(PoisonError::into_inner);
+            if let Some(b) = breakers.get(key) {
+                return Arc::clone(b);
+            }
+        }
+        let mut breakers = self.breakers.write().unwrap_or_else(PoisonError::into_inner);
         if let Some(b) = breakers.get(key) {
             return Arc::clone(b);
         }
@@ -278,15 +281,38 @@ impl BreakerRegistry {
     /// The phase of `key`'s breaker, or `None` if no step has used that key yet.
     #[must_use]
     pub fn phase(&self, key: &str) -> Option<BreakerPhase> {
-        let breakers = self.breakers.lock().unwrap_or_else(PoisonError::into_inner);
+        let breakers = self.breakers.read().unwrap_or_else(PoisonError::into_inner);
         breakers.get(key).map(|b| b.phase())
     }
 
     /// The keys with a breaker, sorted.
     #[must_use]
     pub fn keys(&self) -> Vec<String> {
-        let breakers = self.breakers.lock().unwrap_or_else(PoisonError::into_inner);
+        let breakers = self.breakers.read().unwrap_or_else(PoisonError::into_inner);
         breakers.keys().cloned().collect()
+    }
+
+    /// Removes the breaker for `key`, returning `true` if one was present.
+    ///
+    /// Use this in long-lived hosts with dynamic breaker keys to bound memory. Any step already admitted finishes
+    /// against its existing breaker handle; the next step using `key` starts with a fresh closed breaker.
+    #[allow(clippy::must_use_candidate, reason = "callers often remove a key for its side effect alone")]
+    pub fn remove(&self, key: &str) -> bool {
+        let mut breakers = self.breakers.write().unwrap_or_else(PoisonError::into_inner);
+        breakers.remove(key).is_some()
+    }
+
+    /// Removes every breaker currently in [`BreakerPhase::Closed`], returning how many were removed.
+    ///
+    /// Keeps `Open` and `HalfOpen` breakers so active circuit protection stays in place. Removing a closed breaker
+    /// drops any partial consecutive-failure streak it had accumulated; steps already admitted finish against their
+    /// existing handle.
+    #[allow(clippy::must_use_candidate, reason = "callers often prune for its memory-reclaiming side effect alone")]
+    pub fn prune_closed(&self) -> usize {
+        let mut breakers = self.breakers.write().unwrap_or_else(PoisonError::into_inner);
+        let before = breakers.len();
+        breakers.retain(|_, b| b.phase() != BreakerPhase::Closed);
+        before - breakers.len()
     }
 }
 
@@ -316,6 +342,16 @@ mod tests {
         let c = BreakerConfig::new(0, Duration::ZERO);
         assert_eq!(c.failure_threshold(), 1);
         assert_eq!(c.open_duration(), Duration::from_millis(1));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn config_floors_sub_millisecond_open_duration_to_one_millisecond() {
+        let c = BreakerConfig::new(1, Duration::from_micros(500));
+        assert_eq!(c.open_duration(), Duration::from_millis(1));
+        let b = CircuitBreaker::new(c);
+        fail_once(&b);
+        assert_eq!(b.phase(), BreakerPhase::Open);
+        assert_eq!(b.admit(), Err(ExecutionError::CircuitOpen { retry_after_ms: 1 }));
     }
 
     #[tokio::test(start_paused = true)]
@@ -463,20 +499,23 @@ mod tests {
         assert!(matches!(b.admit(), Ok(Admission::Probe { .. })), "the next caller may probe");
     }
 
-    /// Bounded stress test (multi-thread runtime, about 1 s wall clock) for the HalfOpen race: a caller whose
-    /// HalfOpen decision was taken before a concurrent probe succeeded must not run a second probe and reopen the
-    /// recovered breaker.
+    /// Deterministic multi-thread stress test for the HalfOpen race: a caller whose HalfOpen decision was taken before
+    /// a concurrent probe succeeded must not run a second probe and reopen the recovered breaker.
     #[test]
     fn half_open_race_stress_recovered_breaker_is_never_reopened_by_a_stale_half_open_decision() {
+        const TRIALS: u32 = 200;
         let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_time().build().unwrap();
         rt.block_on(async {
             let b = Arc::new(CircuitBreaker::new(BreakerConfig::new(100, Duration::from_millis(1))));
-            let deadline = std::time::Instant::now() + Duration::from_millis(1000);
-            let mut trial = 0u32;
-            while std::time::Instant::now() < deadline {
-                trial += 1;
-                force_open(&b);
-                std::thread::sleep(Duration::from_millis(2));
+            // Wait once past the 1 ms open duration so setting `opened_at_ms: 0` enters HalfOpen immediately without
+            // sleeping per trial.
+            tokio::time::sleep(Duration::from_millis(2)).await;
+            for trial in 1..=TRIALS {
+                {
+                    let mut s = b.lock_state();
+                    s.phase = StoredPhase::Open { opened_at_ms: 0 };
+                    s.generation = s.generation.wrapping_add(1);
+                }
                 let barrier = Arc::new(tokio::sync::Barrier::new(9));
                 let mut tasks = Vec::new();
                 for i in 0..9 {
@@ -515,5 +554,37 @@ mod tests {
         assert_eq!(reg.breaker("slack").phase(), BreakerPhase::Closed, "one key's failures never trip another");
         assert!(Arc::ptr_eq(&reg.breaker("github"), &reg.breaker("github")));
         assert_eq!(reg.keys(), vec!["github".to_string(), "slack".to_string()]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn registry_remove_and_prune_closed_bound_memory_while_preserving_active_breakers() {
+        let reg = BreakerRegistry::new(BreakerConfig::new(2, Duration::from_secs(10)));
+        // `clean` is closed with 0 failures; `partial` is closed with 1 failure (< threshold 2).
+        let _ = reg.breaker("clean");
+        fail_once(&reg.breaker("partial"));
+        // `open` trips to Open; `half_open` trips then advances past open_duration.
+        let half_open = reg.breaker("half_open");
+        fail_once(&half_open);
+        fail_once(&half_open);
+        tokio::time::advance(Duration::from_secs(10)).await;
+        assert_eq!(reg.phase("half_open"), Some(BreakerPhase::HalfOpen));
+
+        let open = reg.breaker("open");
+        fail_once(&open);
+        fail_once(&open);
+        assert_eq!(reg.phase("open"), Some(BreakerPhase::Open));
+
+        assert_eq!(reg.prune_closed(), 2);
+        assert_eq!(reg.phase("clean"), None);
+        assert_eq!(reg.phase("partial"), None);
+        assert_eq!(reg.phase("open"), Some(BreakerPhase::Open));
+        assert_eq!(reg.phase("half_open"), Some(BreakerPhase::HalfOpen));
+        assert_eq!(reg.keys(), vec!["half_open".to_string(), "open".to_string()]);
+
+        assert!(reg.remove("open"));
+        assert!(!reg.remove("open"));
+        assert_eq!(reg.phase("open"), None);
+        // Recreating `open` starts closed again.
+        assert_eq!(reg.breaker("open").phase(), BreakerPhase::Closed);
     }
 }

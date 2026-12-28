@@ -202,3 +202,30 @@ fn options_debug_lists_the_windows() {
     let opts = ExecOptions::new().group_deadline("verify", ms(300));
     assert!(format!("{opts:?}").contains("group_deadlines: {\"verify\": 300ms}"), "{opts:?}");
 }
+
+#[tokio::test(start_paused = true)]
+async fn zero_group_window_with_durable_starts_still_gives_first_step_its_one_millisecond_attempt() {
+    struct OkStore;
+    impl michi_pipeline::StepObserver for OkStore {
+        fn on_step_finished(&self, _: &michi_pipeline::RunId, _: &michi_pipeline::StepRecord) {}
+    }
+    impl michi_pipeline::DurableObserver for OkStore {
+        fn record_start(&self, _: &michi_pipeline::RunId, _: &michi_pipeline::StepId) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    let log = Log::new();
+    let first = Scripted::new(&log, "first", vec![Act::Ok]).idempotent();
+    let second = Scripted::new(&log, "second", vec![Act::Ok]).idempotent();
+    let (first_calls, second_calls) = (Arc::clone(&first.calls), Arc::clone(&second.calls));
+    let p = plan(vec![exec("first", &[], first).deadline_group("g"), exec("second", &[], second).deadline_group("g")]);
+    let opts =
+        ExecOptions::new().mode(parallel(2)).group_deadline("g", Duration::ZERO).durable_starts(Arc::new(OkStore));
+    let record = execute(&p, rid("r"), &opts).await;
+    assert_eq!(first_calls.load(Ordering::SeqCst), 1, "first step gets its 1 ms attempt");
+    assert_eq!(status(&record, "first"), StepStatus::Completed);
+    assert_eq!(second_calls.load(Ordering::SeqCst), 0, "second step does not run");
+    assert_eq!(status(&record, "second"), StepStatus::Failed);
+    assert!(matches!(record.step(&sid("second")).unwrap().error(), Some(ExecutionError::DeadlinePassed { .. })));
+}

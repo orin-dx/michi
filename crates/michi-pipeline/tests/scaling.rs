@@ -104,6 +104,38 @@ fn resuming_a_finished_run_is_linear_in_steps() {
     );
 }
 
+#[test]
+fn executing_with_many_concurrency_keys_is_linear_in_steps() {
+    let rt = runtime();
+    let one = std::num::NonZeroUsize::new(1).expect("nonzero");
+    let cap = std::num::NonZeroUsize::new(8).expect("nonzero");
+    assert_linear(
+        "execute with per-step concurrency keys",
+        100,
+        |n| {
+            let mut opts = ExecOptions::new().mode(michi_pipeline::Mode::Parallel { max_concurrency: cap });
+            let mut steps = Vec::with_capacity(n);
+            for i in 0..n {
+                let key = format!("k{i}");
+                opts = opts.concurrency_limit(key.clone(), one);
+                steps.push(
+                    ExecStep::new(
+                        StepId::try_new(format!("s{i}")).expect("valid id"),
+                        "noop",
+                        step_fn(|_| async { Ok(()) }),
+                    )
+                    .concurrency_key(key),
+                );
+            }
+            (Plan::new(steps).expect("valid plan"), opts)
+        },
+        |(plan, opts)| {
+            let record = rt.block_on(execute(plan, RunId::try_new("scale").expect("valid id"), opts));
+            assert_eq!(record.outcome(), RunOutcome::Succeeded);
+        },
+    );
+}
+
 /// Converting an error whose step text is a 1 MiB body of URLs must finish in about a second. The text is redacted
 /// whole before it is cut (a cut through a secret would leave its prefix, which no longer matches a shape), so the
 /// redaction itself has to be linear: a rescan per URL took minutes here. The work runs on its own thread and a timeout
