@@ -246,9 +246,18 @@ impl DomainError {
     /// ```
     /// use michi_core::{DomainError, ErrorCode};
     ///
-    /// #[derive(Debug, thiserror::Error)]
-    /// #[error("sync failed")]
-    /// struct Sync(#[source] std::io::Error);
+    /// #[derive(Debug)]
+    /// struct Sync(std::io::Error);
+    /// impl std::fmt::Display for Sync {
+    ///     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    ///         f.write_str("sync failed")
+    ///     }
+    /// }
+    /// impl std::error::Error for Sync {
+    ///     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+    ///         Some(&self.0)
+    ///     }
+    /// }
     ///
     /// let io = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "/home/ci/.netrc: permission denied");
     /// let e = DomainError::from_error(ErrorCode::ExternalFailure, &Sync(io));
@@ -266,8 +275,9 @@ impl DomainError {
     ///
     /// Each `source()` link, outermost first, adds its `Display` as one entry of `causes` (never a hint: causes are
     /// diagnosis, hints are guidance). A link whose text is already contained in the last text kept (the message, or
-    /// the previous cause kept) is skipped, because `thiserror` messages often embed their source
-    /// (`#[error("walk failed: {0}")]`) and would otherwise repeat it. Line breaks stay inside their entry; the
+    /// the previous cause kept) is skipped, because error messages often embed their source
+    /// (thiserror's `#[error("walk failed: {0}")]`, say) and would otherwise repeat it. Line breaks stay inside their
+    /// entry; the
     /// renderers escape them. The walk stops after 128 links, so a cyclic `source()` cannot loop.
     ///
     /// The chain is kept as text only: no source error is stored, so [`std::error::Error::source`] on the result is
@@ -277,9 +287,18 @@ impl DomainError {
     /// ```
     /// use michi_core::{DomainError, ErrorCode};
     ///
-    /// #[derive(Debug, thiserror::Error)]
-    /// #[error("walk failed: {0}")]
-    /// struct Walk(#[source] std::io::Error);
+    /// #[derive(Debug)]
+    /// struct Walk(std::io::Error);
+    /// impl std::fmt::Display for Walk {
+    ///     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    ///         write!(f, "walk failed: {}", self.0)
+    ///     }
+    /// }
+    /// impl std::error::Error for Walk {
+    ///     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+    ///         Some(&self.0)
+    ///     }
+    /// }
     ///
     /// let io = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "permission denied");
     /// let e = DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &Walk(io));

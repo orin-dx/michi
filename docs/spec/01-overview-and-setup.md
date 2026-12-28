@@ -128,7 +128,6 @@ version = "0.9.0" # written by Callisto
 
 [dependencies]
 compact_str = { workspace = true }
-thiserror.workspace = true
 
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
@@ -149,7 +148,7 @@ napi = ["dep:napi", "dep:napi-derive", "serde"]
 
 (Elided: the remaining `[workspace.package]` and `[package]` metadata, `[profile.release]`/`[profile.bench]`, `[workspace.lints]`, `[dev-dependencies]`, `[[bench]]` entries — see the real files for those.)
 
-Default features add no runtime dependencies beyond `thiserror` and `compact_str`.
+Default features add no runtime dependency beyond `compact_str`. `thiserror` stays a workspace dependency for `michi-pipeline`.
 
 - `serde` and `serde_json` only enter `michi-core`'s tree through the `serde` feature, which `schemars` and `napi` (typed `structuredContent`, wire-conformant MCP types) turn on — never unconditionally. `compact_str`'s own `serde` feature is enabled by michi-core's `serde` feature only, and `serde_json/float_roundtrip` keeps parsed floats correctly rounded.
 - `kv::KvValue` fills the role `serde_json::Value` would have for every consumer who doesn't opt in, at zero dependency cost.

@@ -14,8 +14,7 @@
 //!
 //! michi turns structured data into token-efficient text an agent can read. Every agent-facing block (lists,
 //! key-value items, errors, status, recovery hints) is a [TOON](https://github.com/toon-format/spec) document, so an
-//! agent parses one format. The default build is synchronous and has no runtime dependencies beyond `thiserror` and
-//! `compact_str`.
+//! agent parses one format. The default build is synchronous and has no runtime dependency beyond `compact_str`.
 //!
 //! ## Quick start
 //!

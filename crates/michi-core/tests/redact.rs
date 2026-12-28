@@ -95,26 +95,29 @@ fn text_with_multibyte_characters_survives() {
 
 #[test]
 fn from_error_redacts_url_userinfo_in_the_message() {
-    #[derive(Debug, thiserror::Error)]
-    #[error("clone of https://bot:ghp_secret@github.com/o/r failed")]
-    struct CloneFailed;
-
-    let e = DomainError::from_error(ErrorCode::ExternalFailure, &CloneFailed);
+    let clone_failed = std::io::Error::other("clone of https://bot:ghp_secret@github.com/o/r failed");
+    let e = DomainError::from_error(ErrorCode::ExternalFailure, &clone_failed);
     assert_eq!(e.message(), format!("clone of https://{REDACTED}@github.com/o/r failed"));
     assert!(!e.render(michi_core::OutputFormat::Text).contains("ghp_secret"));
 }
 
 #[test]
 fn from_error_with_causes_redacts_url_userinfo_in_every_cause() {
-    #[derive(Debug, thiserror::Error)]
-    #[error("fetch https://u:p@h/x: {0}")]
-    struct Inner(String);
+    #[derive(Debug)]
+    struct Outer(std::io::Error);
+    impl std::fmt::Display for Outer {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("sync failed")
+        }
+    }
+    impl std::error::Error for Outer {
+        fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+            Some(&self.0)
+        }
+    }
 
-    #[derive(Debug, thiserror::Error)]
-    #[error("sync failed")]
-    struct Outer(#[source] Inner);
-
-    let e = DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &Outer(Inner("boom".into())));
+    let inner = std::io::Error::other("fetch https://u:p@h/x: boom");
+    let e = DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &Outer(inner));
     assert_eq!(e.causes(), [format!("fetch https://{REDACTED}@h/x: boom")]);
 }
 

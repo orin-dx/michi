@@ -25,7 +25,6 @@ workspace = true
 
 [dependencies]
 compact_str = { workspace = true }
-thiserror.workspace = true
 
 serde      = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
