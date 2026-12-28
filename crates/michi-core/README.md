@@ -2,7 +2,7 @@
 
 AXI response primitives for agent-ergonomic Rust tools: TOON lists, key-value blocks, hints, structured errors, truncation, redaction, retry math, and MCP `CallToolResult` assembly.
 
-Every agent-facing block (`toon`, `kv`, `error`, `status`, `recovery`, `idempotency`, `pipeline`, `hints`) renders as a valid [TOON 4.4](https://github.com/toon-format/spec/blob/main/SPEC.md) document, so an agent parses one consistent format. The default build is synchronous and depends only on `thiserror` and `compact_str`.
+Every agent-facing block (`toon`, `kv`, `error`, `status`, `recovery`, `partial_success`, `pipeline`, `hints`) renders as a valid [TOON 4.4](https://github.com/toon-format/spec/blob/main/SPEC.md) document, so an agent parses one consistent format. The default build is synchronous and depends only on `thiserror` and `compact_str`.
 
 ## Install
 
@@ -56,7 +56,7 @@ let err_mcp = err.to_call_tool_result();
 | Render a uniform table of 5+ rows (or serialize `Serialize` structs with `serde`) | `toon::render_toon` / `toon::list` |
 | Render a single item or small set of labelled scalars | `kv::render_kv` (`KvItem`, `KvValue`) |
 | Return a classified error with causes, hints, recovery, and retryability | `DomainError`, `ErrorCode`, `ErrorClass` (`error`) |
-| Report a tool health/orientation check or mixed batch outcome | `StatusResponse` (`status`), `PartialSuccess` (`idempotency`) |
+| Report a tool health/orientation check or mixed batch outcome | `StatusResponse` (`status`), `PartialSuccess` (`partial_success`) |
 | Assemble an MCP `tools/call` result with assistant/user audience blocks | `AgentResponse::to_call_tool_result()` (`mcp`, `audience`) |
 | Cut one string on a char boundary or report what a list cap omitted | `truncate()` (`truncate`), `TruncationOutcome` (`truncation`) |
 | Remove known secrets, URL credentials, or common token shapes from error text | `redact_secrets`, `redact_url_userinfo`, `redact_common_shapes` (`redact`) |
