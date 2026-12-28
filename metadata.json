@@ -1,0 +1,50 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MAZ7VR5CP2XYWMZAZ4F294NX",
+  "strategy": "manual-commit",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "crates/michi-core/README.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 34,
+    "cache_creation_tokens": 18811,
+    "cache_read_tokens": 4714111,
+    "output_tokens": 7855,
+    "api_call_count": 17,
+    "subagent_tokens": {
+      "input_tokens": 130,
+      "cache_creation_tokens": 110677,
+      "cache_read_tokens": 18202960,
+      "output_tokens": 39399,
+      "api_call_count": 64
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 86,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 82,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "fa143429b38f71c3b9a55d6712daea5ce6beb086"
+  ]
+}
