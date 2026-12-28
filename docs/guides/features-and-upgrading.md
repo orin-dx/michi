@@ -40,7 +40,7 @@ Async execution and dependency graphs are separate crates, never Cargo features 
 ```toml
 [dependencies]
 michi-pipeline = { version = "0.11", features = ["serde"] } # `serde` enables RunRecord persistence
-michi-graph = "0.11"                                        # MIT, no dependencies, no_std + alloc
+michi-graph = "0.11" # MIT, no dependencies, no_std + alloc
 ```
 
 All published crates release in lockstep on one version, and `michi-pipeline` pins `michi-core` and `michi-graph` with exact `=` constraints. Always update them together:
