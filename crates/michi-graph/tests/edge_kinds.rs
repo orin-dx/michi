@@ -125,3 +125,63 @@ fn ready_and_ready_by_edge_take_satisfied_then_eligible() {
     let swapped: Vec<_> = dag.ready(|k| *k == "b", |k| *k == "a").collect();
     assert_eq!(swapped, [a]);
 }
+
+#[test]
+fn canonical_edges_preserves_kinds_and_ignores_declaration_order() {
+    let mut b1 = GraphBuilder::<&str, Needs>::new();
+    let tag1 = b1.node("tag");
+    b1.node("isolated");
+    let cli1 = b1.node("publish:cli");
+    b1.node("publish:core");
+    b1.depends_on(cli1, "publish:core", Needs::Issued)
+        .depends_on(tag1, "publish:core", Needs::Confirmed)
+        .depends_on(tag1, "publish:core", Needs::Issued)
+        .depends_on(tag1, "publish:cli", Needs::Confirmed);
+    let dag1 = b1.build(UnknownTargets::Error).validate(Order::Declaration).expect("valid");
+
+    let mut b2 = GraphBuilder::<&str, Needs>::new();
+    b2.node("publish:core");
+    let cli2 = b2.node("publish:cli");
+    let tag2 = b2.node("tag");
+    b2.node("isolated");
+    b2.depends_on(tag2, "publish:cli", Needs::Confirmed)
+        .depends_on(tag2, "publish:core", Needs::Issued)
+        .depends_on(tag2, "publish:core", Needs::Confirmed)
+        .depends_on(cli2, "publish:core", Needs::Issued);
+    let dag2 = b2.build(UnknownTargets::Error).validate(Order::Key).expect("valid");
+
+    let form = |d: &Dag<&'static str, Needs>| {
+        d.canonical_edges()
+            .map(|(&k, es)| (k, es.into_iter().map(|(&p, &kind)| (p, kind)).collect::<Vec<_>>()))
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(form(&dag1), form(&dag2));
+    assert_eq!(
+        form(&dag1),
+        [
+            ("isolated", vec![]),
+            ("publish:cli", vec![("publish:core", Needs::Issued)]),
+            ("publish:core", vec![]),
+            (
+                "tag",
+                vec![
+                    ("publish:cli", Needs::Confirmed),
+                    ("publish:core", Needs::Issued),
+                    ("publish:core", Needs::Confirmed),
+                ],
+            ),
+        ]
+    );
+
+    // Filtered-out kinds are excluded from `canonical_edges`, while `canonical` ignores kinds.
+    let mut b3 = GraphBuilder::<&str, Needs>::new();
+    b3.node("a");
+    let c = b3.node("c");
+    b3.depends_on(c, "a", Needs::Issued).depends_on(c, "a", Needs::Confirmed);
+    let filtered = b3
+        .build(UnknownTargets::Error)
+        .validate_filtered(|e| *e.kind == Needs::Confirmed, Order::Declaration)
+        .expect("valid");
+    assert_eq!(form(&filtered), [("a", vec![]), ("c", vec![("a", Needs::Confirmed)])]);
+}

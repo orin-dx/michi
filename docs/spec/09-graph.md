@@ -37,6 +37,7 @@ let graph = b.build(UnknownTargets::Error);
 
 A `Graph<K, E>` may contain cycles. A `Dag<K, E>` (`E` defaults to `()`) is proven acyclic and keeps the kinds of the edges validation kept, so callers can judge readiness per kind; validating copies the kinds, so it needs `E: Clone`.
 
+- `graph.edges()` iterates resolved edges (`EdgeRef`, self-edges included, deduplicated per `(dependent, prerequisite, kind)`) in declaration order; edges whose prerequisite no node has stay in `graph.dangling()`.
 - `graph.validate(order)` uses every edge; `graph.validate_filtered(keep, order)` keeps only the edges for which `keep(EdgeRef)` returns true. `EdgeRef` has named fields: `dependent`, `prerequisite`, `kind` and both `NodeIx`s. Keys are shared between the graph and its dags, so validating does not copy them.
 - One graph can produce several dags. Callisto validates its package graph once without dev edges for cascade order, and once with them for publish order.
 - Validation returns the `Dag` or a `Violations` list with every problem at once. Cycles made only of filtered-out edges are not problems: you validate the graph you will run.
@@ -65,7 +66,8 @@ Everything the crate outputs follows that one order: the topological order, each
 | `ready_by_edge(satisfied, eligible)` | the same two roles in the same order, but `satisfied(prerequisite, kind)` is asked for every kept edge, so kinds can be met at different times (a sibling publish needs a publish issued; a tag needs it confirmed) |
 | `ancestors(roots)`, `descendants(roots)` | every node upstream or downstream of `roots`, not including them |
 | `key(ix)`, `index_of(&key)`, `node_at(position)`, `len()` | lookups; `node_at` maps a declaration position to its node, for callers that keep per-node data in declaration order |
-| `canonical()` | each node's key with its prerequisites' keys, nodes and prerequisites sorted by key, for callers that hash the structure with their own hasher. Isolated nodes are included |
+| `canonical()` | each node's key with its prerequisites' keys, nodes and prerequisites sorted by key, for callers that hash the structure with their own hasher. Isolated nodes are included. Ignores edge kinds `E`; use `canonical_edges()` when kinds matter |
+| `canonical_edges()` | each node's key with its kept prerequisite edges (`(prerequisite, kind)`), nodes sorted by key and edges sorted by prerequisite key then kind, for callers that hash a kinded dag with their own hasher. Isolated nodes are included |
 
 Both closures of `ready` are `Fn(&K) -> bool`, so swapping them compiles and returns wrong results; `ready_by_edge` takes them in the same order (`satisfied` first), and its `satisfied` has a different shape, so a swap there does not compile. (0.7.0 had `ready_by_edge(eligible, satisfied)`; the order changed before 1.0.)
 
@@ -83,15 +85,15 @@ Both closures of `ready` are `Fn(&K) -> bool`, so swapping them compiles and ret
 - `Cycle(Cycle<K>)`: `members()` lists every node of one strongly connected component, in the chosen order. `path()` is one shortest closed path through the first member, so a message can show a real loop.
 - `TooManyNodes`
 
-`Violations<K>` lists them in a fixed order: duplicates, then `TooManyNodes`, then edge problems, then cycles. Under `Order::Declaration`, duplicates are in declaration order and edge problems go by the dependent's declaration position, then the edge's. Under `Order::Key`, duplicates are sorted by key and edge problems go by the dependent's key, then the missing key (a self-dependency sorts as the node's own key), so shuffling the declarations changes nothing. Cycles follow the chosen order either way. The same input always gives the same list.
+`Violations<K>` lists them in a fixed order: duplicates, then `TooManyNodes`, then edge problems, then cycles. Under `Order::Declaration`, duplicates are in declaration order and edge problems go by the dependent's declaration position, then the edge's. Under `Order::Key`, duplicates are sorted by key and edge problems go by the dependent's key, then the missing key (a self-dependency sorts as the node's own key), so shuffling the declarations changes nothing. Cycles follow the chosen order either way. The same input always gives the same list. Access them with `len()`, `is_empty()`, `as_slice()`, `into_vec()`, or `iter()`.
 
-`Display` exists when `K: Display`, and `display_with(|key, f| ...)` covers keys without it. A cycle reads as `a depends on b, which depends on c, which depends on a`. The printed path stops after 8 steps with `… and N more`; the struct keeps the whole path. `Violations<K>` implements `core::error::Error` when `K: Debug + Display`.
+`Display` exists when `K: Display`, and `display_with(|key, f| ...)` covers keys without it (the closure may borrow local state; no `'static` bound is required). A cycle reads as `a depends on b, which depends on c, which depends on a`. The printed path stops after 8 steps with `… and N more`; the struct keeps the whole path. `Violations<K>` implements `core::error::Error` when `K: Debug + Display`.
 
 ## Implementation rules
 
 - No recursion: Kahn's algorithm for the order and an iterative Kosaraju for strongly connected components. A 100,000-node chain and a 100,000-node cycle are tested.
 - Kahn's leftovers are always an error: nodes on or behind a cycle never disappear silently. Strongly connected components are computed only on those leftovers, so a valid graph doesn't pay for them.
-- Adjacency is `u32` indices in sorted vectors; keys live once in an `Arc<[K]>`, and a key-sorted index permutation answers `index_of` by binary search.
+- Adjacency is `u32` node indices indexed by `usize` CSR offsets; keys live once in an `Arc<[K]>`, and a key-sorted index permutation answers `index_of` by binary search.
 - No `unwrap`, `expect`, unchecked indexing or `unsafe` (`#![forbid(unsafe_code)]`).
 
 ## How michi-pipeline uses it
