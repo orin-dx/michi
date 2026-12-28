@@ -21,7 +21,9 @@ import sys
 
 SRC = re.compile(r"^crates/[^/]+/src/.+\.rs$")
 TEST_FILE = re.compile(r"(^|/)(tests?|benches|examples)/|(^|/)tests?\.rs$|_tests?\.rs$")
-DOCS = re.compile(r"^(docs/spec/|docs/adr/|crates/[^/]+/README\.md$|README\.md$|ARCHITECTURE\.md$)")
+DOCS = re.compile(
+    r"^(docs/spec/|docs/adr/|docs/guides/|crates/[^/]+/README\.md$|packages/michi-node/README\.md$|README\.md$|ARCHITECTURE\.md$)"
+)
 KINDS = "fn|struct|enum|trait|type|const|static|mod|use|union"
 ITEM = re.compile(rf'^\s*pub\s+(?:(?:async|const|unsafe|extern\s+"[^"]*")\s+)*(?:{KINDS})\b')
 FIELD = re.compile(r"^\s*pub\s+[A-Za-z_]\w*\s*:(?!:)")
@@ -137,8 +139,8 @@ def main():
     for sig, (n, path) in sorted(api.items(), key=lambda kv: (kv[1][1], kv[0])):
         print(f"  {'+' if n > 0 else '-'} {sig}  ({path})")
     print(
-        "\nUpdate the spec in the same PR: docs/spec/ (API reference), docs/adr/ (a decision), the crate README.md,"
-        "\nREADME.md or ARCHITECTURE.md. If the change really needs no doc change, add a line to the PR body:"
+        "\nUpdate the docs in the same PR: docs/spec/ (API reference), docs/guides/ (user guides), docs/adr/ (a decision),"
+        "\na crate or package README.md, README.md or ARCHITECTURE.md. If the change really needs no doc change, add a line to the PR body:"
         "\n\n  No spec change needed: <reason>\n\nthen re-run this check."
     )
     return 1

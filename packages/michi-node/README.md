@@ -68,7 +68,7 @@ Every string these functions return for an agent is a TOON 4.4 document with no 
 
 The primary integration point — a builder that composes TOON/KV rendering, hints, and recovery into one response. Errors, batch outcomes, pipeline state, status and already-done reports are parts of it too, so a batch with results, per-op outcomes and an error is one document, one JSON object and one MCP result.
 
-Setters return `void`, not `this`, so call them as sequential statements rather than a chain. (Chaining isn't supported across the NAPI boundary — see `docs/spec/04-mcp-and-napi.md` in the main repo for why.)
+Setters mutate the builder in place and return `void` rather than `this`, so call them as sequential statements instead of chaining.
 
 | Method | Signature |
 | --- | --- |
@@ -89,10 +89,19 @@ Setters return `void`, not `this`, so call them as sequential statements rather 
 | `.renderHintsOnly` | `() => string` — just the `help[N]: …` line |
 | `.humanContent` | `(text: string) => void` — attach a `user`-audience companion block for `toCallToolResult()` |
 | `.hasHumanContent` | `() => boolean` — whether `.humanContent()` was set |
-| `.renderFor` | `(audience: "assistant" \| "user") => string` — `"user"` returns the `humanContent` block if set, otherwise the assistant rendering |
+| `.renderFor` | `(audience: string) => string` — valid values are `"assistant"` or `"user"` (throws for any other string); `"user"` returns the `humanContent` block if set, otherwise the assistant rendering |
 | `.toCallToolResult` | `() => CallToolResult` — the MCP `tools/call` response shape: `{content, isError, structuredContent}`, with each content block's `annotations.audience` set correctly |
 
-Full type definitions ship in `index.d.ts`. See the [main repo](https://github.com/orin-dx/michi) for the complete primitive set, the TOON grammar, and the `michi-core` Rust API this wraps (this package always carries the same version as `michi-core`).
+Full type definitions ship in `index.d.ts`. See the [MCP tools guide](https://github.com/orin-dx/michi/blob/main/docs/guides/mcp-tools.md) for an end-to-end `@modelcontextprotocol/sdk` example, or the [main repo](https://github.com/orin-dx/michi) for the complete TOON grammar and Rust API (this package always carries the same version as `michi-core`).
+
+## Rust vs. Node.js parity
+
+`@orin-dx/michi` covers the core response, TOON, KV, error, outcome, truncation, retry, and MCP `CallToolResult` surface. A few features are currently **Rust-only** (available in `michi-core`, `michi-pipeline`, and `michi-graph`):
+
+- Multi-section `Section` (`Section::toon`, `Section::kv`, `Section::text`), `BudgetSummary`, and `ProvenanceBlock` on `AgentResponse` (in Node.js, `.items()` and `.kvItems()` name their section after the response's `typeName`, so each builder renders one list).
+- Best-effort redaction helpers (`michi_core::redact`).
+- List-cap outcome helpers (`TruncationOutcome`, `truncate_by_count`, `truncate_by_size`, `AgentResponse::truncated_section`), `RetryBudget`, `IdempotencyKey`, and serde-driven `toon::list()`.
+- Async pipeline execution (`michi-pipeline`) and dependency graphs (`michi-graph`).
 
 ## Input and output limits
 

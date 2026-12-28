@@ -15,7 +15,7 @@ AXI response primitives for agent-ergonomic tools — TOON lists, key-value bloc
 
 Available as Rust crates (`michi-core`, plus `michi-pipeline` for async execution and the MIT `michi-graph` for dependency graphs) or a Node.js package (`@orin-dx/michi`).
 
-For developer docs, start with the [documentation map](https://github.com/orin-dx/michi/blob/main/docs/README.md). API reference: [michi-core](https://docs.rs/michi-core), [michi-pipeline](https://docs.rs/michi-pipeline) and [michi-graph](https://docs.rs/michi-graph) on docs.rs.
+For task-focused walkthroughs, start with the [user guides](#guides). API reference: [michi-core](https://docs.rs/michi-core), [michi-pipeline](https://docs.rs/michi-pipeline) and [michi-graph](https://docs.rs/michi-graph) on docs.rs. Full technical specs live in [`docs/spec/`](https://github.com/orin-dx/michi/blob/main/docs/spec/README.md).
 
 ## Install
 
@@ -134,25 +134,42 @@ totalCount: 8771
 help[1]: Run `gh-axi issue view <number>` to view an issue
 ```
 
+## Pick a crate or primitive
+
+| What you are building | Start with |
+| --- | --- |
+| A tool returning lists, key-value summaries, hints, or MCP `CallToolResult` | `michi-core` (`AgentResponse`, `Section`, `DomainError`) |
+| A TypeScript / Node.js MCP server or CLI | `@orin-dx/michi` (`AgentResponse`, `renderToon`, `renderKv`, `truncate`) |
+| Structured errors with retry classification and best-effort secret redaction | `michi-core` (`DomainError`, `resilience`, `redact`) |
+| A multi-step async workflow with retries, breakers, prechecks, and resume | `michi-pipeline` (`Plan`, `execute`, `resume`, `poll_step`, `step_blocking`) |
+| Pure dependency-graph validation, topological ordering, or layer planning | `michi-graph` (`GraphBuilder`, `Dag`, MIT, zero dependencies) |
+
+## Guides
+
+- [MCP tools](https://github.com/orin-dx/michi/blob/main/docs/guides/mcp-tools.md) — building `CallToolResult`, declaring `outputSchema`, and Rust vs. TypeScript parity.
+- [Errors, retries, and redaction](https://github.com/orin-dx/michi/blob/main/docs/guides/errors-and-redaction.md) — `DomainError`, HTTP retry rules, `Retry-After`, idempotency keys, and what redaction covers.
+- [Resumable pipelines](https://github.com/orin-dx/michi/blob/main/docs/guides/resumable-pipelines.md) — `michi-pipeline` plans, replay classes, proxy 503 handling, persistence, verification, and `resume()`.
+- [Feature flags and upgrading](https://github.com/orin-dx/michi/blob/main/docs/guides/features-and-upgrading.md) — Cargo feature recipes and release upgrade highlights.
+
 ## Workspace Architecture
 
 `michi` is organized as a Cargo workspace with three published crates. `michi-core` holds every sync primitive and by default depends only on `thiserror` and `compact_str`; `michi-pipeline` adds async execution on `tokio`; `michi-graph` (MIT, no dependencies) validates and orders dependency graphs. Optional features live on `michi-core`:
 
 ```mermaid
 graph LR
-    core[michi-core]
-    pipeline[michi-pipeline]
+    core["michi-core"]
     graphcrate["michi-graph (MIT)"]
+    pipeline["michi-pipeline"]
     node["@orin-dx/michi"]
 
-    core --> pipeline
-    graphcrate --> pipeline
-    core -- napi feature --> node
+    pipeline --> core
+    pipeline --> graphcrate
+    node -- "napi feature" --> core
 ```
 
 | Crate / Package | Description |
 | --- | --- |
-| `michi-core` | All sync AXI primitives: TOON list rendering (`toon`; render only, no public parser), key-value blocks, hints, structured errors (`DomainError`), status, recovery hints, MCP `CallToolResult`, the `AgentResponse` builder, UTF-8 char-boundary truncation (`truncate`), the report of what a list cap cut (`truncation`), and retry/back-off math with `Retry-After` parsing and idempotency keys (`resilience`). |
+| `michi-core` | All sync AXI primitives: TOON list rendering (`toon`; render only, no public parser), key-value blocks, hints, structured errors (`DomainError`), status, recovery hints, MCP `CallToolResult`, the `AgentResponse` builder, UTF-8 char-boundary truncation (`truncate`), the report of what a list cap cut (`truncation`), best-effort redaction (`redact`), and retry/back-off math with `Retry-After` parsing and idempotency keys (`resilience`). |
 | `michi-pipeline` | Async pipeline execution: a validated step plan run sequentially or with a concurrency cap (overall and per key), a per-step run record with replay-honest statuses, resume (at-least-once per step unless the step hands its idempotency key to a downstream that deduplicates), keyed circuit breakers, a retry budget, shared deadline groups, poll and blocking steps, and cancellation. Depends on `michi-core`, `michi-graph`, `tokio` and `tokio-util`. |
 | `michi-graph` | Deterministic dependency graphs, MIT-licensed with no dependencies: validation that reports every problem at once (with a concrete loop for each cycle), topological order, layers, ready sets (also judged per edge kind), ancestors and descendants. |
 | `@orin-dx/michi` | Node.js NAPI bindings built with `@napi-rs/cli` from `packages/michi-node`, which re-exports `michi-core`'s `napi` feature surface. |
@@ -160,7 +177,7 @@ graph LR
 `michi-core`, `michi-graph`, `michi-pipeline` and `@orin-dx/michi` version in lockstep. The crate name `michi` on crates.io belongs to an unrelated project; to write `use michi::...`, rename the dependency in `Cargo.toml`:
 
 ```toml
-michi = { package = "michi-core", version = "0.7" }
+michi = { package = "michi-core", version = "0.11" }
 ```
 
 ## Feature Flags
