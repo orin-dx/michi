@@ -122,7 +122,7 @@ where
 {
     async fn poll(&self, ctx: &StepContext) -> Result<(), ExecutionError> {
         let started = Instant::now();
-        let bound = ctx.attempt_deadline().or(ctx.deadline());
+        let bound = ctx.attempt_deadline_instant().or_else(|| ctx.deadline_instant());
         let token = ctx.cancellation();
         let mut checks = 0usize;
         loop {

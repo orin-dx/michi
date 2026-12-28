@@ -52,9 +52,9 @@ pub enum AttemptBound {
     Timeout,
     /// The attempt runs until the step's deadline (its own or its deadline group's, whichever is earlier), however
     /// long the attempt timeout is. For a step that waits by design, such as [`crate::poll_step`]. Without a deadline,
-    /// the attempt timeout bounds the attempt as usual. The step sees its bound in
-    /// [`StepContext::attempt_deadline`] and should finish before it: an attempt the executor has to cut ends with
-    /// [`ExecutionError::Timeout`], whose effect is unknown.
+    /// the attempt timeout bounds the attempt as usual. The step sees its remaining budget in
+    /// [`StepContext::attempt_remaining`] and should finish before it reaches zero: an attempt the executor has to cut
+    /// ends with [`ExecutionError::Timeout`], whose effect is unknown.
     Deadline,
 }
 
@@ -138,25 +138,29 @@ impl StepContext {
         &self.cancellation
     }
 
-    /// When the step's deadline expires, if one is set: its total deadline across all attempts, or its deadline
-    /// group's window end ([`crate::ExecOptions::group_deadline`]) if that is earlier.
-    #[must_use]
-    pub fn deadline(&self) -> Option<tokio::time::Instant> {
+    /// Internal deadline instant for crate-internal schedulers/pollers.
+    pub(crate) fn deadline_instant(&self) -> Option<tokio::time::Instant> {
         self.deadline
     }
 
-    /// Time left until [`StepContext::deadline`], if one is set.
+    /// Time left until the step's deadline expires, if one is set: its total deadline across all attempts, or its
+    /// deadline group's window end ([`crate::ExecOptions::group_deadline`]) if that is earlier.
     #[must_use]
     pub fn remaining(&self) -> Option<Duration> {
         self.deadline.map(|d| d.saturating_duration_since(tokio::time::Instant::now()))
     }
 
-    /// When the executor cuts this attempt (or this precheck): the attempt timeout from its start, or the step's
-    /// deadline if that comes first or the step is [`AttemptBound::Deadline`]. `None` outside the executor. A step
-    /// that wants to stop on its own terms, with its own error, finishes before it.
-    #[must_use]
-    pub fn attempt_deadline(&self) -> Option<tokio::time::Instant> {
+    /// Internal attempt-deadline instant for crate-internal pollers.
+    pub(crate) fn attempt_deadline_instant(&self) -> Option<tokio::time::Instant> {
         self.attempt_deadline
+    }
+
+    /// Time left before the executor cuts this attempt (or this precheck): the attempt timeout from its start, or the
+    /// step's deadline if that comes first or the step is [`AttemptBound::Deadline`]. `None` outside the executor. A
+    /// step that wants to stop on its own terms, with its own error, finishes before it reaches zero.
+    #[must_use]
+    pub fn attempt_remaining(&self) -> Option<Duration> {
+        self.attempt_deadline.map(|d| d.saturating_duration_since(tokio::time::Instant::now()))
     }
 
     /// The attempt timeout configured for this step ([`crate::ExecStep::attempt_timeout`] or
@@ -320,5 +324,29 @@ mod tests {
     fn step_is_object_safe() {
         let steps: Vec<Box<dyn Step>> = vec![Box::new(step_fn(|_| async { Ok(()) }))];
         assert_eq!(steps.len(), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn remaining_and_attempt_remaining_track_paused_tokio_time() {
+        let now = tokio::time::Instant::now();
+        let ctx = StepContext::for_attempt(
+            RunId::try_new("run-1").unwrap(),
+            StepId::try_new("step-1").unwrap(),
+            0,
+            CancellationToken::new(),
+            Some(now + Duration::from_secs(10)),
+        )
+        .bounded(Some(now + Duration::from_secs(4)), Duration::from_secs(4));
+
+        assert_eq!(ctx.remaining(), Some(Duration::from_secs(10)));
+        assert_eq!(ctx.attempt_remaining(), Some(Duration::from_secs(4)));
+
+        tokio::time::advance(Duration::from_secs(3)).await;
+        assert_eq!(ctx.remaining(), Some(Duration::from_secs(7)));
+        assert_eq!(ctx.attempt_remaining(), Some(Duration::from_secs(1)));
+
+        tokio::time::advance(Duration::from_secs(2)).await;
+        assert_eq!(ctx.remaining(), Some(Duration::from_secs(5)));
+        assert_eq!(ctx.attempt_remaining(), Some(Duration::ZERO));
     }
 }

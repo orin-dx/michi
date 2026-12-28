@@ -407,7 +407,7 @@ proptest! {
         for h in hints {
             let hint = Hint::new(h);
             tracker.add_hint(&hint);
-            r = r.hint(hint.0);
+            r = r.hint(hint.into_inner());
         }
         for rec in recoveries {
             tracker.add_recovery(&rec);
