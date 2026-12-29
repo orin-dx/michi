@@ -1,0 +1,117 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB09Q2X6HDP155RHF5MPKDN6",
+  "session_id": "84db4720-8fca-4eeb-9a5a-7154eaa237d5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-29T07:02:45.231756Z",
+  "branch": "worktree-ci-single-macos-job",
+  "checkpoints_count": 2,
+  "save_step_count": 2,
+  "files_touched": [
+    ".github/workflows/callisto-release.yml",
+    ".github/workflows/ci.yml",
+    "docs/spec/04-mcp-and-napi.md",
+    "docs/spec/05-scope-and-quality.md"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "e1ffb3fc4f58",
+  "previous_checkpoint_id": "01MAZEJWD8SA9BAFNGCTA67236",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 14,
+    "cache_creation_tokens": 145708,
+    "cache_read_tokens": 997115,
+    "output_tokens": 5290,
+    "api_call_count": 7
+  },
+  "session_token_usage": {
+    "input_tokens": 504,
+    "cache_creation_tokens": 614861,
+    "cache_read_tokens": 50444603,
+    "output_tokens": 125600,
+    "api_call_count": 252,
+    "subagent_tokens": {
+      "input_tokens": 638,
+      "cache_creation_tokens": 671848,
+      "cache_read_tokens": 54709231,
+      "output_tokens": 166814,
+      "api_call_count": 315
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 149,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 145,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 22
+  },
+  "summary": {
+    "intent": "Pick up Gemini's interrupted michi (Rust/NAPI) work after an Antigravity quota limit, finish the remaining waves and review findings, and then get a 0.12.0 release out despite macOS CI runner contention.",
+    "outcome": "Wave 1 PRs, the 4 Entire findings and #161/#165/#167 were fixed and merged, and Tracks 6 and 7 were pushed as branches. The 0.12.0 release failed twice on a cancelled macOS job, so a workflow fix was pushed on `ci/single-macos-job`, finally switched to one Apple job on `macos-15-intel`, but 0.12.0 remains unpublished.",
+    "learnings": {
+      "repo": [
+        "michi is a Rust workspace (michi-core, michi-graph, michi-pipeline) plus the NAPI package @orin-dx/michi; all release in lockstep via Callisto, and release PR #162 must not be merged without the user's explicit OK.",
+        "Local cargo is pinned by mise shims to rustc 1.98.1 and ignores RUSTUP_TOOLCHAIN; CI uses 1.101.0. Put ~/.cargo/bin first on PATH with RUSTUP_TOOLCHAIN=1.101.0 or rustdoc and trybuild (ui_fail, toon_ui_fail) fail falsely.",
+        "Local oxfmt was stale (0.60 vs pinned ^0.83), which made the CI markdown format failure invisible locally.",
+        "`just check` needs to run outside the sandbox (cargo-deny lock), and `just test` needs CI=true without a TTY (pnpm).",
+        "Running checks rewrites fuzz/Cargo.lock and pnpm files as a side effect; revert them before committing.",
+        "CI runs only on PRs, main pushes, the merge queue and manual dispatch, so a pushed branch with no PR has no CI.",
+        "Release workflow builds each platform and publishes only after all builds pass; one cancelled macOS build blocks publishing. Re-running a failed run uses the old workflow version, so a fix needs a fresh workflow_dispatch on main.",
+        "Callisto's release builds both Apple targets on one macos-15-intel runner; the org has a 5-concurrent-macOS-job cap shared across callisto, michi, monokl and wisp. The GitHub arm64 (macos-latest) pool cancels queued jobs after ~15 minutes.",
+        "Antigravity sessions live in ~/.gemini/antigravity-cli/ (conversations/*.db SQLite, brain/*.md artifacts, log/cli-*.log); copy the DB to $TMPDIR before opening it."
+      ],
+      "code": [
+        {
+          "path": "crates/michi-core/src/response.rs",
+          "finding": "root_collision rejected valid status()/already_done() responses; fixed with a Label enum (Caller/Sugar/Library) on sections, library labels skipped in the uniqueness check, and a section_names HashMap plus name_holder making name lookup O(1)."
+        },
+        {
+          "path": "crates/michi-core/src/napi/response.rs",
+          "line": 178,
+          "end_line": 178,
+          "finding": "Hint field became private in #160, so add_hint must use h.into_inner() instead of h.0; this was the one rebase conflict plus a compile break."
+        }
+      ],
+      "workflow": [
+        "Verify claims about another repo against its GitHub origin/main, not a possibly stale local checkout; the runner mistake came from reading a stale Callisto checkout.",
+        "Agents cannot run `gh pr create` because the gh wrapper waits on an org PR-bot token helper that is off limits to them, so the user must open PRs.",
+        "Run both `just check` and `just test` on the exact commit before pushing, even for merge or docs-only commits.",
+        "Mutant-checking new tests (breaking the fix on purpose) confirmed regression tests catch the bug.",
+        "Merge main into branches rather than rebasing or force-pushing, and keep Claude session links out of commits."
+      ]
+    },
+    "friction": [
+      "Gemini's force-push of #161 violated the user's never-force-push rule.",
+      "The sandbox blocked SQLite in-place opens, gh TLS, git commit hooks and GPG signing, requiring unsandboxed retries.",
+      "Auto mode blocked `git commit --amend --no-verify`.",
+      "Local toolchain pinning caused two false check failures before the cause was found.",
+      "Main CI went red twice from the macOS NAPI job never getting a runner.",
+      "The 0.12.0 release failed twice for the same runner-starvation reason and is still unpublished.",
+      "I misread Callisto's macOS runner from a stale checkout and had to redo the CI change.",
+      "The user had to open the Track 6/7 PRs manually, and gh pr create hung on the token helper, so it was unclear whether the PRs were ever opened.",
+      "#162 was merged by the user despite the earlier hold, so 0.12.0 version bump landed on main with no publish."
+    ],
+    "open_items": [
+      "Publish 0.12.0 via a fresh Release workflow run on main (gh workflow run callisto-release.yml --ref main) after the ci/single-macos-job PR merges; needs the user's OK.",
+      "Open a PR for ci/single-macos-job and watch its CI; unverified that aarch64-apple-darwin cross-builds fine from an Intel runner in michi.",
+      "Tracks 6 and 7 branches (refactor/pre-1-0-api-unification, test/harness-and-ci-speed) apparently have no open PRs; the user's claim that they are merged conflicts with GitHub state.",
+      "Release 0.12.0 as it stands ships Sensitive<T> and as_error(), which Track 6 removes in a later version.",
+      "Remove michi's plan-step Apple grouping once Callisto's `callisto matrix` emits one Apple leg; macos-15-intel retires in fall 2027.",
+      "Deferred design decisions: merge KvValue into toon::Value (~440 references), keep StepRecord::reason in to_pipeline(), consolidate test binaries one group per PR starting with trybuild.",
+      "Migrate monokl, wisp and callisto to 0.12 breaking changes (partial_success rename, RecoveryHint accessors, as_error removal, exit_code: 1 snapshots, NotRun(DeadlinePassed)).",
+      "Clean up leftover worktrees (pr165, pr167, main-probe, agent worktrees)."
+    ]
+  }
+}
