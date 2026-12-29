@@ -19,7 +19,7 @@ env:
 jobs:
   # Cheap, standalone check that .prototools is fully proto-installable.
   # This is the ONLY thing in this file that exercises the same
-  # moonrepo/setup-toolchain -> proto install path callisto-release.yml's
+  # titon/setup-toolchain -> proto install path callisto-release.yml's
   # Callisto actions use internally -- without this job, .prototools could
   # break silently and only surface at actual release time (which is what
   # happened: multiple tools here had no working proto plugin, and CI
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+      - uses: titon/setup-toolchain@c4aa12fe097d6e6170213db1e7dbe63ab1e23955 # v0.6.6
 
   # Callisto's own pre-flight: config health, package discovery, changeset syntax, and a dry run of the release plan.
   callisto:
@@ -190,7 +190,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+      - uses: titon/setup-toolchain@c4aa12fe097d6e6170213db1e7dbe63ab1e23955 # v0.6.6
         with:
           auto-install: true
       - name: Assert every published package has the same version
