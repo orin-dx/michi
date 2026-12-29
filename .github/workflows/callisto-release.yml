@@ -193,19 +193,22 @@ jobs:
               callisto --format json matrix --package "$package"
             done < <(jq -r '[.operations[].id.package] | unique[]' "$intent")
           } | jq -s '{platformTargets: (map(.platformTargets) | add // {})}' > "$RUNNER_TEMP/matrix.json"
-          # Callisto's hostRunner/useCross as given (aarch64 and musl Linux cross-compile with cargo-zigbuild on
-          # ubuntu-latest; both macOS targets build on macos-latest). Targets that share a host runner, cross setting
-          # and package build in one leg: both Apple targets then take one macOS runner instead of two, so a release
-          # no longer waits on a second macOS runner that may never come. A Linux runner builds one target per leg.
+          # Callisto's hostRunner/useCross as given for Linux (aarch64 and musl Linux cross-compile with
+          # cargo-zigbuild on ubuntu-latest). Both Apple targets build in one leg on macos-15-intel, as Callisto's own
+          # release does: GitHub's arm64 macOS pool (macos-latest) has left jobs queued until they were cancelled
+          # with no runner, the Intel pool has separate capacity, and the org shares a cap on concurrent macOS jobs,
+          # so one macOS job per release instead of two. The Intel runner links aarch64-apple-darwin through Apple's
+          # SDK. macos-15-intel retires in fall 2027; drop this override once `callisto matrix` emits the Apple leg.
+          # A Linux runner builds one target per leg.
           targets=$(jq -c '[.platformTargets[] | select(.kind == "napi") | .targets[]] | unique_by(.artifactName)' \
             "$RUNNER_TEMP/matrix.json")
           matrix=$(jq -c '
-            group_by([.packageDir, .hostRunner, .useCross,
-              (if (.triple | endswith("-apple-darwin")) then "apple-darwin" else .triple end)])
+            group_by([.packageDir, .useCross,
+              (if (.triple | endswith("-apple-darwin")) then "apple-darwin" else [.hostRunner, .triple] end)])
             | map({
                 name: (if length > 1 then "apple-darwin" else .[0].triple end),
                 triples: ([.[].triple] | join(" ")),
-                hostRunner: .[0].hostRunner,
+                hostRunner: (if (.[0].triple | endswith("-apple-darwin")) then "macos-15-intel" else .[0].hostRunner end),
                 useCross: .[0].useCross,
                 packageDir: .[0].packageDir
               })' <<< "$targets")

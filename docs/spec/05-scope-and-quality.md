@@ -195,7 +195,7 @@ Benchmarks live in `crates/michi-core/benches/` and run via `divan`; CI builds t
 - Every NAPI export with representative inputs
 - Error cases: mismatched row lengths, oversized inputs, null values
 - `AgentResponse` builder via NAPI, every path — including the `Option`/`take` "already consumed" guard
-- Platform binary loading on the CI matrix, on every target whose runner can execute the binary (`darwin-arm64` on `macos-latest`, `linux-x64-gnu`, `linux-arm64-gnu`)
+- Platform binary loading on the CI matrix, on every target whose runner can execute the binary (`darwin-x64` on `macos-15-intel`, `linux-x64-gnu`, `linux-arm64-gnu`)
 
 **Consumer integration tests:**
 

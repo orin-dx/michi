@@ -288,11 +288,11 @@ jobs:
     strategy:
       fail-fast: false
       # Every target in packages/michi-node/package.json's napi.targets. Both
-      # macOS targets build in one job on macos-latest (Apple Silicon): Apple's
-      # SDK links x86_64-apple-darwin there without cargo-zigbuild, and one
-      # macOS job instead of two keeps us out of the macOS runner queue. Intel
-      # runners are the smaller pool and are being retired, so the Node tests
-      # run natively on aarch64-apple-darwin. `cross` links with cargo-zigbuild, as the
+      # macOS targets build on one macos-15-intel runner, as the release does
+      # (Apple's SDK links aarch64-apple-darwin without cargo-zigbuild; the
+      # Intel pool hands out runners where GitHub's arm64 macOS pool has left
+      # jobs queued until cancelled), and the Node tests run natively on
+      # x86_64-apple-darwin. `cross` links with cargo-zigbuild, as the
       # release build does for these targets. `test` runs the Node tests only
       # where the runner executes a built binary natively:
       # aarch64-unknown-linux-gnu builds on GitHub's arm64 runner for that
@@ -301,8 +301,8 @@ jobs:
       matrix:
         include:
           - name: apple-darwin
-            targets: aarch64-apple-darwin,x86_64-apple-darwin
-            runner: macos-latest
+            targets: x86_64-apple-darwin,aarch64-apple-darwin
+            runner: macos-15-intel
             test: true
           - name: x86_64-unknown-linux-gnu
             targets: x86_64-unknown-linux-gnu
