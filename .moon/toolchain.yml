@@ -1,5 +1,5 @@
-# https://moonrepo.dev/docs/config/toolchain
-$schema: "https://moonrepo.dev/schemas/toolchain.json"
+# https://titon.dev/docs/config/toolchain
+$schema: "https://titon.dev/schemas/toolchain.json"
 
 javascript:
   packageManager: pnpm
