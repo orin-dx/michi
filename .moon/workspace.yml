@@ -1,4 +1,4 @@
-$schema: "https://titon.dev/schemas/workspace.json"
+$schema: "https://titon.dev/schemas/v2/workspace.json"
 
 projects:
   - "crates/*"

@@ -1,4 +1,4 @@
-$schema: "https://titon.dev/schemas/project.json"
+$schema: "https://titon.dev/schemas/v2/project.json"
 
 language: rust
 
