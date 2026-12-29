@@ -42,7 +42,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: orin-dx/callisto/.github/actions/callisto-validate@4c566deff512b46b5492fd82dcac6930547f96ea # callisto@0.22.0
+      - uses: orin-dx/callisto/.github/actions/callisto-validate@f52905b688b3fc29e4751d8dd026107d6fccb56e # callisto@0.24.0
 
   lint:
     name: Lint

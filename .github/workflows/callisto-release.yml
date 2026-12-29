@@ -128,10 +128,10 @@ jobs:
 
       # The default version command (`callisto version`) refreshes lockfiles
       # and the action appends --emit-decision .callisto/release-decision.json.
-      - uses: orin-dx/callisto/.github/actions/callisto-action@4c566deff512b46b5492fd82dcac6930547f96ea # callisto@0.22.0
+      - uses: orin-dx/callisto/.github/actions/callisto-action@f52905b688b3fc29e4751d8dd026107d6fccb56e # callisto@0.24.0
         with:
           mode: version-pr
-          version: callisto@0.22.0
+          version: callisto@0.24.0
           branch: main
           release_branch: callisto/version-packages
         env:
@@ -157,9 +157,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@4c566deff512b46b5492fd82dcac6930547f96ea # callisto@0.22.0
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@f52905b688b3fc29e4751d8dd026107d6fccb56e # callisto@0.24.0
         with:
-          version: callisto@0.22.0
+          version: callisto@0.24.0
           # Run only a Callisto binary whose attestation verifies; the default falls back to a crates.io build.
           verification: require
 
@@ -193,29 +193,19 @@ jobs:
               callisto --format json matrix --package "$package"
             done < <(jq -r '[.operations[].id.package] | unique[]' "$intent")
           } | jq -s '{platformTargets: (map(.platformTargets) | add // {})}' > "$RUNNER_TEMP/matrix.json"
-          # Callisto's hostRunner/useCross as given for Linux (aarch64 and musl Linux cross-compile with
-          # cargo-zigbuild on ubuntu-latest). Both Apple targets build in one leg on macos-15-intel, as Callisto's own
-          # release does: GitHub's arm64 macOS pool (macos-latest) has left jobs queued until they were cancelled
-          # with no runner, the Intel pool has separate capacity, and the org shares a cap on concurrent macOS jobs,
-          # so one macOS job per release instead of two. The Intel runner links aarch64-apple-darwin through Apple's
-          # SDK. macos-15-intel retires in fall 2027; drop this override once `callisto matrix` emits the Apple leg.
-          # A Linux runner builds one target per leg.
+          # Callisto's hostRunner/useCross as given (since callisto 0.24, `callisto matrix` reports macos-15-intel for
+          # both Apple targets; aarch64 and musl Linux cross-compile with cargo-zigbuild on ubuntu-latest). As in
+          # Callisto's matrix workflow template: macOS runners are scarce and the org shares a cap on concurrent macOS
+          # jobs, so one macOS leg builds every Apple target; other targets keep a leg each.
           targets=$(jq -c '[.platformTargets[] | select(.kind == "napi") | .targets[]] | unique_by(.artifactName)' \
             "$RUNNER_TEMP/matrix.json")
-          matrix=$(jq -c '
-            group_by([.packageDir, .useCross,
-              (if (.triple | endswith("-apple-darwin")) then "apple-darwin" else [.hostRunner, .triple] end)])
-            | map({
-                name: (if length > 1 then "apple-darwin" else .[0].triple end),
-                triples: ([.[].triple] | join(" ")),
-                hostRunner: (if (.[0].triple | endswith("-apple-darwin")) then "macos-15-intel" else .[0].hostRunner end),
-                useCross: .[0].useCross,
-                packageDir: .[0].packageDir
-              })' <<< "$targets")
-          if [[ $(jq '[.[].triples | split(" ")[]] | length' <<< "$matrix") != $(jq length <<< "$targets") ]]; then
-            echo "::error::grouping the napi targets into build legs lost or duplicated a target: $matrix"
-            exit 1
-          fi
+          matrix=$(jq -c '. as $entries
+            | [group_by([.hostRunner, .useCross, .packageDir,
+                (if (.hostRunner | startswith("macos")) then null else .triple end)])[]
+              | (.[0] | {hostRunner, useCross, packageDir})
+                + {name: (map(.artifactName) | join("+")), triples: (map(.triple) | join(" "))}]
+            | if ([.[].triples | split(" ")[]] | sort) == ($entries | map(.triple) | sort)
+              then . else error("build legs must cover every napi target once") end' <<< "$targets")
           # pack-npm places one package's JS binding; a second addon needs per-package placement. A release with no
           # addon skips the build and placement entirely (the fixed group always includes the npm package today).
           napi_dirs=$(jq -c '[.[].packageDir] | unique' <<< "$matrix")
@@ -388,9 +378,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@4c566deff512b46b5492fd82dcac6930547f96ea # callisto@0.22.0
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@f52905b688b3fc29e4751d8dd026107d6fccb56e # callisto@0.24.0
         with:
-          version: callisto@0.22.0
+          version: callisto@0.24.0
           verification: require
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -424,9 +414,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@4c566deff512b46b5492fd82dcac6930547f96ea # callisto@0.22.0
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@f52905b688b3fc29e4751d8dd026107d6fccb56e # callisto@0.24.0
         with:
-          version: callisto@0.22.0
+          version: callisto@0.24.0
           verification: require
 
       # Callisto packs @orin-dx/michi with pnpm (the workspace's manager) and the platform packages with npm.
@@ -571,9 +561,9 @@ jobs:
           # Callisto pushes the release tags from this checkout.
           persist-credentials: true # zizmor: ignore[artipacked]
 
-      - uses: orin-dx/callisto/.github/actions/setup-callisto@4c566deff512b46b5492fd82dcac6930547f96ea # callisto@0.22.0
+      - uses: orin-dx/callisto/.github/actions/setup-callisto@f52905b688b3fc29e4751d8dd026107d6fccb56e # callisto@0.24.0
         with:
-          version: callisto@0.22.0
+          version: callisto@0.24.0
           verification: require
 
       # Node and npm from .prototools for `npm publish` and its provenance, rather than the runner image's npm. Nothing
