@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB4NSQWXJZBE79A8A5P2HP0T",
+  "session_id": "2d22b520-95a1-4544-b2c8-f930d469d2d5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-30T23:50:42.109594Z",
+  "branch": "subagent-Wave-1-Track-3--redact-security---perf-self-0ec1f22b-michi",
+  "checkpoints_count": 2,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/michi-core/src/redact.rs",
+    "crates/michi-core/tests/domain_error_causes.rs",
+    "crates/michi-core/tests/redact.rs",
+    "crates/michi-core/tests/redact_differential.rs",
+    "crates/michi-core/tests/redact_shapes.rs"
+  ],
+  "agent": "Antigravity",
+  "model": "gemini-4-neon-high",
+  "turn_id": "ba569d6721e3",
+  "previous_checkpoint_id": "",
+  "token_usage": {
+    "input_tokens": 120163,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1219285,
+    "output_tokens": 47619,
+    "api_call_count": 16
+  },
+  "session_token_usage": {
+    "input_tokens": 120163,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 1219285,
+    "output_tokens": 47619,
+    "api_call_count": 16
+  },
+  "redaction": {
+    "replacements": 109,
+    "layers": {
+      "betterleaks": 88,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 8,
+      "credentialed_uri": 24,
+      "entropy": 3,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 2
+  }
+}
