@@ -1,5 +1,30 @@
 # michi-node
 
+## 0.12.0
+
+_2026-12-28 · [compare](https://github.com/orin-dx/michi/compare/michi-node@0.11.0...michi-node@0.12.0)_
+
+### Minor Changes
+
+- **Core-owned memory and render limits for `AgentResponse` and `renderToon`.** Replaces the old cumulative string/structure byte budget with direct held-memory (32 MiB) and per-surface render-size (256 MiB) checks computed by `michi-core`.
+
+  **Breaking:** `AgentResponse` and `renderToon` limit errors now report the held or rendered byte bound instead of `cumulative byte total` / `cumulative held total`: `response would hold N bytes, maximum 33554432`, `response would render up to N bytes, maximum 268435456`, and `output would render up to N bytes, maximum 268435456`. Update any caller matching the previous error strings.
+
+  - Why: plain-text responses no longer pay the 19× worst-case control-character tax, while hostile amplification tables (including a long section name repeated across many cut cells beside another cut section) are rejected up front before rendering.
+  - Any single call that passes the per-call caps (16 MiB strings, 1,000,000 cells, 10,000 steps or 30,000 partial-success entries) still fits a fresh `AgentResponse` and leaves the builder unchanged on error.
+
+### Patch Changes
+
+- **Wire consistency, performance, and NAPI string-boundary hardening.** Fixes JSON/TOON parity and validation edge cases across `michi-core` and `@orin-dx/michi`, eliminates hot-path allocations, and guards every remaining NAPI string argument before V8-to-Rust copy.
+
+  - JSON KV floats now round and format through TOON's canonical number writer (`1.5` instead of `1.500`, `0` instead of `-0.00`, `1e+300` instead of 303 digits), matching the TOON text body.
+  - `toon::list()` now rejects reserved root keys immediately before item serialization and bails early inside the item loop once `MAX_FIELDS` or `MAX_CELLS` is exceeded, preventing dense-matrix OOMs on rejected inputs.
+  - `AgentResponse` omits `"sections"` from JSON and `structuredContent` when validation fails, detects duplicate section names across `Section::kv` and other sections (an earlier `kv_items()` section moves to `{name}_kv` when `items()`, `status()` or `already_done()` claims the type name, and the fixed `status`/`already_done` labels never count as a duplicate, so `AgentResponse::new("status").status(s)` composes with `items()`/`kv_items()` in any order), and sets `budget.truncated` to `true` whenever a TOON cell was cut.
+  - In `@orin-dx/michi`, omitting `StatusItem.health` now renders `null` (matching Rust `StatusItem`) and `degraded:` / `error:` prefixes strip once rather than repeatedly; all string-taking exports (`parseRetryAfter`, `truncate`, `new AgentResponse`, `hint`, `recoveryHint`, `truncationHint`, `humanContent`, `renderFor`) now reject oversized strings by UTF-16 length before copying out of V8.
+  - Performance improvements: byte-slice bulk escaping shared between TOON and JSON, zero-clone `CallToolResult` / `ContentBlock` serialization, single-section move without memcpy, single-pass `truncate()`, and an O(1) UTF-16 fast path in NAPI string budgeting.
+- Dependency updates
+  - `michi-core` → `0.12.0`
+
 ## 0.11.0
 
 _2026-12-28 · [compare](https://github.com/orin-dx/michi/compare/michi-node@0.10.0...michi-node@0.11.0)_
