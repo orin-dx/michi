@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB4NSX8R2KRC3CS3FN4Y2M2J",
+  "strategy": "manual-commit",
+  "branch": "subagent-Wave-1-Track-1--michi-pipeline-self-a8c87290-michi",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "crates/michi-pipeline/src/breaker.rs",
+    "crates/michi-pipeline/src/exec.rs",
+    "crates/michi-pipeline/src/plan.rs",
+    "crates/michi-pipeline/src/poll.rs",
+    "crates/michi-pipeline/src/record.rs",
+    "crates/michi-pipeline/src/scheduler.rs",
+    "crates/michi-pipeline/tests/blocking.rs",
+    "crates/michi-pipeline/tests/concurrency.rs",
+    "crates/michi-pipeline/tests/deadline_groups.rs",
+    "crates/michi-pipeline/tests/durable_latency.rs",
+    "crates/michi-pipeline/tests/durable_start_races.rs",
+    "crates/michi-pipeline/tests/effects.rs",
+    "crates/michi-pipeline/tests/execute.rs",
+    "crates/michi-pipeline/tests/poll.rs",
+    "crates/michi-pipeline/tests/resume_inference.rs",
+    "crates/michi-pipeline/tests/resume_trust.rs",
+    "crates/michi-pipeline/tests/scaling.rs",
+    "docs/spec/08-pipeline-execution.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "redaction": {
+    "replacements": 4,
+    "layers": {
+      "betterleaks": 3,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 1,
+      "entropy": 1,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
