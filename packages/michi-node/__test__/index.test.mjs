@@ -82,6 +82,14 @@ void describe('an empty AgentResponse', () => {
     assert.strictEqual(r.renderText(), 'issue: []\ntotalCount: 0\nhelp[1]: Try x')
   })
 
+  void it('renders nothing for an empty type name, the Rust empty()', () => {
+    const r = new AgentResponse('')
+    assert.strictEqual(r.renderText(), '')
+    assert.strictEqual(JSON.parse(r.renderJson()).body, '')
+    r.hint('Try x')
+    assert.strictEqual(r.renderText(), 'help[1]: Try x')
+  })
+
   void it('renders an empty list section the same way', () => {
     const r = new AgentResponse('other')
     r.items([], ['id'])
