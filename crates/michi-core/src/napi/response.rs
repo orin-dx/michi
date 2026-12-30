@@ -329,7 +329,9 @@ impl JsAgentResponse {
 
 #[napi]
 impl JsAgentResponse {
-    /// Create a new response builder for the given type name, `new AgentResponse(typeName)`.
+    /// Create a new response builder for the given type name, `new AgentResponse(typeName)`. An untouched response
+    /// renders `typeName: []` and `totalCount: 0`. An empty `typeName` has no list to render, Rust's
+    /// `AgentResponse::empty()`, for a response that carries only an error, status, pipeline or hints.
     ///
     /// # Errors
     ///

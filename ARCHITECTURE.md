@@ -105,4 +105,4 @@ The NAPI boundary (`crates/michi-core/src/napi/`) has a specific constructor dis
 
 This asymmetry is intentional. The NAPI layer operates in a "be maximally resilient to JS input, fail loudly only for truly unrecoverable cases" mode; the Rust library layer operates in a "signal problems explicitly through types" mode.
 
-**Error output path:** an error is a part of a response. `DomainError::to_call_tool_result()` is `AgentResponse::new(..).error(e).to_call_tool_result()`, and a response with data adds the error with `.error(e)`. Either way `structured_content` has one shape: `{body, error: {code, message, causes, retryable}, sections?, hints, recovery, isError}`. `as_error()` marks a response failed without a typed error.
+**Error output path:** an error is a part of a response. `DomainError::to_call_tool_result()` is `AgentResponse::empty().error(e).to_call_tool_result()`, and a response with data adds the error with `.error(e)`. Either way `structured_content` has one shape: `{body, error: {code, message, causes, retryable}, sections?, hints, recovery, isError}`. A response is an error only when it holds a typed error or a validation failure.

@@ -81,8 +81,9 @@ enum HintSource {
 
 impl AgentResponse {
     /// Create a new, empty response for the given type name. The name labels the sections that
-    /// [`items`](Self::items) and [`kv_items`](Self::kv_items) add. A response that never gets a section, budget or
-    /// provenance renders `name: []` and `totalCount: 0`, the definitive empty list.
+    /// [`items`](Self::items) and [`kv_items`](Self::kv_items) add. A response that never gets a section, budget,
+    /// provenance or error renders `name: []` and `totalCount: 0`, the definitive empty list. An empty name has no
+    /// list to render: `new("")` is [`empty`](Self::empty).
     #[must_use]
     pub fn new(type_name: impl Into<String>) -> Self {
         Self {
@@ -1427,6 +1428,16 @@ mod tests {
                 AgentResponse::new("ignored").error(e.clone()).render(format)
             );
         }
+    }
+
+    #[test]
+    fn an_empty_type_name_renders_as_empty() {
+        let untouched = AgentResponse::new("");
+        assert_eq!(untouched.render(OutputFormat::Text), "");
+        assert_eq!(untouched.render(OutputFormat::Json), AgentResponse::empty().render(OutputFormat::Json));
+        let hinted = AgentResponse::new("").hint("h");
+        assert_eq!(hinted.render(OutputFormat::Text), "help[1]: h");
+        assert_eq!(hinted.render(OutputFormat::Text), AgentResponse::empty().hint("h").render(OutputFormat::Text));
     }
 
     #[test]
