@@ -1,0 +1,48 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB4NT37ER2P1S8Q273SQ8BW0",
+  "strategy": "manual-commit",
+  "branch": "subagent-Wave-1-Track-2--michi-graph-self-d3cb0933-michi",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "crates/michi-graph/src/algo.rs",
+    "crates/michi-graph/src/dag.rs",
+    "crates/michi-graph/src/graph.rs",
+    "crates/michi-graph/src/violation.rs",
+    "crates/michi-graph/tests/accessors.rs",
+    "crates/michi-graph/tests/edge_kinds.rs",
+    "crates/michi-graph/tests/graph.rs",
+    "crates/michi-graph/tests/review_findings.rs",
+    "crates/michi-graph/tests/scaling.rs",
+    "docs/spec/09-graph.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": ""
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 139200,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 2107473,
+    "output_tokens": 37419,
+    "api_call_count": 26
+  },
+  "redaction": {
+    "replacements": 0,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 0,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}
