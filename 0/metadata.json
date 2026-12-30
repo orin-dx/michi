@@ -1,0 +1,108 @@
+{
+  "cli_version": "0.14.2-nightly.202612240615.360fff117",
+  "checkpoint_id": "01MB2KTWKNNW87R6TGYJ485VNV",
+  "session_id": "84db4720-8fca-4eeb-9a5a-7154eaa237d5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-30T04:38:05.80669Z",
+  "branch": "scratch/validate-test",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/michi-core/src/lib.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "c4b2714154b9",
+  "previous_checkpoint_id": "01MB2KT92M9Z6S55H8DBZRFTA4",
+  "compact_transcript_start": 0,
+  "session_token_usage": {
+    "input_tokens": 592,
+    "cache_creation_tokens": 997179,
+    "cache_read_tokens": 58568109,
+    "output_tokens": 149263,
+    "api_call_count": 296,
+    "subagent_tokens": {
+      "input_tokens": 638,
+      "cache_creation_tokens": 671848,
+      "cache_read_tokens": 54709231,
+      "output_tokens": 166814,
+      "api_call_count": 315
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 166,
+    "layers": {
+      "betterleaks": 4,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 162,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 32
+  },
+  "summary": {
+    "intent": "Pick up Gemini's stalled michi work after an Antigravity quota limit: finish Wave 1 PRs, resolve Entire findings, complete Wave 2 Tracks 6 and 7, then unblock and publish the 0.12.0 release and adopt Callisto 0.24.",
+    "outcome": "Wave 1 and #161/#165/#167 merged, Entire findings fixed and resolved, Tracks 6 and 7 pushed and merged, macOS single-job fix merged (#169), 0.12.0 published to crates.io and npm. The Callisto 0.24 bump is pushed (889a6b2c) and a callisto-validate trial was in progress.",
+    "learnings": {
+      "repo": [
+        "Local cargo is pinned by mise shims to rustc 1.98.1 and ignores RUSTUP_TOOLCHAIN, causing false rustdoc and trybuild (ui_fail, toon_ui_fail) failures. Put ~/.cargo/bin first with RUSTUP_TOOLCHAIN=1.101.0 (CI's version) and verify with rustc --version.",
+        "Local oxfmt can be stale (0.60 vs pinned ^0.83), producing markdown-format results that differ from CI. Install the pinned version via pnpm.",
+        "just check needs to run outside the sandbox (cargo-deny db lock); just test needs CI=true without a TTY (pnpm aborts otherwise).",
+        "Building the NAPI addon rewrites fuzz/Cargo.lock and pnpm files; revert these side effects before committing.",
+        "Antigravity (Gemini) sessions live in a SQLite conversation DB plus brain/ artifacts; copy the DB to TMPDIR to read it, since the sandbox can't open it in place.",
+        "The release workflow only publishes on a version-PR merge; recovery needs a workflow_dispatch with release_source_sha set to the full commit hash. A re-run of a failed run uses the old workflow definition.",
+        "macOS runner choice: macos-latest (arm64) had a pool shortage that cancelled jobs after about 15 minutes with no runner; macos-15-intel has separate capacity. Callisto builds both Apple targets in one job on macos-15-intel. Intel images retire in fall 2027.",
+        "Callisto 0.24 matrix reports macos-15-intel for both Apple targets, so michi's runner override was removed. The plan step now uses its template grouping: every macOS target in one leg, each Linux target its own.",
+        "A fix to the section-name uniqueness check: status()/already_done() sections get a library-fixed Label (Caller/Sugar/Library) that the duplicate check skips, and an earlier kv_items section holding the type name is renamed to {name}_kv. Section names are tracked in a HashMap counter for O(1) lookup.",
+        "Other local repo checkouts (e.g. Callisto) can be stale; read other repos from GitHub origin/main."
+      ],
+      "code": [
+        {
+          "path": "crates/michi-core/src/napi/response.rs",
+          "line": 530,
+          "end_line": 545,
+          "finding": "The hint() conflict resolved by keeping the branch's budgeted-string version plus add_hint, and changing b.hint(h.0) to h.into_inner() because Hint's field became private in #160."
+        },
+        {
+          "path": "crates/michi-core/src/response.rs",
+          "line": 166,
+          "end_line": 188,
+          "finding": "pick_kv_sugar_name/has_section_name scanned all sections per kv_items call (O(N^2)); replaced with a section_names HashMap counter and a name_holder index."
+        },
+        {
+          "path": ".github/workflows/callisto-release.yml",
+          "finding": "The plan step groups targets sharing a runner into one build leg, with guards that fail if a target is lost/duplicated or a leg yields fewer .node files than targets."
+        }
+      ],
+      "workflow": null
+    },
+    "friction": [
+      "Gemini hit a 429 quota limit mid-rebase and had force-pushed #161 against the no-force-push rule.",
+      "Local toolchain and oxfmt version drift gave false check failures that cost several reruns.",
+      "macOS runner contention cancelled the release build twice, blocking 0.12.0.",
+      "I misread a stale local Callisto checkout and wrongly moved the Apple job to macos-latest, which cost an extra commit and correction.",
+      "I hand-typed a commit hash that was wrong, causing a wasted failed release dispatch.",
+      "gh pr create hung for agents and sometimes for me; the PR for ci/callisto-0.24 could not be opened by me.",
+      "Release PR #162 was merged against the user's hold, and the computer slept mid-response twice.",
+      "The sandbox blocked DB access, tmp writes, git hooks and network."
+    ],
+    "open_items": [
+      "Open the PR for ci/callisto-0.24 (889a6b2c) if it doesn't exist yet; GitHub showed none at last check.",
+      "Finish testing callisto-validate with since: origin/main on a separate branch, using a docs-only diff to see whether it demands a changeset, and note that it needs fetch-depth: 0.",
+      "Decide on merging KvValue into toon::Value (about 440 references, wire-format decisions).",
+      "Decide on keeping StepRecord::reason in to_pipeline() (changes the table shape).",
+      "Merge test binaries one group per PR, starting with the trybuild binaries.",
+      "Track 6 breaking changes need consumer migrations in monokl, wisp and callisto (as_error/asError, Sensitive, exit_code: 1, NotRun(DeadlinePassed)).",
+      "Clean up leftover worktrees (pr167, pr165, agent worktrees).",
+      "The new Feature isolation CI job isn't a required check unless added to branch protection.",
+      "The Track 6 changeset's breaking changes ship in the next version (0.13.0)."
+    ]
+  }
+}
