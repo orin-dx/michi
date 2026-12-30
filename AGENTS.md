@@ -34,6 +34,22 @@
 - Write docs in plain, concise language. Keep them friendly and scannable; remove filler and AI-sounding prose.
 - Comments should explain non-obvious choices, stay useful, and wrap at 120 columns.
 
+## Plugins
+
+Start work with `/wisp:work`, or the mode directly so its checks run:
+
+- Options before deciding: `/wisp:explore`. Does it work: `/wisp:spike`.
+- Bug or review findings: `/wisp:fix`. Real feature or shared change: `/wisp:build`.
+- Verify or find bugs: `/wisp:check`. Commit, changeset or release: `/wisp:ship`.
+
+State the tier, the brief and the evidence bar first; end with the evidence and a "Not verified:" list.
+
+Packs: rust-house, ts-house
+
+This file wins where a pack differs: `michi-core` has no `thiserror` (its errors implement `Error` by hand, so the default build depends on `compact_str` alone); maps are `BTreeMap` for output and `HashMap` for internal state, not `FxHashMap`; Node tests use `node:test`, not vitest.
+
+Pull requests are opened by Entire from the branch's trail, so `/wisp:ship` stops at the commit: push the branch and create or link its trail (`entire trail create`, then `entire trail ci-pr`). Do not open the PR with `gh`.
+
 ## Philosophy
 
 - Before adding a new primitive or judging whether work is "done," read `PRINCIPLES.md` — the inclusion checklist and process conventions this project runs on.
