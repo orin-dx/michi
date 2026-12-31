@@ -1,0 +1,298 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB786S2R5MQ13AYDK5B7E57M",
+  "session_id": "84db4720-8fca-4eeb-9a5a-7154eaa237d5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-31T23:51:00.87315Z",
+  "branch": "feat/js-subset-parity",
+  "checkpoints_count": 4,
+  "save_step_count": 1,
+  "files_touched": [
+    ".github/workflows/ci.yml",
+    "crates/michi-core/tests/parity_corpus.rs",
+    "docs/guides/mcp-tools.md",
+    "docs/spec/06-decisions.md",
+    "moon.yml",
+    "packages/michi-node/README.md",
+    "packages/michi-node/__test__/fixtures/parity-corpus.json",
+    "packages/michi-node/__test__/parity.test.mjs",
+    "packages/michi-node/package.json",
+    "packages/michi-node/pnpm-lock.yaml",
+    "packages/michi-node/pnpm-workspace.yaml"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "1cbab9d82796",
+  "previous_checkpoint_id": "01MB6W6E9ERNNTWWK0QCTNJFAD",
+  "checkpoint_transcript_start": 13275,
+  "transcript_lines_at_start": 13275,
+  "compact_transcript_start": 954,
+  "token_usage": {
+    "input_tokens": 94,
+    "cache_creation_tokens": 197682,
+    "cache_read_tokens": 7405865,
+    "output_tokens": 32862,
+    "api_call_count": 47,
+    "subagent_tokens": {
+      "input_tokens": 30,
+      "cache_creation_tokens": 51258,
+      "cache_read_tokens": 785212,
+      "output_tokens": 6238,
+      "api_call_count": 14
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 1544,
+    "cache_creation_tokens": 2848673,
+    "cache_read_tokens": 175185619,
+    "output_tokens": 468941,
+    "api_call_count": 772,
+    "subagent_tokens": {
+      "input_tokens": 1282,
+      "cache_creation_tokens": 1849172,
+      "cache_read_tokens": 77039992,
+      "output_tokens": 326759,
+      "api_call_count": 599
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 463,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 432,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_019KcbuinDmURAYP2NvUAtuX",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp-packs:list"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6688,
+        "end": 6689,
+        "entry_ids": [
+          "954ce898-4f44-4e24-a60c-5c0e20bc1b2c"
+        ],
+        "tool_use_id": "toolu_019KcbuinDmURAYP2NvUAtuX"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_019KcbuinDmURAYP2NvUAtuX"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp-packs:list",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01YacTgwEZpagbYR2hsWqrvS",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp-packs:load"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6733,
+        "end": 6734,
+        "entry_ids": [
+          "9c60fd7d-1de4-4c6a-a364-596f0a8ce450"
+        ],
+        "tool_use_id": "toolu_01YacTgwEZpagbYR2hsWqrvS"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01YacTgwEZpagbYR2hsWqrvS"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp-packs:load",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01BorNBeugeePNqn46YoA9ea",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:build"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6815,
+        "end": 6816,
+        "entry_ids": [
+          "f6f110e2-52e0-4234-a546-8209b598544b"
+        ],
+        "tool_use_id": "toolu_01BorNBeugeePNqn46YoA9ea"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01BorNBeugeePNqn46YoA9ea"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:build",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01AQ98TqAzegHZbNyXqwvRGN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6827,
+        "end": 6828,
+        "entry_ids": [
+          "519e95d9-5bc1-40a8-9541-9dfa03ae20b3"
+        ],
+        "tool_use_id": "toolu_01AQ98TqAzegHZbNyXqwvRGN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01AQ98TqAzegHZbNyXqwvRGN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01JLL94AKsuM9uRPhJqfKLDi",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:changeset"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "051dc4002d13",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 8208,
+        "end": 8209,
+        "entry_ids": [
+          "c49b2562-fc3c-4a69-9a1b-526e47039628"
+        ],
+        "tool_use_id": "toolu_01JLL94AKsuM9uRPhJqfKLDi"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01JLL94AKsuM9uRPhJqfKLDi"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:changeset",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 77
+  },
+  "summary": {
+    "intent": "Finish and verify the stacked PRs #176-#178 (hardening, structuredContent opt-in, exit_code removal), set trail priorities, then continue the evaluation plan with decision 2: declare the JS binding a subset of the Rust API and back it with a parity test.",
+    "outcome": "Verifier round 2 passed on #178 and priorities were set (684 high, 691 high, 695 low). #177 waits on Entire's approval gate. Decision 2 was implemented: a shared parity corpus with Rust and Node tests, a mutant check on the binding, docs and a decision-log entry. It was committed and `just check`/`just test` were started, but their results are not in the transcript.",
+    "learnings": {
+      "repo": [
+        "PRs #176, #177 and #178 are stacked, so they must merge in order through the merge queue.",
+        "Entire Gates can fail on a trail awaiting human approval even when CI and findings are clean (trail 691 had no findings).",
+        "Node tests are listed by name in four places: package.json, ci.yml (twice) and the Alpine step. The moon Node task's cache inputs must include new fixtures such as the parity corpus.",
+        "`just test` can exit 0 purely from moon cache hits, so an uncached `cargo nextest run --workspace --all-features` is needed to confirm the Rust side.",
+        "`just check` fails in the sandbox at `cargo deny` because of the read-only advisory DB lock. Run `just deny` outside the sandbox instead.",
+        "`exit_code` is no longer a reserved root key in the TOON writer, so it is accepted as a key, type name and section name.",
+        "The decision log (06-decisions.md) records reversals with a 'Supersedes' line. Docs mentioning exit_code are exempt only for PartialSuccess::exit_code and dated decision entries.",
+        "`exact_decimals` is crate-private, so the Rust parity test must build values through the public KvValue constructors. Rust `items()` takes no total count, so a separate path is needed to set one.",
+        "The parity corpus is a JSON fixture (parity-corpus.json). Rust records the expected outputs and Node asserts it renders identical bytes."
+      ],
+      "code": [
+        {
+          "path": "docs/spec/02-toon-format.md",
+          "line": 134,
+          "finding": "The validation-failure description was changed to `error: toon_validation_failed` / `kv_validation_failed` plus a quoted `message` and `causes`, with no exit_code claim."
+        },
+        {
+          "path": "crates/michi-core/src/response.rs",
+          "line": 642,
+          "end_line": 646,
+          "finding": "Extra validation failures are rendered as `causes` of the first failure."
+        },
+        {
+          "path": "crates/michi-core/src/toon/mod.rs",
+          "line": 28,
+          "end_line": 29,
+          "finding": "RESERVED_ROOT_KEYS no longer contains exit_code."
+        },
+        {
+          "path": "crates/michi-core/tests/toon_blocks.rs",
+          "line": 426,
+          "end_line": 429,
+          "finding": "The test was extended to check exit_code as a type name and as a section name, not just a key."
+        }
+      ],
+      "workflow": [
+        "A verifier subagent's hand-back is not user approval; treat it as a report and check its claims.",
+        "A mutant check, such as dropping totalCount in the napi binding and expecting the parity test to fail, confirms that a new test actually catches regressions.",
+        "Compare the generated index.d.ts against the Rust builder to enumerate the JS API surface when shell output is garbled.",
+        "Set trail priority by impact and by position in the stack: blocking base PRs get higher priority, and low-impact independent ones get lower."
+      ]
+    },
+    "friction": [
+      "Entire Gates failed on #177 because it needs human approval, which the agent could not supply.",
+      "The cargo deny advisory DB lock fails in the sandbox, so `just check` could not pass as a single invocation.",
+      "Shell output for the napi export listing came out garbled and had to be rebuilt from index.d.ts.",
+      "The initial Rust parity test had a broken placeholder for the section name in the total-count branch, and one corpus note was wrong about the truncation hint.",
+      "`exact_decimals` being private blocked direct reuse of the binding's decimal logic in the Rust test."
+    ],
+    "open_items": [
+      "Merge #176, then #177 (needs Entire trail 691 approval), then #178 once its 4 running checks finish.",
+      "Run a fuzz pass of `response_render` after the exit_code change; neither the agent nor the verifier did.",
+      "Add a committed test for `exit_code` through the npm package setters; it was only checked by the verifier's manual probe.",
+      "The results of `just check` and `just test` on the decision 2 commit were still pending at the end of the transcript.",
+      "Remaining evaluation items: decision 1 (single Value enum), the Intel macOS keep-or-drop question, and moving npm publishing from NPM_TOKEN to trusted publishing before Jan–Feb 2027 (Callisto 0.25.0 release notes were checked for OIDC support).",
+      "The Node tests were not re-executed outside the moon cache by the verifier."
+    ]
+  }
+}

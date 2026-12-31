@@ -1,0 +1,61 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB786S2R5MQ13AYDK5B7E57M",
+  "strategy": "manual-commit",
+  "branch": "feat/js-subset-parity",
+  "checkpoints_count": 4,
+  "files_touched": [
+    ".github/workflows/ci.yml",
+    "crates/michi-core/tests/parity_corpus.rs",
+    "docs/guides/mcp-tools.md",
+    "docs/spec/06-decisions.md",
+    "moon.yml",
+    "packages/michi-node/README.md",
+    "packages/michi-node/__test__/fixtures/parity-corpus.json",
+    "packages/michi-node/__test__/parity.test.mjs",
+    "packages/michi-node/package.json",
+    "packages/michi-node/pnpm-lock.yaml",
+    "packages/michi-node/pnpm-workspace.yaml"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 94,
+    "cache_creation_tokens": 197682,
+    "cache_read_tokens": 7405865,
+    "output_tokens": 32862,
+    "api_call_count": 47,
+    "subagent_tokens": {
+      "input_tokens": 30,
+      "cache_creation_tokens": 51258,
+      "cache_read_tokens": 785212,
+      "output_tokens": 6238,
+      "api_call_count": 14
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 463,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 432,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "96ed26f8b8563c2c5a1b38720876c93b7fc170ac"
+  ]
+}
