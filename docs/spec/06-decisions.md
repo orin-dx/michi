@@ -964,6 +964,8 @@ Supersedes "Resolved 2026-09-04 — License changed from AGPL-3.0-or-later to FS
 
 ### Resolved 2026-12-31 — Error blocks drop `exit_code: 1`
 
+Supersedes "Every error block ends with `exit_code: 1`" in "Resolved 2026-12-28 — Pre-1.0 API unification" and the `exit_code` entry of the reserved-key list in "Resolved 2026-11-16 — Envelope facts have one source".
+
 - **Change:** rendered error blocks (a `DomainError`, an `AgentResponse` error, a validation failure) end at `message` or `causes`; the `exit_code: 1` line is gone, and so are `DomainError::exit_code()` and the reserved root key `exit_code`. `PartialSuccess::exit_code()` stays: it says something (0 when nothing failed, 1 otherwise).
 - **Why:** the line was the same constant on every error, so it told an agent nothing `error:` had not, and cost tokens on every failure. No consumer read `DomainError::exit_code()` (monokl's `exit_code()` call is clap's). A process exit status is the caller's to choose, not a rendered field.
 - **Reserved keys:** `exit_code` was reserved only because the error document wrote it. Keeping it reserved would promise a key michi no longer writes, so caller data may use it now.

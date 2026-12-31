@@ -167,7 +167,7 @@ Benchmarks live in `crates/michi-core/benches/` and run via `divan`; CI builds t
 - Hints: empty, single, multiple, long strings
 - Empty state: with and without hints
 - Recovery: single, multiple, with/without params and reason
-- Error: every `ErrorCode` variant — render, exit code, `Display`
+- Error: every `ErrorCode` variant — render, `Display`
 - Idempotency: the already-done report's format, `PartialSuccess` with mixed results
 - Resilience: `parse_retry_after` (integer seconds, HTTP-date, malformed); `next_retry_delay` (backoff progression, jitter bounds, `Retry-After` respect); `is_retryable_status` (covered and uncovered codes)
 - Status: every health state, degraded rendering, error rendering

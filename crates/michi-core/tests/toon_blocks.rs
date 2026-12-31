@@ -423,4 +423,8 @@ fn exit_code_is_an_ordinary_key_again() {
     assert_eq!(render_kv(&[kv("exit_code", KvValue::Int(3))]), Ok("exit_code: 3".to_string()));
     let r = AgentResponse::new("t").kv_items(vec![kv("exit_code", KvValue::Int(3))]);
     assert!(!r.is_error(), "{}", r.render(OutputFormat::Text));
+    let named = AgentResponse::new("exit_code").items(vec![vec![Value::from(1)]], &["a"]);
+    assert!(!named.is_error(), "type name: {}", named.render(OutputFormat::Text));
+    let section = AgentResponse::new("t").section(michi_core::Section::text("exit_code", "x"));
+    assert!(!section.is_error(), "section name: {}", section.render(OutputFormat::Text));
 }
