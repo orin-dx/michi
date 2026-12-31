@@ -39,7 +39,7 @@ escape       ::= '\\' | '\"' | '\n' | '\r' | '\t' | '\u00' hex hex   (lowercase 
 number       ::= canonical decimal, or exponent form outside 1e-6 <= |n| < 1e21   (§2)
 ```
 
-The type name is the list's key; the root keys michi writes itself (`totalCount`, `help`, `recovery`, `truncated`, `budget`, `sections`, `provenance`, `error`, `message`, `causes`, `exit_code`; see the trust model below) are reserved and rejected as type names (`ToonError::InvalidTypeName`). A repeated field name is rejected too (`ToonError::InvalidFieldName`). Any other name is valid: names outside `^[A-Za-z_][A-Za-z0-9_.]*$` — including the empty name, non-ASCII names and names with spaces or punctuation — are quoted.
+The type name is the list's key; the root keys michi writes itself (`totalCount`, `help`, `recovery`, `truncated`, `budget`, `sections`, `provenance`, `error`, `message`, `causes`; see the trust model below) are reserved and rejected as type names (`ToonError::InvalidTypeName`). A repeated field name is rejected too (`ToonError::InvalidFieldName`). Any other name is valid: names outside `^[A-Za-z_][A-Za-z0-9_.]*$` — including the empty name, non-ASCII names and names with spaces or punctuation — are quoted.
 
 ## Examples
 
@@ -126,13 +126,12 @@ recovery[2]{tool,params,reason}:
 error: not_found
 message: "Issue #9999 not found: check the number"
 causes[1]: issue index last synced 2 days ago
-exit_code: 1
 help[1]: Call list_issues to see available numbers
 recovery[1]{tool,params,reason}:
   list_issues,"{\"state\":\"open\"}",null
 ```
 
-`causes[N]` is an inline array of strings (§9.1), present only when the error has causes: why it happened, outermost first. `help[N]` is what to do next. Keeping them under separate keys lets an agent tell diagnosis from guidance. In a response with sections the error lines come first, then the sections, then the one `help` and `recovery` block (see "One response" below). `AgentResponse`'s validation failures are `error: toon_validation_failed` / `error: kv_validation_failed`, a quoted `message` and `exit_code: 1`, the same lines.
+`causes[N]` is an inline array of strings (§9.1), present only when the error has causes: why it happened, outermost first. `help[N]` is what to do next. Keeping them under separate keys lets an agent tell diagnosis from guidance. In a response with sections the error lines come first, then the sections, then the one `help` and `recovery` block (see "One response" below). `AgentResponse`'s validation failures are `error: toon_validation_failed` / `error: kv_validation_failed` and a quoted `message` (and `causes`), the same lines.
 
 **Status (`StatusResponse::render`, `AgentResponse::status`)** — item keys are cells of a table, not root keys, so any key is valid; `health` is `ok`, `degraded`, `error`, or `null` for no signal, and `reason` is `null` unless degraded or error:
 
@@ -176,7 +175,6 @@ recovery[1]{tool,params,reason}:
 ```
 error: external_failure
 message: refs is not indexed
-exit_code: 1
 symbols[1]{name,kind}:
   RetryPolicy,struct
 ops[3]{index,operation,status,reason}:
@@ -209,7 +207,7 @@ michi guarantees a syntactic property and nothing more.
 
 **What michi guarantees.** One value cannot create extra lines, fields or cells. A line break, tab or any other C0 control in a value is escaped (`\n`, `\t`, `\u00xx`), and a comma, colon, quote, bracket or leading `-` forces quotes, so a cell stays one cell of one row. Text inside a cell therefore cannot produce michi's own lines either: `truncated[…]`, `totalCount`, `help[…]`, `recovery[…]`, `causes[…]` and `error:` are written by michi, from structure the caller supplied, and a cell that spells one of them stays a quoted cell.
 
-No caller name can take one of those keys either. The root keys michi writes itself — `totalCount`, `help`, `recovery`, `truncated`, `budget`, `sections`, `provenance`, and the error document's `error`, `message`, `causes` and `exit_code` — are one reserved list, checked for type names, KV keys and section names alike, so a success response can never render an `error:`/`message:` document while `isError` is false. A provenance label may not be `fingerprint`, set or not.
+No caller name can take one of those keys either. The root keys michi writes itself — `totalCount`, `help`, `recovery`, `truncated`, `budget`, `sections`, `provenance`, and the error document's `error`, `message` and `causes` — are one reserved list, checked for type names, KV keys and section names alike, so a success response can never render an `error:`/`message:` document while `isError` is false. A provenance label may not be `fingerprint`, set or not.
 
 **What michi does not do.**
 

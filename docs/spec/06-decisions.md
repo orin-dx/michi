@@ -961,3 +961,11 @@ Supersedes "Resolved 2026-09-04 — License changed from AGPL-3.0-or-later to FS
 - **Why:** measured against Claude Code 2.1.352 (a probe MCP server returning a text block per audience plus `structuredContent`, with and without an `outputSchema`): the model saw only `structuredContent`, every text block dropped. A michi result then costs the JSON companion, 2.2 to 2.6 times the bytes of its TOON text (607 vs 234 bytes at 5 rows, 4,004 vs 1,820 at 50), so the token-efficient format never reached the model. MCP requires `structuredContent` only for a tool that declares an `outputSchema`.
 - **Required parameter, not a default:** a server whose tool declares an `outputSchema` must keep sending `structuredContent`. A silent default change would break it without a compile error; a required argument makes every Rust caller decide once. Node keeps an optional argument, because JavaScript callers would otherwise get no error at all, and its default is the measured cheaper one.
 - **Not done:** detecting the client. michi sees no client identity, and the choice belongs to the tool's declaration.
+
+### Resolved 2026-12-31 — Error blocks drop `exit_code: 1`
+
+Supersedes "Every error block ends with `exit_code: 1`" in "Resolved 2026-12-28 — Pre-1.0 API unification" and the `exit_code` entry of the reserved-key list in "Resolved 2026-11-16 — Envelope facts have one source".
+
+- **Change:** rendered error blocks (a `DomainError`, an `AgentResponse` error, a validation failure) end at `message` or `causes`; the `exit_code: 1` line is gone, and so are `DomainError::exit_code()` and the reserved root key `exit_code`. `PartialSuccess::exit_code()` stays: it says something (0 when nothing failed, 1 otherwise).
+- **Why:** the line was the same constant on every error, so it told an agent nothing `error:` had not, and cost tokens on every failure. No consumer read `DomainError::exit_code()` (monokl's `exit_code()` call is clap's). A process exit status is the caller's to choose, not a rendered field.
+- **Reserved keys:** `exit_code` was reserved only because the error document wrote it. Keeping it reserved would promise a key michi no longer writes, so caller data may use it now.

@@ -8,7 +8,7 @@ use crate::toon::Value;
 /// A section is a root key of the rendered TOON document: a list or text section under its `name`, a KV section as its
 /// item keys. Root keys must be unique, so two sections cannot share a name, and no name or KV key may be one of the
 /// keys michi writes itself (`budget`, `sections`, `provenance`, `truncated`, `totalCount`, `help`, `recovery`,
-/// `error`, `message`, `causes`, `exit_code`). A response that breaks this renders the `toon_validation_failed` (or
+/// `error`, `message`, `causes`). A response that breaks this renders the `toon_validation_failed` (or
 /// `kv_validation_failed`) error naming the key, never invalid TOON.
 ///
 /// The fields are private, so what a section reports about itself has one source each: [`count`](Self::count) is the

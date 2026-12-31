@@ -1,7 +1,7 @@
 //! `AgentResponse` never panics on any combination of sections, errors, budgets, provenance, hints, recovery hints,
-//! human content, truncation hints or cell caps; `render(Json)` and `to_call_tool_result(Include).structured_content` are
-//! always valid JSON objects and match byte-for-byte, and `Omit` differs only by carrying none; `is_error()` agrees across text, JSON and MCP; and no raw CR
-//! escapes into the text render.
+//! human content, truncation hints or cell caps; `render(Json)` and `to_call_tool_result(Include).structured_content`
+//! are always valid JSON objects and match byte-for-byte, and `Omit` differs only by carrying none; `is_error()` agrees
+//! across text, JSON and MCP; and no raw CR escapes into the text render.
 
 #![no_main]
 

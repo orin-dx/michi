@@ -261,7 +261,7 @@ impl RecoveryStats {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 struct ErrorStats {
     held: usize,
-    /// `error: <code>\nmessage: <msg>\nexit_code: 1` (without `causes` line).
+    /// `error: <code>\nmessage: <msg>` (without `causes` line).
     base_text: usize,
     base_json_body: usize,
     /// `{"code":"...","message":"...","causes":[` ... `],"retryable":false}` (without causes entries).
@@ -288,9 +288,9 @@ impl ErrorStats {
             .saturating_add(e.causes().len().saturating_mul(size_of::<String>()))
             .saturating_add(e.hints().len().saturating_mul(size_of::<Hint>()));
 
-        // `error: ` (7) + code + `\nmessage: ` (10 / 11) + msg + `\nexit_code: 1` (13 / 14)
-        let base_text = 30usize.saturating_add(code_len).saturating_add(msg.escaped);
-        let base_json_body = 32usize.saturating_add(code_len).saturating_add(msg.double_escaped);
+        // `error: ` (7) + code + `\nmessage: ` (10 / 11) + msg
+        let base_text = 17usize.saturating_add(code_len).saturating_add(msg.escaped);
+        let base_json_body = 18usize.saturating_add(code_len).saturating_add(msg.double_escaped);
         // `{"code":"` (9) + code + `","message":` (12) + msg + `,"causes":[],"retryable":false}` (31)
         let base_json_obj = 52usize.saturating_add(code_len).saturating_add(msg.escaped);
 
@@ -1070,10 +1070,10 @@ impl FootprintTracker {
                 .saturating_add(cause_commas);
         } else if total_failures > 0 {
             // `failures[0]` renders as `error: <code>\nmessage: <msg>` (+<= 25 over cause form),
-            // `failures[1..]` render as `\ncauses[F-1]: ...`, then `\nexit_code: 1` (13 text, 14 escaped).
+            // `failures[1..]` render as `\ncauses[F-1]: ...`.
             let cause_commas = total_failures.saturating_sub(1);
-            let header_t = 53 + usize_digits(total_failures);
-            let header_jb = 58 + usize_digits(total_failures);
+            let header_t = 40 + usize_digits(total_failures);
+            let header_jb = 44 + usize_digits(total_failures);
             body_text = body_text
                 .saturating_add(1)
                 .saturating_add(header_t)

@@ -59,8 +59,8 @@ pub struct AgentResponse {
     budget: Option<BudgetSummary>,
     /// Response-level provenance block, set with `provenance()`.
     provenance: Option<ProvenanceBlock>,
-    /// The error this response reports, set with `error()`: rendered first, as the root `error`, `message`, `causes`
-    /// and `exit_code` keys.
+    /// The error this response reports, set with `error()`: rendered first, as the root `error`, `message` and `causes`
+    /// keys.
     error: Option<DomainError>,
     /// Every hint in call order, each with who added it: the caller ([`hint`](Self::hint), [`hints`](Self::hints)) or
     /// a part ([`truncated_section`](Self::truncated_section)). `hints()` replaces only the caller's own, so no hint
@@ -114,7 +114,7 @@ impl AgentResponse {
     /// use michi_core::{AgentResponse, DomainError, ErrorCode, OutputFormat};
     ///
     /// let e = DomainError::new(ErrorCode::NotFound, "no issue 7");
-    /// assert_eq!(AgentResponse::empty().error(e).render(OutputFormat::Text), "error: not_found\nmessage: no issue 7\nexit_code: 1");
+    /// assert_eq!(AgentResponse::empty().error(e).render(OutputFormat::Text), "error: not_found\nmessage: no issue 7");
     /// assert_eq!(AgentResponse::empty().render(OutputFormat::Text), "");
     /// ```
     #[must_use]
@@ -333,8 +333,8 @@ impl AgentResponse {
     }
 
     /// Report `error` as this response's error; one per response, a second call replaces the first. It renders
-    /// first, before every section, as the root keys `error: <code>`, `message: …`, `causes[N]: …` (when there are
-    /// causes) and `exit_code: 1`, the same lines [`DomainError::render`] writes. Its hints lead the response's one
+    /// first, before every section, as the root keys `error: <code>`, `message: …`, and `causes[N]: …` (when there are
+    /// causes), the same lines [`DomainError::render`] writes. Its hints lead the response's one
     /// `help` block and its recovery hint leads the one `recovery` table. The response is an error on every surface.
     ///
     /// In JSON the error is one object, `"error": {"code", "message", "causes", "retryable"}`, next to the response's
@@ -351,7 +351,7 @@ impl AgentResponse {
     /// assert_eq!(r.render(OutputFormat::Text), e.render(OutputFormat::Text));
     /// assert_eq!(
     ///     r.render(OutputFormat::Text),
-    ///     "error: not_found\nmessage: no issue 7\nexit_code: 1\nhelp[1]: list issues first"
+    ///     "error: not_found\nmessage: no issue 7\nhelp[1]: list issues first"
     /// );
     /// assert!(r.is_error());
     /// ```
@@ -1000,7 +1000,7 @@ impl Failure {
     }
 
     /// The error lines that replace rows or items that cannot form a valid document: `error: <code>`, the quoted
-    /// message, `causes[N]: …` with each as `<code>: <message>` when other failures follow, and `exit_code: 1`: the
+    /// message, `causes[N]: …` with each as `<code>: <message>` when other failures follow: the
     /// lines a [`DomainError`] writes, so every error block has one shape.
     fn body(&self, causes: &[Failure]) -> String {
         let mut out = String::with_capacity(33 + self.code.len() + self.message.len());
@@ -1010,7 +1010,6 @@ impl Failure {
         crate::toon::push_escaped_value(&mut out, &self.message);
         let causes: Vec<String> = causes.iter().map(Failure::cause).collect();
         crate::hints::append_inline_strings(&mut out, "causes", causes.iter().map(String::as_str));
-        out.push_str("\nexit_code: 1");
         out
     }
 
@@ -1391,7 +1390,7 @@ mod tests {
         ] {
             assert!(r.is_error(), "{message}");
             let text = r.render(OutputFormat::Text);
-            assert_eq!(text, format!("error: toon_validation_failed\nmessage: {message}\nexit_code: 1"));
+            assert_eq!(text, format!("error: toon_validation_failed\nmessage: {message}"));
             assert!(r.render(OutputFormat::Json).contains("\"isError\":true"), "{message}");
             let result = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
             assert!(result.is_error, "{message}");
@@ -1773,10 +1772,7 @@ mod tests {
     fn row_length_mismatch_names_indices_and_counts() {
         let r = AgentResponse::new("t").items(vec![vec![Value::Int(1)]], &["a", "b"]);
         let out = r.render(OutputFormat::Text);
-        assert_eq!(
-            out,
-            "error: toon_validation_failed\nmessage: row 0 has 1 values but 2 fields declared\nexit_code: 1"
-        );
+        assert_eq!(out, "error: toon_validation_failed\nmessage: row 0 has 1 values but 2 fields declared");
     }
 
     // A repeated field name surfaces InvalidFieldName naming the offending field; the message is quoted
@@ -1785,10 +1781,7 @@ mod tests {
     fn invalid_field_name_names_the_offending_field() {
         let r = AgentResponse::new("t").items(vec![], &["a", "a"]);
         let out = r.render(OutputFormat::Text);
-        assert_eq!(
-            out,
-            "error: toon_validation_failed\nmessage: \"field \\\"a\\\" appears more than once\"\nexit_code: 1"
-        );
+        assert_eq!(out, "error: toon_validation_failed\nmessage: \"field \\\"a\\\" appears more than once\"");
     }
 
     #[test]
