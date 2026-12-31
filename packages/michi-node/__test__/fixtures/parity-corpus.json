@@ -1,0 +1,682 @@
+{
+  "about": "Rust/JS parity corpus. Each case is built through the npm package (parity.test.mjs) and the public Rust API (crates/michi-core/tests/parity_corpus.rs); both must render text, json and user exactly. Steps use the JS method names and ToonValue cells. Regenerate the expectations with MICHI_BLESS_PARITY=1 cargo nextest run -p michi-core --test parity_corpus, and review the diff.",
+  "cases": [
+    {
+      "name": "list",
+      "note": "one TOON list",
+      "typeName": "issues",
+      "steps": [
+        {
+          "op": "items",
+          "fields": [
+            "id",
+            "title"
+          ],
+          "rows": [
+            [
+              {
+                "type": "int",
+                "intVal": 1
+              },
+              {
+                "type": "str",
+                "strVal": "Fix login"
+              }
+            ],
+            [
+              {
+                "type": "int",
+                "intVal": 2
+              },
+              {
+                "type": "str",
+                "strVal": "Add dark mode"
+              }
+            ]
+          ]
+        }
+      ],
+      "text": "issues[2]{id,title}:\n  1,Fix login\n  2,Add dark mode",
+      "json": "{\"body\":\"issues[2]{id,title}:\\n  1,Fix login\\n  2,Add dark mode\",\"sections\":[{\"name\":\"issues\",\"kind\":\"toon\",\"fields\":[\"id\",\"title\"],\"rows\":[[1,\"Fix login\"],[2,\"Add dark mode\"]],\"returnedCount\":2,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
+      "user": "issues[2]{id,title}:\n  1,Fix login\n  2,Add dark mode"
+    },
+    {
+      "name": "list_quoting",
+      "note": "cells that need quotes or escapes, and ones that look like other types",
+      "typeName": "notes",
+      "steps": [
+        {
+          "op": "items",
+          "fields": [
+            "text"
+          ],
+          "rows": [
+            [
+              {
+                "type": "str",
+                "strVal": "a, b"
+              }
+            ],
+            [
+              {
+                "type": "str",
+                "strVal": "line one\nline two"
+              }
+            ],
+            [
+              {
+                "type": "str",
+                "strVal": " leading space"
+              }
+            ],
+            [
+              {
+                "type": "str",
+                "strVal": "say \"hi\""
+              }
+            ],
+            [
+              {
+                "type": "str",
+                "strVal": "key: value"
+              }
+            ],
+            [
+              {
+                "type": "str",
+                "strVal": ""
+              }
+            ],
+            [
+              {
+                "type": "str",
+                "strVal": "true"
+              }
+            ],
+            [
+              {
+                "type": "str",
+                "strVal": "42"
+              }
+            ],
+            [
+              {
+                "type": "str",
+                "strVal": "名前 ✓"
+              }
+            ]
+          ]
+        }
+      ],
+      "text": "notes[9]{text}:\n  \"a, b\"\n  \"line one\\nline two\"\n  \" leading space\"\n  \"say \\\"hi\\\"\"\n  \"key: value\"\n  \"\"\n  \"true\"\n  \"42\"\n  名前 ✓",
+      "json": "{\"body\":\"notes[9]{text}:\\n  \\\"a, b\\\"\\n  \\\"line one\\\\nline two\\\"\\n  \\\" leading space\\\"\\n  \\\"say \\\\\\\"hi\\\\\\\"\\\"\\n  \\\"key: value\\\"\\n  \\\"\\\"\\n  \\\"true\\\"\\n  \\\"42\\\"\\n  名前 ✓\",\"sections\":[{\"name\":\"notes\",\"kind\":\"toon\",\"fields\":[\"text\"],\"rows\":[[\"a, b\"],[\"line one\\nline two\"],[\" leading space\"],[\"say \\\"hi\\\"\"],[\"key: value\"],[\"\"],[\"true\"],[\"42\"],[\"名前 ✓\"]],\"returnedCount\":9,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
+      "user": "notes[9]{text}:\n  \"a, b\"\n  \"line one\\nline two\"\n  \" leading space\"\n  \"say \\\"hi\\\"\"\n  \"key: value\"\n  \"\"\n  \"true\"\n  \"42\"\n  名前 ✓"
+    },
+    {
+      "name": "list_cell_types",
+      "note": "every cell type; a list ignores decimalsVal",
+      "typeName": "cells",
+      "steps": [
+        {
+          "op": "items",
+          "fields": [
+            "s",
+            "n",
+            "x",
+            "y",
+            "ok",
+            "none"
+          ],
+          "rows": [
+            [
+              {
+                "type": "str",
+                "strVal": "a"
+              },
+              {
+                "type": "int",
+                "intVal": -7
+              },
+              {
+                "type": "float",
+                "floatVal": 1.5
+              },
+              {
+                "type": "float",
+                "floatVal": 0.1,
+                "decimalsVal": 1
+              },
+              {
+                "type": "bool",
+                "boolVal": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            [
+              {
+                "type": "str",
+                "strVal": "b"
+              },
+              {
+                "type": "int",
+                "intVal": 9007199254740991
+              },
+              {
+                "type": "float",
+                "floatVal": -0.0
+              },
+              {
+                "type": "float",
+                "floatVal": 100.0
+              },
+              {
+                "type": "bool",
+                "boolVal": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          ]
+        }
+      ],
+      "text": "cells[2]{s,n,x,y,ok,none}:\n  a,-7,1.5,0.1,true,null\n  b,9007199254740991,0,100,false,null",
+      "json": "{\"body\":\"cells[2]{s,n,x,y,ok,none}:\\n  a,-7,1.5,0.1,true,null\\n  b,9007199254740991,0,100,false,null\",\"sections\":[{\"name\":\"cells\",\"kind\":\"toon\",\"fields\":[\"s\",\"n\",\"x\",\"y\",\"ok\",\"none\"],\"rows\":[[\"a\",-7,1.5,0.1,true,null],[\"b\",9007199254740991,0,100,false,null]],\"returnedCount\":2,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
+      "user": "cells[2]{s,n,x,y,ok,none}:\n  a,-7,1.5,0.1,true,null\n  b,9007199254740991,0,100,false,null"
+    },
+    {
+      "name": "list_empty",
+      "note": "an empty list",
+      "typeName": "issues",
+      "steps": [
+        {
+          "op": "items",
+          "fields": [
+            "id"
+          ],
+          "rows": []
+        }
+      ],
+      "text": "issues: []\ntotalCount: 0",
+      "json": "{\"body\":\"issues: []\\ntotalCount: 0\",\"sections\":[{\"name\":\"issues\",\"kind\":\"toon\",\"fields\":[\"id\"],\"rows\":[],\"returnedCount\":0,\"totalCount\":0,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
+      "user": "issues: []\ntotalCount: 0"
+    },
+    {
+      "name": "list_total_count",
+      "note": "totalCount on a list; the truncation hint stays silent until a cell is cut",
+      "typeName": "issues",
+      "steps": [
+        {
+          "op": "truncationHint",
+          "hint": "pass --page 2"
+        },
+        {
+          "op": "items",
+          "fields": [
+            "id"
+          ],
+          "rows": [
+            [
+              {
+                "type": "int",
+                "intVal": 1
+              }
+            ],
+            [
+              {
+                "type": "int",
+                "intVal": 2
+              }
+            ]
+          ],
+          "totalCount": 40
+        }
+      ],
+      "text": "issues[2]{id}:\n  1\n  2\ntotalCount: 40",
+      "json": "{\"body\":\"issues[2]{id}:\\n  1\\n  2\\ntotalCount: 40\",\"sections\":[{\"name\":\"issues\",\"kind\":\"toon\",\"fields\":[\"id\"],\"rows\":[[1],[2]],\"returnedCount\":2,\"totalCount\":40,\"truncated\":true}],\"hints\":[],\"recovery\":[],\"isError\":false}",
+      "user": "issues[2]{id}:\n  1\n  2\ntotalCount: 40"
+    },
+    {
+      "name": "kv",
+      "note": "one KV block, with decimals",
+      "typeName": "repo",
+      "steps": [
+        {
+          "op": "kvItems",
+          "items": [
+            {
+              "key": "name",
+              "value": {
+                "type": "str",
+                "strVal": "michi"
+              }
+            },
+            {
+              "key": "stars",
+              "value": {
+                "type": "int",
+                "intVal": 42
+              }
+            },
+            {
+              "key": "ratio",
+              "value": {
+                "type": "float",
+                "floatVal": 0.25,
+                "decimalsVal": 2
+              }
+            },
+            {
+              "key": "price",
+              "value": {
+                "type": "float",
+                "floatVal": 3.0,
+                "decimalsVal": 2
+              }
+            },
+            {
+              "key": "archived",
+              "value": {
+                "type": "bool",
+                "boolVal": false
+              }
+            },
+            {
+              "key": "owner",
+              "value": {
+                "type": "null"
+              }
+            },
+            {
+              "key": "description",
+              "value": {
+                "type": "str",
+                "strVal": "TOON, KV: and more"
+              }
+            }
+          ]
+        }
+      ],
+      "text": "name: michi\nstars: 42\nratio: 0.25\nprice: 3\narchived: false\nowner: null\ndescription: \"TOON, KV: and more\"",
+      "json": "{\"body\":\"name: michi\\nstars: 42\\nratio: 0.25\\nprice: 3\\narchived: false\\nowner: null\\ndescription: \\\"TOON, KV: and more\\\"\",\"sections\":[{\"name\":\"repo\",\"kind\":\"kv\",\"items\":[{\"key\":\"name\",\"value\":\"michi\"},{\"key\":\"stars\",\"value\":42},{\"key\":\"ratio\",\"value\":0.25},{\"key\":\"price\",\"value\":3},{\"key\":\"archived\",\"value\":false},{\"key\":\"owner\",\"value\":null},{\"key\":\"description\",\"value\":\"TOON, KV: and more\"}],\"returnedCount\":7,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
+      "user": "name: michi\nstars: 42\nratio: 0.25\nprice: 3\narchived: false\nowner: null\ndescription: \"TOON, KV: and more\""
+    },
+    {
+      "name": "hints_and_recovery",
+      "note": "help and recovery blocks after a list",
+      "typeName": "issues",
+      "steps": [
+        {
+          "op": "items",
+          "fields": [
+            "id"
+          ],
+          "rows": [
+            [
+              {
+                "type": "int",
+                "intVal": 7
+              }
+            ]
+          ]
+        },
+        {
+          "op": "hint",
+          "hint": "Call get_issue for details"
+        },
+        {
+          "op": "hint",
+          "hint": "Use --state closed, for closed ones"
+        },
+        {
+          "op": "recoveryHint",
+          "tool": "list_issues",
+          "reason": "refresh the list"
+        },
+        {
+          "op": "recoveryHint",
+          "tool": "search"
+        }
+      ],
+      "text": "issues[1]{id}:\n  7\nhelp[2]: Call get_issue for details,\"Use --state closed, for closed ones\"\nrecovery[2]{tool,params,reason}:\n  list_issues,\"{}\",refresh the list\n  search,\"{}\",null",
+      "json": "{\"body\":\"issues[1]{id}:\\n  7\",\"sections\":[{\"name\":\"issues\",\"kind\":\"toon\",\"fields\":[\"id\"],\"rows\":[[7]],\"returnedCount\":1,\"truncated\":false}],\"hints\":[\"Call get_issue for details\",\"Use --state closed, for closed ones\"],\"recovery\":[{\"tool\":\"list_issues\",\"params\":{},\"reason\":\"refresh the list\"},{\"tool\":\"search\",\"params\":{}}],\"isError\":false}",
+      "user": "issues[1]{id}:\n  7\nhelp[2]: Call get_issue for details,\"Use --state closed, for closed ones\"\nrecovery[2]{tool,params,reason}:\n  list_issues,\"{}\",refresh the list\n  search,\"{}\",null"
+    },
+    {
+      "name": "error",
+      "note": "a plain error",
+      "typeName": "issue",
+      "steps": [
+        {
+          "op": "error",
+          "code": "not_found",
+          "message": "Issue #9999 does not exist"
+        }
+      ],
+      "text": "error: not_found\nmessage: Issue #9999 does not exist",
+      "json": "{\"body\":\"error: not_found\\nmessage: Issue #9999 does not exist\",\"error\":{\"code\":\"not_found\",\"message\":\"Issue #9999 does not exist\",\"causes\":[],\"retryable\":false},\"hints\":[],\"recovery\":[],\"isError\":true}",
+      "user": "error: not_found\nmessage: Issue #9999 does not exist"
+    },
+    {
+      "name": "error_full",
+      "note": "an error with causes, retryable, hints and recovery",
+      "typeName": "issues",
+      "steps": [
+        {
+          "op": "error",
+          "code": "rate_limited",
+          "message": "slow down: 429",
+          "causes": [
+            "upstream returned 429",
+            "quota, per hour"
+          ],
+          "retryable": true
+        },
+        {
+          "op": "hint",
+          "hint": "wait a minute"
+        },
+        {
+          "op": "recoveryHint",
+          "tool": "list_issues",
+          "reason": "retry later"
+        }
+      ],
+      "text": "error: rate_limited\nmessage: \"slow down: 429\"\ncauses[2]: upstream returned 429,\"quota, per hour\"\nhelp[1]: wait a minute\nrecovery[1]{tool,params,reason}:\n  list_issues,\"{}\",retry later",
+      "json": "{\"body\":\"error: rate_limited\\nmessage: \\\"slow down: 429\\\"\\ncauses[2]: upstream returned 429,\\\"quota, per hour\\\"\",\"error\":{\"code\":\"rate_limited\",\"message\":\"slow down: 429\",\"causes\":[\"upstream returned 429\",\"quota, per hour\"],\"retryable\":true},\"hints\":[\"wait a minute\"],\"recovery\":[{\"tool\":\"list_issues\",\"params\":{},\"reason\":\"retry later\"}],\"isError\":true}",
+      "user": "error: rate_limited\nmessage: \"slow down: 429\"\ncauses[2]: upstream returned 429,\"quota, per hour\"\nhelp[1]: wait a minute\nrecovery[1]{tool,params,reason}:\n  list_issues,\"{}\",retry later"
+    },
+    {
+      "name": "error_with_data",
+      "note": "an error beside data: the error renders first",
+      "typeName": "issues",
+      "steps": [
+        {
+          "op": "items",
+          "fields": [
+            "id"
+          ],
+          "rows": [
+            [
+              {
+                "type": "int",
+                "intVal": 1
+              }
+            ]
+          ]
+        },
+        {
+          "op": "error",
+          "code": "external_failure",
+          "message": "page 2 failed"
+        }
+      ],
+      "text": "error: external_failure\nmessage: page 2 failed\nissues[1]{id}:\n  1",
+      "json": "{\"body\":\"error: external_failure\\nmessage: page 2 failed\\nissues[1]{id}:\\n  1\",\"error\":{\"code\":\"external_failure\",\"message\":\"page 2 failed\",\"causes\":[],\"retryable\":false},\"sections\":[{\"name\":\"issues\",\"kind\":\"toon\",\"fields\":[\"id\"],\"rows\":[[1]],\"returnedCount\":1,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":true}",
+      "user": "error: external_failure\nmessage: page 2 failed\nissues[1]{id}:\n  1"
+    },
+    {
+      "name": "error_not_retryable",
+      "note": "retryable overridden to false",
+      "typeName": "charge",
+      "steps": [
+        {
+          "op": "error",
+          "code": "timeout",
+          "message": "POST /charge timed out",
+          "retryable": false
+        }
+      ],
+      "text": "error: timeout\nmessage: POST /charge timed out\nhelp[1]: \"the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent\"",
+      "json": "{\"body\":\"error: timeout\\nmessage: POST /charge timed out\",\"error\":{\"code\":\"timeout\",\"message\":\"POST /charge timed out\",\"causes\":[],\"retryable\":false},\"hints\":[\"the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent\"],\"recovery\":[],\"isError\":true}",
+      "user": "error: timeout\nmessage: POST /charge timed out\nhelp[1]: \"the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent\""
+    },
+    {
+      "name": "partial_success",
+      "note": "a partial-success report and the recovery it carries",
+      "typeName": "sync",
+      "steps": [
+        {
+          "op": "partialSuccess",
+          "name": "sync",
+          "completed": [
+            {
+              "index": 0,
+              "operation": "push a"
+            }
+          ],
+          "failed": [
+            {
+              "index": 1,
+              "operation": "push b",
+              "reason": "rejected: non-fast-forward",
+              "recovery": {
+                "tool": "pull",
+                "reason": "merge first"
+              }
+            }
+          ],
+          "skipped": [
+            {
+              "index": 2,
+              "operation": "push c",
+              "reason": "prerequisite failed"
+            }
+          ]
+        }
+      ],
+      "text": "sync[3]{index,operation,status,reason}:\n  0,push a,completed,null\n  1,push b,failed,\"rejected: non-fast-forward\"\n  2,push c,skipped,prerequisite failed\nrecovery[1]{tool,params,reason}:\n  pull,\"{}\",merge first",
+      "json": "{\"body\":\"sync[3]{index,operation,status,reason}:\\n  0,push a,completed,null\\n  1,push b,failed,\\\"rejected: non-fast-forward\\\"\\n  2,push c,skipped,prerequisite failed\",\"sections\":[{\"name\":\"sync\",\"kind\":\"toon\",\"fields\":[\"index\",\"operation\",\"status\",\"reason\"],\"rows\":[[0,\"push a\",\"completed\",null],[1,\"push b\",\"failed\",\"rejected: non-fast-forward\"],[2,\"push c\",\"skipped\",\"prerequisite failed\"]],\"returnedCount\":3,\"truncated\":false}],\"hints\":[],\"recovery\":[{\"tool\":\"pull\",\"params\":{},\"reason\":\"merge first\"}],\"isError\":false}",
+      "user": "sync[3]{index,operation,status,reason}:\n  0,push a,completed,null\n  1,push b,failed,\"rejected: non-fast-forward\"\n  2,push c,skipped,prerequisite failed\nrecovery[1]{tool,params,reason}:\n  pull,\"{}\",merge first"
+    },
+    {
+      "name": "pipeline",
+      "note": "a pipeline view",
+      "typeName": "deploy",
+      "steps": [
+        {
+          "op": "pipeline",
+          "name": "deploy",
+          "steps": [
+            {
+              "id": "build",
+              "name": "Build",
+              "status": "completed"
+            },
+            {
+              "id": "test",
+              "name": "Test",
+              "status": "outcome_unknown",
+              "reason": "timeout"
+            },
+            {
+              "id": "ship",
+              "name": "Ship",
+              "status": "skipped",
+              "reason": "prerequisite_failed"
+            },
+            {
+              "id": "notify",
+              "name": "Notify",
+              "status": "pending"
+            }
+          ]
+        }
+      ],
+      "text": "deploy[4]{id,name,status,reason}:\n  build,Build,completed,null\n  test,Test,outcome_unknown,timeout\n  ship,Ship,skipped,prerequisite_failed\n  notify,Notify,pending,null",
+      "json": "{\"body\":\"deploy[4]{id,name,status,reason}:\\n  build,Build,completed,null\\n  test,Test,outcome_unknown,timeout\\n  ship,Ship,skipped,prerequisite_failed\\n  notify,Notify,pending,null\",\"sections\":[{\"name\":\"deploy\",\"kind\":\"toon\",\"fields\":[\"id\",\"name\",\"status\",\"reason\"],\"rows\":[[\"build\",\"Build\",\"completed\",null],[\"test\",\"Test\",\"outcome_unknown\",\"timeout\"],[\"ship\",\"Ship\",\"skipped\",\"prerequisite_failed\"],[\"notify\",\"Notify\",\"pending\",null]],\"returnedCount\":4,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
+      "user": "deploy[4]{id,name,status,reason}:\n  build,Build,completed,null\n  test,Test,outcome_unknown,timeout\n  ship,Ship,skipped,prerequisite_failed\n  notify,Notify,pending,null"
+    },
+    {
+      "name": "status",
+      "note": "a status report",
+      "typeName": "search",
+      "steps": [
+        {
+          "op": "status",
+          "toolName": "search",
+          "description": "Code search, local index",
+          "items": [
+            {
+              "key": "indexed",
+              "value": {
+                "type": "int",
+                "intVal": 1200
+              },
+              "health": "ok"
+            },
+            {
+              "key": "cache",
+              "value": {
+                "type": "str",
+                "strVal": "warm"
+              },
+              "health": "degraded: stale by 2h"
+            },
+            {
+              "key": "remote",
+              "value": {
+                "type": "bool",
+                "boolVal": false
+              },
+              "health": "error: unreachable"
+            },
+            {
+              "key": "version",
+              "value": {
+                "type": "str",
+                "strVal": "1.2.0"
+              }
+            }
+          ]
+        }
+      ],
+      "text": "tool: search\ndescription: \"Code search, local index\"\nitems[4]{key,value,health,reason}:\n  indexed,1200,ok,null\n  cache,warm,degraded,stale by 2h\n  remote,false,error,unreachable\n  version,1.2.0,null,null",
+      "json": "{\"body\":\"tool: search\\ndescription: \\\"Code search, local index\\\"\\nitems[4]{key,value,health,reason}:\\n  indexed,1200,ok,null\\n  cache,warm,degraded,stale by 2h\\n  remote,false,error,unreachable\\n  version,1.2.0,null,null\",\"sections\":[{\"name\":\"status\",\"kind\":\"kv\",\"items\":[{\"key\":\"tool\",\"value\":\"search\"},{\"key\":\"description\",\"value\":\"Code search, local index\"}],\"returnedCount\":2,\"truncated\":false},{\"name\":\"items\",\"kind\":\"toon\",\"fields\":[\"key\",\"value\",\"health\",\"reason\"],\"rows\":[[\"indexed\",1200,\"ok\",null],[\"cache\",\"warm\",\"degraded\",\"stale by 2h\"],[\"remote\",false,\"error\",\"unreachable\"],[\"version\",\"1.2.0\",null,null]],\"returnedCount\":4,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
+      "user": "tool: search\ndescription: \"Code search, local index\"\nitems[4]{key,value,health,reason}:\n  indexed,1200,ok,null\n  cache,warm,degraded,stale by 2h\n  remote,false,error,unreachable\n  version,1.2.0,null,null"
+    },
+    {
+      "name": "already_done",
+      "note": "an already-done report",
+      "typeName": "issue",
+      "steps": [
+        {
+          "op": "alreadyDone",
+          "operation": "create_issue",
+          "summary": "Issue #3 already exists"
+        }
+      ],
+      "text": "operation: create_issue\nstatus: already_done\nsummary: Issue #3 already exists",
+      "json": "{\"body\":\"operation: create_issue\\nstatus: already_done\\nsummary: Issue #3 already exists\",\"sections\":[{\"name\":\"already_done\",\"kind\":\"kv\",\"items\":[{\"key\":\"operation\",\"value\":\"create_issue\"},{\"key\":\"status\",\"value\":\"already_done\"},{\"key\":\"summary\",\"value\":\"Issue #3 already exists\"}],\"returnedCount\":3,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
+      "user": "operation: create_issue\nstatus: already_done\nsummary: Issue #3 already exists"
+    },
+    {
+      "name": "human_content",
+      "note": "human content: only the user rendering changes",
+      "typeName": "issues",
+      "steps": [
+        {
+          "op": "humanContent",
+          "text": "Found 1 issue."
+        },
+        {
+          "op": "items",
+          "fields": [
+            "id"
+          ],
+          "rows": [
+            [
+              {
+                "type": "int",
+                "intVal": 1
+              }
+            ]
+          ]
+        }
+      ],
+      "text": "issues[1]{id}:\n  1",
+      "json": "{\"body\":\"issues[1]{id}:\\n  1\",\"sections\":[{\"name\":\"issues\",\"kind\":\"toon\",\"fields\":[\"id\"],\"rows\":[[1]],\"returnedCount\":1,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
+      "user": "Found 1 issue."
+    },
+    {
+      "name": "reserved_type_name",
+      "note": "a reserved type name renders michi's validation error",
+      "typeName": "help",
+      "steps": [
+        {
+          "op": "items",
+          "fields": [
+            "id"
+          ],
+          "rows": [
+            [
+              {
+                "type": "int",
+                "intVal": 1
+              }
+            ]
+          ]
+        }
+      ],
+      "text": "error: toon_validation_failed\nmessage: \"type_name \\\"help\\\" is a reserved document key (totalCount, help, recovery, truncated, budget, sections, provenance, error, message, causes)\"",
+      "json": "{\"body\":\"error: toon_validation_failed\\nmessage: \\\"type_name \\\\\\\"help\\\\\\\" is a reserved document key (totalCount, help, recovery, truncated, budget, sections, provenance, error, message, causes)\\\"\",\"error\":{\"code\":\"toon_validation_failed\",\"message\":\"type_name \\\"help\\\" is a reserved document key (totalCount, help, recovery, truncated, budget, sections, provenance, error, message, causes)\",\"causes\":[],\"retryable\":false},\"hints\":[],\"recovery\":[],\"isError\":true}",
+      "user": "error: toon_validation_failed\nmessage: \"type_name \\\"help\\\" is a reserved document key (totalCount, help, recovery, truncated, budget, sections, provenance, error, message, causes)\""
+    },
+    {
+      "name": "row_width_mismatch",
+      "note": "a row with too few cells renders michi's validation error",
+      "typeName": "issues",
+      "steps": [
+        {
+          "op": "items",
+          "fields": [
+            "id",
+            "title"
+          ],
+          "rows": [
+            [
+              {
+                "type": "int",
+                "intVal": 1
+              }
+            ]
+          ]
+        }
+      ],
+      "text": "error: toon_validation_failed\nmessage: row 0 has 1 values but 2 fields declared",
+      "json": "{\"body\":\"error: toon_validation_failed\\nmessage: row 0 has 1 values but 2 fields declared\",\"error\":{\"code\":\"toon_validation_failed\",\"message\":\"row 0 has 1 values but 2 fields declared\",\"causes\":[],\"retryable\":false},\"hints\":[],\"recovery\":[],\"isError\":true}",
+      "user": "error: toon_validation_failed\nmessage: row 0 has 1 values but 2 fields declared"
+    },
+    {
+      "name": "duplicate_kv_key",
+      "note": "a repeated KV key renders michi's validation error",
+      "typeName": "repo",
+      "steps": [
+        {
+          "op": "kvItems",
+          "items": [
+            {
+              "key": "a",
+              "value": {
+                "type": "int",
+                "intVal": 1
+              }
+            },
+            {
+              "key": "a",
+              "value": {
+                "type": "int",
+                "intVal": 2
+              }
+            }
+          ]
+        }
+      ],
+      "text": "error: kv_validation_failed\nmessage: \"key \\\"a\\\" appears more than once\"",
+      "json": "{\"body\":\"error: kv_validation_failed\\nmessage: \\\"key \\\\\\\"a\\\\\\\" appears more than once\\\"\",\"error\":{\"code\":\"kv_validation_failed\",\"message\":\"key \\\"a\\\" appears more than once\",\"causes\":[],\"retryable\":false},\"hints\":[],\"recovery\":[],\"isError\":true}",
+      "user": "error: kv_validation_failed\nmessage: \"key \\\"a\\\" appears more than once\""
+    }
+  ]
+}

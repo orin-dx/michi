@@ -17,6 +17,8 @@ tasks:
     inputs:
       - "crates/**/*"
       - "Cargo.toml"
+      # The Rust/JS parity corpus lives with the Node tests (the Alpine job mounts only that package).
+      - "packages/michi-node/__test__/fixtures/**/*"
     deps:
       - build
 

@@ -969,3 +969,9 @@ Supersedes "Every error block ends with `exit_code: 1`" in "Resolved 2026-12-28 
 - **Change:** rendered error blocks (a `DomainError`, an `AgentResponse` error, a validation failure) end at `message` or `causes`; the `exit_code: 1` line is gone, and so are `DomainError::exit_code()` and the reserved root key `exit_code`. `PartialSuccess::exit_code()` stays: it says something (0 when nothing failed, 1 otherwise).
 - **Why:** the line was the same constant on every error, so it told an agent nothing `error:` had not, and cost tokens on every failure. No consumer read `DomainError::exit_code()` (monokl's `exit_code()` call is clap's). A process exit status is the caller's to choose, not a rendered field.
 - **Reserved keys:** `exit_code` was reserved only because the error document wrote it. Keeping it reserved would promise a key michi no longer writes, so caller data may use it now.
+
+### Resolved 2026-12-31 — The JS package is a declared subset, held to Rust by a parity corpus
+
+- **Decision:** `@orin-dx/michi` stays a subset of the Rust API: sections, budget, provenance, truncated sections, redaction and the execution crates are Rust-only, and the npm README and the MCP guide list them. It grows when a JS consumer asks (PRINCIPLES gate 3), not to reach parity for its own sake. No JS consumer is known today.
+- **Guard:** one corpus, `packages/michi-node/__test__/fixtures/parity-corpus.json`, is built through the npm package (`parity.test.mjs`) and through the public Rust API (`crates/michi-core/tests/parity_corpus.rs`); both must render the recorded text, JSON and user bytes. The napi layer reaches the renderer through crate-internal paths, so this is what catches a binding that converts a value, a default or a name differently. `MICHI_BLESS_PARITY=1` re-records from Rust.
+- **Why the corpus lives in the Node package:** the Alpine CI job mounts only `packages/michi-node`, and michi-core's published package excludes `tests/`.
