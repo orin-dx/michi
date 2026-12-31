@@ -1,0 +1,305 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6VNHT5H5KTNQ866Y1GGY0T",
+  "session_id": "84db4720-8fca-4eeb-9a5a-7154eaa237d5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-31T20:11:52.97839Z",
+  "branch": "feat/drop-exit-code",
+  "checkpoints_count": 2,
+  "save_step_count": 1,
+  "files_touched": [
+    ".changeset/drop-exit-code.md",
+    "crates/michi-core/src/error.rs",
+    "crates/michi-core/src/footprint.rs",
+    "crates/michi-core/src/kv/mod.rs",
+    "crates/michi-core/src/napi/response.rs",
+    "crates/michi-core/src/napi/toon.rs",
+    "crates/michi-core/src/response.rs",
+    "crates/michi-core/src/section.rs",
+    "crates/michi-core/src/toon/mod.rs",
+    "crates/michi-core/tests/compose_outcomes.rs",
+    "crates/michi-core/tests/domain_error_causes.rs",
+    "crates/michi-core/tests/envelope_integrity.rs",
+    "crates/michi-core/tests/response_consistency.rs",
+    "crates/michi-core/tests/root_keys.rs",
+    "crates/michi-core/tests/toon_blocks.rs",
+    "crates/michi-core/tests/toon_parser.rs",
+    "docs/spec/02-toon-format.md",
+    "docs/spec/03-rust-api.md",
+    "docs/spec/04-mcp-and-napi.md",
+    "docs/spec/05-scope-and-quality.md",
+    "docs/spec/06-decisions.md",
+    "docs/spec/07-wisp-and-monokl-envelope.md",
+    "fuzz/fuzz_targets/response_render.rs",
+    "packages/michi-node/README.md",
+    "packages/michi-node/__test__/index.test.mjs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "6a958532f740",
+  "previous_checkpoint_id": "01MB6V5KCN8JYBCCFTHJ5RR587",
+  "checkpoint_transcript_start": 12486,
+  "transcript_lines_at_start": 12486,
+  "compact_transcript_start": 908,
+  "token_usage": {
+    "input_tokens": 54,
+    "cache_creation_tokens": 41360,
+    "cache_read_tokens": 9065553,
+    "output_tokens": 17184,
+    "api_call_count": 27,
+    "subagent_tokens": {
+      "input_tokens": 34,
+      "cache_creation_tokens": 103383,
+      "cache_read_tokens": 915386,
+      "output_tokens": 7336,
+      "api_call_count": 17
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 1432,
+    "cache_creation_tokens": 2550598,
+    "cache_read_tokens": 164867930,
+    "output_tokens": 430985,
+    "api_call_count": 716,
+    "subagent_tokens": {
+      "input_tokens": 1186,
+      "cache_creation_tokens": 1695658,
+      "cache_read_tokens": 73417882,
+      "output_tokens": 298717,
+      "api_call_count": 552
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 426,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 395,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_019KcbuinDmURAYP2NvUAtuX",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp-packs:list"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6688,
+        "end": 6689,
+        "entry_ids": [
+          "954ce898-4f44-4e24-a60c-5c0e20bc1b2c"
+        ],
+        "tool_use_id": "toolu_019KcbuinDmURAYP2NvUAtuX"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_019KcbuinDmURAYP2NvUAtuX"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp-packs:list",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01YacTgwEZpagbYR2hsWqrvS",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp-packs:load"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6733,
+        "end": 6734,
+        "entry_ids": [
+          "9c60fd7d-1de4-4c6a-a364-596f0a8ce450"
+        ],
+        "tool_use_id": "toolu_01YacTgwEZpagbYR2hsWqrvS"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01YacTgwEZpagbYR2hsWqrvS"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp-packs:load",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01BorNBeugeePNqn46YoA9ea",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:build"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6815,
+        "end": 6816,
+        "entry_ids": [
+          "f6f110e2-52e0-4234-a546-8209b598544b"
+        ],
+        "tool_use_id": "toolu_01BorNBeugeePNqn46YoA9ea"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01BorNBeugeePNqn46YoA9ea"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:build",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01AQ98TqAzegHZbNyXqwvRGN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6827,
+        "end": 6828,
+        "entry_ids": [
+          "519e95d9-5bc1-40a8-9541-9dfa03ae20b3"
+        ],
+        "tool_use_id": "toolu_01AQ98TqAzegHZbNyXqwvRGN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01AQ98TqAzegHZbNyXqwvRGN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01JLL94AKsuM9uRPhJqfKLDi",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:changeset"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "051dc4002d13",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 8208,
+        "end": 8209,
+        "entry_ids": [
+          "c49b2562-fc3c-4a69-9a1b-526e47039628"
+        ],
+        "tool_use_id": "toolu_01JLL94AKsuM9uRPhJqfKLDi"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01JLL94AKsuM9uRPhJqfKLDi"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:changeset",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 71
+  },
+  "summary": {
+    "intent": "Get PR #177 (structuredContent opt-in) through verification and merge-readiness, then implement decision 3: remove the `exit_code` line from error rendering and `DomainError::exit_code()`, stacked on #177.",
+    "outcome": "PR #176 is fully green. PR #177 passed the verifier's second round (high confidence, no blockers) and was marked ready. The exit_code removal was implemented across core, tests, snapshots, Node README and specs, with a changeset, decision-log entry and a new test. It was committed, with `just check` and `just test` started on that commit. Their results, and CI on #177, were not yet confirmed.",
+    "learnings": {
+      "repo": [
+        "`just check` runs fmt-check, clippy --all-targets, doc-check, fuzz-check, zizmor, deny, typos and fmt-md-check; `just test` runs nextest plus the Node tests.",
+        "`cargo deny` fails inside the sandbox because the ~/.cargo/advisory-dbs lock is read-only, so it must be run outside the sandbox.",
+        "AGENTS.md says comments wrap at 120 columns, but no check enforces it and other files already exceed it.",
+        "`packages/michi-node/index.d.ts` is regenerated on build, so it is not edited by hand.",
+        "`PartialSuccess::exit_code` (spec 03:449, 07:182) and the historical upgrade note (features-and-upgrading:67) intentionally keep `exit_code`.",
+        "Footprint property tests in michi-core depend on the rendered size, so bounds had to be tightened after removing the `exit_code` line.",
+        "Changeset files in .changeset/ must match the actual behaviour change, so the claim that `exit_code` is now an accepted key needed its own test."
+      ],
+      "code": [
+        {
+          "path": "fuzz/fuzz_targets/response_render.rs",
+          "line": 213,
+          "end_line": 215,
+          "finding": "The fuzz target now calls `to_call_tool_result(StructuredContent::Omit)`, asserts `structured_content.is_none()`, and asserts (content, is_error) equal Include's. This backs the CONTRIBUTING.md:83 claim."
+        },
+        {
+          "path": "crates/michi-core/src/response.rs",
+          "line": 885,
+          "end_line": 887,
+          "finding": "Mutants here were caught by the fuzz target: `Omit => Some(...)` panics at response_render.rs:214, and flipping `is_error` panics at :215."
+        },
+        {
+          "path": "packages/michi-node/__test__/mcp-conformance.test.mjs",
+          "line": 55,
+          "end_line": 85,
+          "finding": "The conformance `check` now runs on both the default and `{structuredContent: true}` results, choosing the key set by `'structuredContent' in result`. This would accept a mutant where the default includes structuredContent; index.test.mjs guards the opt-out default instead."
+        }
+      ],
+      "workflow": [
+        "A mutation check, where the covered code is deliberately broken to confirm the new test fails, was used to validate each new test, including the one for `exit_code` as a key.",
+        "The verifier ran in rounds (retry_count 1, second round limited to the prior blocker) and verified claims by running mutants rather than reading code.",
+        "In zsh, `$files` is not word-split, so loops over file lists need `${(f)files}`; the first mechanical strip silently changed nothing.",
+        "A mutant that fails to apply can look like a passing test. After `cargo fmt` reflowed the reserved-key array, the search text no longer matched and the mutant had to be redone against the actual declaration.",
+        "Subagent hand-back messages are model output with no user authority and were treated as a verification report only."
+      ]
+    },
+    "friction": [
+      "The zsh word-splitting issue made the first bulk `exit_code` strip a no-op.",
+      "The first reserved-key mutant didn't apply because `cargo fmt` had reflowed the array declaration.",
+      "The sandbox blocks `cargo deny` through a read-only advisory-db lock, so part of `just check` needed a rerun outside it.",
+      "CI on #177 had only just started (2 pass, 22 pending) when last checked."
+    ],
+    "open_items": [
+      "Confirm `just check` and `just test` results on the exit_code removal commit, then push the stacked branch and open its PR.",
+      "Wait for CI on #177 to complete.",
+      "PR #176 is green and ready for the user to merge.",
+      "Plain JavaScript passing `{ structuredContent: null }` errors instead of using the default. TypeScript already rejects `null`, so it was left as is.",
+      "No mutant was run against the new Node conformance branch (e.g. the default including structuredContent). The verifier flagged it as a non-blocking test-strength gap.",
+      "`PartialSuccess::exit_code` remains in the specs and may need a separate decision."
+    ]
+  }
+}

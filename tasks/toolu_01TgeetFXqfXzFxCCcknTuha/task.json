@@ -1,0 +1,18 @@
+{
+  "tool_use_id": "toolu_01TgeetFXqfXzFxCCcknTuha",
+  "agent_id": "a4536e97a37659bc8",
+  "subagent_type": "courier:changeset-analyzer",
+  "task_description": "Write exit_code removal changeset",
+  "files": [
+    ".changeset/drop-exit-code.md"
+  ],
+  "token_usage": {
+    "input_tokens": 6,
+    "cache_creation_tokens": 51150,
+    "cache_read_tokens": 94728,
+    "output_tokens": 1791,
+    "api_call_count": 3
+  },
+  "started_at": "2026-12-31T12:10:38.619316-08:00",
+  "completed_at": "2026-12-31T12:10:52.656511-08:00"
+}

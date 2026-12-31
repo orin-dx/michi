@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01DWRcpajjRKP1ckHJ21BX1e",
+  "agent_id": "aa0bd94bfc2325783",
+  "subagent_type": "wisp:verifier",
+  "task_description": "Verify round 2 of opt-in",
+  "token_usage": {
+    "input_tokens": 28,
+    "cache_creation_tokens": 52233,
+    "cache_read_tokens": 820658,
+    "output_tokens": 5545,
+    "api_call_count": 14
+  },
+  "started_at": "2026-12-31T12:04:14.814105-08:00",
+  "completed_at": "2026-12-31T12:07:33.6899-08:00"
+}
