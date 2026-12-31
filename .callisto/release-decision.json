@@ -3,7 +3,7 @@
   "entries": [
     {
       "package": "cargo/michi-core",
-      "targetVersion": "0.12.0",
+      "targetVersion": "0.13.0",
       "reasons": [
         {
           "kind": "changeset"
@@ -12,16 +12,17 @@
     },
     {
       "package": "cargo/michi-graph",
-      "targetVersion": "0.12.0",
+      "targetVersion": "0.13.0",
       "reasons": [
         {
-          "kind": "changeset"
+          "kind": "fixedGroup",
+          "groupId": "michi"
         }
       ]
     },
     {
       "package": "cargo/michi-node",
-      "targetVersion": "0.12.0",
+      "targetVersion": "0.13.0",
       "reasons": [
         {
           "kind": "changeset"
@@ -30,7 +31,7 @@
     },
     {
       "package": "cargo/michi-pipeline",
-      "targetVersion": "0.12.0",
+      "targetVersion": "0.13.0",
       "reasons": [
         {
           "kind": "changeset"
@@ -39,7 +40,7 @@
     },
     {
       "package": "npm/@orin-dx/michi",
-      "targetVersion": "0.12.0",
+      "targetVersion": "0.13.0",
       "reasons": [
         {
           "kind": "changeset"
@@ -48,15 +49,8 @@
     }
   ],
   "consumedChangesets": [
-    ".changeset/core-partial-success-and-recovery-fields.md",
-    ".changeset/core-private-newtypes.md",
-    ".changeset/core-redact-security-and-perf.md",
-    ".changeset/core-response-output-schema.md",
-    ".changeset/core-wire-perf-and-napi-hardening.md",
-    ".changeset/graph-safety-and-ergonomics.md",
-    ".changeset/js-core-footprint.md",
-    ".changeset/pipeline-correctness-and-perf.md",
-    ".changeset/pipeline-no-tokio-deadline.md"
+    ".changeset/mit-license.md",
+    ".changeset/pre-1-0-api-unification.md"
   ],
-  "digest": "bfe685a200b74240307f00cfa8b44c0541045998c186f90838e27e92c333af4a"
+  "digest": "782075753690a5bfa3ac31469af88c3ec61e25f35c2d563a612517997ba53803"
 }

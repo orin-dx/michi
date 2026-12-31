@@ -1,5 +1,21 @@
 # michi-graph
 
+## 0.13.0
+
+_2026-12-31 · [compare](https://github.com/orin-dx/michi/compare/michi-graph@0.12.0...michi-graph@0.13.0)_
+
+### Minor Changes
+
+- Released together with the `michi` fixed group.
+
+### Patch Changes
+
+- **Every michi package is now MIT.** `michi-core`, `michi-pipeline` and `@orin-dx/michi` move from FSL-1.1-MIT to MIT, so you can use them for any purpose with no restriction. `michi-graph` was already MIT. ([#174](https://github.com/orin-dx/michi/pull/174))
+
+  - Why it matters: FSL-1.1-MIT was source-available and barred use for a competing product or service (the "Excluded Purpose"), becoming MIT only two years after each release. MIT has no such restriction and no waiting period.
+  - Applies to: releases from 0.13.0 on, for the Rust crates and the npm package alike. The `license` field in `Cargo.toml` and `package.json` and the bundled `LICENSE` files now say MIT.
+  - Limits: releases up to 0.12.x keep the license they shipped with. Nothing in the API or behavior changes, and there is nothing to do to adopt this.
+
 ## 0.12.0
 
 _2026-12-28 · [compare](https://github.com/orin-dx/michi/compare/michi-graph@0.11.0...michi-graph@0.12.0)_
