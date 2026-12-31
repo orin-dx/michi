@@ -33,7 +33,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac037_serializes_lowercase() {
+    fn serializes_lowercase() {
         assert_eq!(serde_json::to_string(&Audience::Assistant).unwrap(), "\"assistant\"");
         assert_eq!(serde_json::to_string(&Audience::User).unwrap(), "\"user\"");
     }

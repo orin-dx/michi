@@ -1,4 +1,4 @@
-//! AC-011: `#[non_exhaustive]` on `Truncated` prevents both struct-literal
+//! `#[non_exhaustive]` on `Truncated` prevents both struct-literal
 //! construction and non-`..` exhaustive matching from outside this crate.
 
 #[test]

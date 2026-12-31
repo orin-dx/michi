@@ -1,15 +1,12 @@
-//! AC-027/AC-029: `#[non_exhaustive]` on `ContentBlock`/`CallToolResult`/`StatusResponse`
+//! `#[non_exhaustive]` on `ContentBlock`/`CallToolResult`/`StatusResponse`
 //! prevents struct-literal construction from outside this crate, and on `Audience`
 //! rejects an exhaustive match without a wildcard arm (E0004).
-//! error.rs AC-001/AC-002: `ErrorClass`/`ErrorCode` are
+//! `ErrorClass`/`ErrorCode` are
 //! `#[non_exhaustive]`, so an exhaustive match without a wildcard arm fails
 //! to compile (E0004).
-//! error.rs AC-009a: `DomainError`'s builder methods are `#[must_use]`, so
+//! `DomainError`'s builder methods are `#[must_use]`, so
 //! discarding their return value under `#![deny(unused_must_use)]` fails.
-//! `StatusResponse`, `StatusItem`, `Health`, `ToonOptions`, `ErrorClass`, `KvItem`, `OutputFormat`, `Pipeline` and
-//! `PipelineStep` have no `JsonSchema` impl even with the `schemars` feature on: nothing serializes them, so a
-//! schema would describe no real wire form.
-//! pipeline/mod.rs AC-003: `StepStatus` is `#[non_exhaustive]`, so an
+//! `StepStatus` is `#[non_exhaustive]`, so an
 //! exhaustive match without a wildcard arm fails to compile (E0004).
 //! 0.4 API hygiene: `FailedOp`, `CompletedOp`, `SkippedOp`, `PartialSuccess`, `KvItem`, `StatusItem`, `RecoveryHint`,
 //! `PipelineStep` and `Pipeline` reject struct literals (E0639), and `toon::Value`, `KvValue` and `RetryConfigError` reject a match
@@ -31,6 +28,4 @@ fn non_exhaustive_and_no_serde_types_reject_the_forbidden_construction() {
     t.compile_fail("tests/ui-fail/api_hygiene_struct_literals.rs");
     t.compile_fail("tests/ui-fail/api_hygiene_exhaustive_match.rs");
     t.compile_fail("tests/ui-fail/section_facts_are_derived.rs");
-    #[cfg(feature = "schemars")]
-    t.compile_fail("tests/ui-fail/unserialized_types_no_schema.rs");
 }

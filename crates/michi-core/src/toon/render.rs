@@ -451,7 +451,7 @@ mod tests {
     }
 
     #[test]
-    fn ac011_truncated_cell_content_is_exact() {
+    fn truncated_cell_content_is_exact() {
         // 199 chars are kept and a plain `…` fills the 200-char cap; the other 301 are reported in the block.
         let out = render("t", &["a".to_string()], &[vec![Value::from("a".repeat(500))]], 200);
         let expected_prefix = "a".repeat(199);
@@ -529,7 +529,7 @@ mod tests {
     }
 
     #[test]
-    fn ac011_truncated_cell_escapes_newlines_in_kept_prefix() {
+    fn truncated_cell_escapes_newlines_in_kept_prefix() {
         // Truncation runs on the cell value (keeping 199 chars = "a\n" x 99 + "a", 401 removed), then the whole
         // cut cell is quoted and each LF written as `\n`.
         let content = "a\n".repeat(300);
@@ -547,7 +547,7 @@ mod tests {
     }
 
     #[test]
-    fn ac011b_max_cell_len_bounds_chars_not_bytes() {
+    fn max_cell_len_bounds_chars_not_bytes() {
         let content = "日".repeat(100);
         assert_eq!(content.chars().count(), 100);
         assert_eq!(content.len(), 300);
@@ -560,7 +560,7 @@ mod tests {
     }
 
     #[test]
-    fn ac011c_max_cell_len_smaller_than_suffix_falls_back_to_ellipsis() {
+    fn max_cell_len_smaller_than_suffix_falls_back_to_ellipsis() {
         // The cell is always `max_cell_len - 1` kept chars and an ellipsis, however small the cap.
         let out = render("t", &["a".to_string()], &[vec![Value::from("a".repeat(50))]], 10);
         assert_eq!(out, "t[1]{a}:\n  aaaaaaaaa…\ntruncated[1]{row,field,removed}:\n  0,a,41");
@@ -571,19 +571,19 @@ mod tests {
     }
 
     #[test]
-    fn ac008_render_level_comma_cell_is_quoted_when_untruncated() {
+    fn render_level_comma_cell_is_quoted_when_untruncated() {
         let out = render("t", &["a".to_string()], &[vec![Value::from("x,y")]], 200);
         assert_eq!(out, "t[1]{a}:\n  \"x,y\"");
     }
 
     #[test]
-    fn ac009_render_level_quote_cell_is_wrapped_and_escaped_when_untruncated() {
+    fn render_level_quote_cell_is_wrapped_and_escaped_when_untruncated() {
         let out = render("t", &["a".to_string()], &[vec![Value::from(r#"say "hi""#)]], 200);
         assert_eq!(out, "t[1]{a}:\n  \"say \\\"hi\\\"\"");
     }
 
     #[test]
-    fn ac008b_ac011d_truncated_cell_with_comma_in_kept_prefix_is_quoted() {
+    fn truncated_cell_with_comma_in_kept_prefix_is_quoted() {
         let content = "a,".repeat(300);
         assert_eq!(content.chars().count(), 600);
         let out = render("t", &["a".to_string()], &[vec![Value::from(content)]], 200);
@@ -597,7 +597,7 @@ mod tests {
     }
 
     #[test]
-    fn ac012a_full_render_with_default_max_cell_len() {
+    fn full_render_with_default_max_cell_len() {
         // Constructed via ToonOptions::new + render_toon (not super::render with a
         // literal 200) so a regression to ToonOptions::new's actual default is caught.
         let opts = crate::toon::ToonOptions::new("t", vec!["a".to_string()], vec![vec![Value::from("a".repeat(500))]]);
@@ -610,13 +610,13 @@ mod tests {
     }
 
     #[test]
-    fn ac012c_toon_options_new_defaults() {
+    fn toon_options_new_defaults() {
         let opts = crate::toon::ToonOptions::new("t", vec![], vec![]);
         assert_eq!(opts.max_cell_len, 200);
     }
 
     #[test]
-    fn ac012b_untruncated_cell_at_150_chars_near_boundary() {
+    fn untruncated_cell_at_150_chars_near_boundary() {
         let content = "a".repeat(150);
         let opts = crate::toon::ToonOptions::new("t", vec!["a".to_string()], vec![vec![Value::from(content.clone())]]);
         let out = crate::toon::render_toon(&opts).unwrap();
@@ -625,13 +625,13 @@ mod tests {
     }
 
     #[test]
-    fn ac021_leading_space_in_cell_content_is_quoted() {
+    fn leading_space_in_cell_content_is_quoted() {
         let out = render("t", &["a".to_string()], &[vec![Value::from(" x")]], 200);
         assert_eq!(out, "t[1]{a}:\n  \" x\"");
     }
 
     #[test]
-    fn ac013_u64_and_usize_above_i64_max_are_exact_unsigned_numbers() {
+    fn u64_and_usize_above_i64_max_are_exact_unsigned_numbers() {
         let v: Value = u64::MAX.into();
         assert_eq!(v, Value::UInt(u64::MAX));
         let v: Value = usize::MAX.into();
@@ -645,14 +645,14 @@ mod tests {
     }
 
     #[test]
-    fn ac013_numeric_cells_ignore_max_cell_len() {
+    fn numeric_cells_ignore_max_cell_len() {
         let fields = ["n".to_string(), "m".to_string()];
         let out = render("t", &fields, &[vec![u64::MAX.into(), Value::Int(i64::MIN)]], 5);
         assert_eq!(out, "t[1]{n,m}:\n  18446744073709551615,-9223372036854775808");
     }
 
     #[test]
-    fn ac014_u64_and_usize_within_range_render_exact_digits() {
+    fn u64_and_usize_within_range_render_exact_digits() {
         let v: Value = 42u64.into();
         assert_eq!(v, Value::Int(42));
         let v: Value = 42usize.into();
@@ -662,7 +662,7 @@ mod tests {
     }
 
     #[test]
-    fn ac023_reserved_type_names_are_rejected_but_allowed_as_field_names() {
+    fn reserved_type_names_are_rejected_but_allowed_as_field_names() {
         for name in ["help", "totalCount", "recovery", "truncated"] {
             let opts = crate::toon::ToonOptions::new(name, vec![], vec![]);
             let err = crate::toon::render_toon(&opts).unwrap_err();
@@ -674,13 +674,13 @@ mod tests {
     }
 
     #[test]
-    fn ac022_type_name_with_a_colon_is_quoted_not_rejected() {
+    fn type_name_with_a_colon_is_quoted_not_rejected() {
         let out = render("totalCount:", &[], &[], 200);
         assert_eq!(out, "\"totalCount:\": []");
     }
 
     #[test]
-    fn ac043_a_cut_cell_carries_no_message_only_an_ellipsis() {
+    fn a_cut_cell_carries_no_message_only_an_ellipsis() {
         let out = render_cell(&"a".repeat(500), 200, Some("full=true"));
         let cell = out.lines().nth(1).unwrap().trim_start();
         assert_eq!(cell, format!("{}\u{2026}", "a".repeat(199)), "got: {out:?}");
@@ -688,7 +688,7 @@ mod tests {
     }
 
     #[test]
-    fn ac044_a_cut_cell_is_exactly_max_cell_len_chars_and_kept_plus_removed_is_the_input() {
+    fn a_cut_cell_is_exactly_max_cell_len_chars_and_kept_plus_removed_is_the_input() {
         for (len, cap) in [(500usize, 200usize), (50, 10), (11, 10), (3, 2)] {
             let out = render("t", &["a".to_string()], &[vec![Value::from("a".repeat(len))]], cap);
             let cell = out.lines().nth(1).unwrap().trim_start();
@@ -699,7 +699,7 @@ mod tests {
     }
 
     #[test]
-    fn ac036_from_option_string_some_matches_str_none_matches_null() {
+    fn from_option_string_some_matches_str_none_matches_null() {
         let some_via_option: Value = Some("x".to_string()).into();
         assert_eq!(some_via_option, Value::from("x"));
         let none_via_option: Value = None::<String>.into();

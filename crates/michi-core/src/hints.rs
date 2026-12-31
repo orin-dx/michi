@@ -167,14 +167,14 @@ mod tests {
     }
 
     #[test]
-    fn ac010_append_hints_on_empty_slice_leaves_initially_empty_string_empty() {
+    fn append_hints_on_empty_slice_leaves_initially_empty_string_empty() {
         let mut buf = String::new();
         append_hints(&mut buf, &[]);
         assert_eq!(buf, "");
     }
 
     #[test]
-    fn ac007_constructors_and_display_mirror_as_str() {
+    fn constructors_and_display_mirror_as_str() {
         assert_eq!(Hint::new("text").as_str(), "text");
         assert_eq!(Hint::from("text").as_str(), "text");
         assert_eq!(Hint::from(String::from("text")).as_str(), "text");
@@ -183,7 +183,7 @@ mod tests {
     }
 
     #[test]
-    fn ac011_append_hints_appends_render_hints_output_in_place() {
+    fn append_hints_appends_render_hints_output_in_place() {
         let hints = [Hint::new("a"), Hint::new("b")];
         let mut out = "prefix\n".to_string();
         append_hints(&mut out, &hints);
@@ -191,7 +191,7 @@ mod tests {
     }
 
     #[test]
-    fn ac011a_newline_in_hint_is_escaped() {
+    fn newline_in_hint_is_escaped() {
         let hints = [Hint::new("a\nb")];
         let out = render_hints(&hints);
         assert_eq!(out, "help[1]: \"a\\nb\"");
@@ -200,7 +200,7 @@ mod tests {
     }
 
     #[test]
-    fn ac004a_render_hints_capacity_is_at_least_12_plus_len_times_50() {
+    fn render_hints_capacity_is_at_least_12_plus_len_times_50() {
         let hints = [Hint::new("a"), Hint::new("b")];
         let out = render_hints(&hints);
         assert!(out.capacity() >= 12 + hints.len() * 50, "capacity {} too small", out.capacity());
@@ -208,7 +208,7 @@ mod tests {
 
     #[test]
     #[cfg(feature = "serde")]
-    fn ac037a_serializes_as_bare_json_string() {
+    fn serializes_as_bare_json_string() {
         assert_eq!(serde_json::to_string(&Hint::from("x")).unwrap(), "\"x\"");
     }
 

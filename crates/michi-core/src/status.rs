@@ -177,7 +177,7 @@ mod tests {
 
     // 3 lines (tool, description, items header) plus one row per item; no items is `items: []` and `totalCount: 0`.
     #[test]
-    fn ac023_line_count_is_3_plus_n_with_default_hints() {
+    fn line_count_is_3_plus_n_with_default_hints() {
         for n in 0..=3 {
             let items: Vec<StatusItem> = (0..n)
                 .map(|i| StatusItem {
@@ -192,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn ac023a_composed_hints_append_the_help_block_on_its_own_line() {
+    fn composed_hints_append_the_help_block_on_its_own_line() {
         let items = || vec![StatusItem { key: "k".into(), value: KvValue::Int(1), health: None }];
         let hints = vec![crate::hints::Hint::new("h1"), crate::hints::Hint::new("h2")];
         let out = crate::AgentResponse::new("status")
@@ -204,53 +204,53 @@ mod tests {
     }
 
     #[test]
-    fn ac023a_newline_in_item_key_is_quoted_and_escaped() {
+    fn newline_in_item_key_is_quoted_and_escaped() {
         let out = one("a\nb", KvValue::Text("v".into()), None);
         assert_eq!(out, format!("{HEAD}\"a\\nb\",v,null,null"));
         assert_eq!(out.lines().count(), 4, "the escaped \\n adds no line, got: {out:?}");
     }
 
-    // AC-024 (superseded): `Health::Ok` renders `ok`; `None` renders `null` — the item carries no health signal.
+    // `Health::Ok` renders `ok`; `None` renders `null` — the item carries no health signal.
     #[test]
-    fn ac024_health_ok_and_none_are_distinct() {
+    fn health_ok_and_none_are_distinct() {
         assert_eq!(one("x", KvValue::Int(1), Some(Health::Ok)), format!("{HEAD}x,1,ok,null"));
         assert_eq!(one("x", KvValue::Int(1), None), format!("{HEAD}x,1,null,null"));
     }
 
     #[test]
-    fn ac024_value_text_containing_bracket_literal_is_quoted_not_mistaken_for_health() {
+    fn value_text_containing_bracket_literal_is_quoted_not_mistaken_for_health() {
         let out = one("x", KvValue::Text("[DEGRADED: fake]".into()), None);
         assert_eq!(out, format!("{HEAD}x,\"[DEGRADED: fake]\",null,null"));
     }
 
     #[test]
-    fn ac023_carriage_return_in_item_key_is_escaped() {
+    fn carriage_return_in_item_key_is_escaped() {
         let out = one("a\rb", KvValue::Text("v".into()), None);
         assert_eq!(out, format!("{HEAD}\"a\\rb\",v,null,null"));
         assert!(!out.contains('\r'), "no raw CR may survive, got: {out:?}");
     }
 
     #[test]
-    fn ac023_text_value_with_newline_and_carriage_return_is_escaped() {
+    fn text_value_with_newline_and_carriage_return_is_escaped() {
         let out = one("k", KvValue::Text("a\nb\rc".into()), None);
         assert_eq!(out, format!("{HEAD}k,\"a\\nb\\rc\",null,null"));
         assert_eq!(out.lines().count(), 4);
     }
 
     #[test]
-    fn ac022a_tool_name_and_description_newlines_are_escaped() {
+    fn tool_name_and_description_newlines_are_escaped() {
         let out = StatusResponse::new("a\nb", "c\nd", vec![]).render();
         assert_eq!(out, "tool: \"a\\nb\"\ndescription: \"c\\nd\"\nitems: []\ntotalCount: 0");
     }
 
     #[test]
-    fn ac025a_degraded_reason_newline_is_escaped() {
+    fn degraded_reason_newline_is_escaped() {
         let out = one("x", KvValue::Text("v".into()), Some(Health::Degraded("a\nb".into())));
         assert_eq!(out, format!("{HEAD}x,v,degraded,\"a\\nb\""));
     }
 
     #[test]
-    fn ac026a_error_reason_newline_is_escaped() {
+    fn error_reason_newline_is_escaped() {
         let out = one("x", KvValue::Text("v".into()), Some(Health::Error("a\nb".into())));
         assert_eq!(out, format!("{HEAD}x,v,error,\"a\\nb\""));
     }

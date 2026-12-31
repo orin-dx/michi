@@ -51,6 +51,9 @@ proptest   = "1"
 insta      = { version = "1", features = ["yaml"] }
 trybuild   = "1"
 stats_alloc = "0.1.10"
+# Real JSON Schema 2020-12 validation of the schemars schemas in tests/wire_schema.rs. No default features: they pull
+# in an HTTP client and TLS for remote `$ref`s, which these self-contained schemas never use.
+jsonschema = { version = "0.68", default-features = false }
 
 [[bench]]
 name    = "toon_render"

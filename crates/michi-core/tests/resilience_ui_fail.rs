@@ -1,4 +1,4 @@
-//! AC-008: `#[non_exhaustive]` and private fields on `RetryConfig` prevent struct-literal construction from outside
+//! `#[non_exhaustive]` and private fields on `RetryConfig` prevent struct-literal construction from outside
 //! this crate.
 
 #[test]

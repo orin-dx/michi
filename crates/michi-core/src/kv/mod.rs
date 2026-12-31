@@ -229,46 +229,46 @@ mod tests {
         assert_eq!(out.lines().count(), 1, "newline in value must not break the one-line-per-key format, got:\n{out}");
     }
 
-    // AC-008: \n and \r are neither emitted raw nor dropped -- the value is quoted (TOON 4.4 §7.2) and each renders
+    // \n and \r are neither emitted raw nor dropped -- the value is quoted (TOON 4.4 §7.2) and each renders
     // as its two-character escape (§7.1).
     #[test]
-    fn ac008_newline_and_cr_in_text_value_are_quoted_and_escaped() {
+    fn newline_and_cr_in_text_value_are_quoted_and_escaped() {
         let item = KvItem { key: "k".into(), value: KvValue::Text("line1\nline2\rline3".into()) };
         assert_eq!(render(&[item]), "k: \"line1\\nline2\\rline3\"");
     }
 
-    // AC-011: KvValue::Missing renders as the TOON null literal (§2).
+    // KvValue::Missing renders as the TOON null literal (§2).
     #[test]
-    fn ac011_missing_renders_as_null() {
+    fn missing_renders_as_null() {
         assert_eq!(value(&KvValue::Missing), "null");
     }
 
-    // AC-013: the NaN token is independent of the decimals argument.
+    // The NaN token is independent of the decimals argument.
     #[test]
-    fn ac013_nan_token_is_independent_of_decimals() {
+    fn nan_token_is_independent_of_decimals() {
         assert_eq!(value(&KvValue::Float(f64::NAN, 2)), "null");
         assert_eq!(value(&KvValue::Float(f64::NAN, 6)), "null");
     }
 
-    // AC-046: negative Int renders with a leading minus sign.
+    // Negative Int renders with a leading minus sign.
     #[test]
-    fn ac046_negative_int_renders_with_minus_sign() {
+    fn negative_int_renders_with_minus_sign() {
         let items = vec![KvItem { key: "n".into(), value: KvValue::Int(-7) }];
         assert_eq!(render(&items), "n: -7");
     }
 
-    // AC-047: Bool renders lowercase and unquoted, both directions.
+    // Bool renders lowercase and unquoted, both directions.
     #[test]
-    fn ac047_bool_renders_lowercase_unquoted() {
+    fn bool_renders_lowercase_unquoted() {
         assert_eq!(value(&KvValue::Bool(true)), "true");
         assert_eq!(value(&KvValue::Bool(false)), "false");
     }
 
-    // AC-048: Float rounds to the decimals argument. 3.14159 is the spec's pinned fixture value -- coincidentally
+    // Float rounds to the decimals argument. 3.14159 is the spec's pinned fixture value -- coincidentally
     // pi-adjacent, not an actual reference to std::f64::consts::PI.
     #[test]
     #[allow(clippy::approx_constant)]
-    fn ac048_float_renders_with_given_decimal_precision() {
+    fn float_renders_with_given_decimal_precision() {
         assert_eq!(value(&KvValue::Float(3.14159, 2)), "3.14");
         assert_eq!(value(&KvValue::Float(3.14159, 0)), "3");
     }
@@ -309,10 +309,10 @@ mod tests {
         assert_eq!(value(&KvValue::Float(1e-300, 254)), "0");
     }
 
-    // AC-018 (superseded): values are no longer column-aligned; TOON 4.4 §8/§12 require exactly one space after the
+    // Values are no longer column-aligned; TOON 4.4 §8/§12 require exactly one space after the
     // colon whatever the key lengths.
     #[test]
-    fn ac018_exactly_one_space_follows_every_colon() {
+    fn exactly_one_space_follows_every_colon() {
         let items = vec![
             KvItem { key: "a".into(), value: KvValue::Text("short".into()) },
             KvItem { key: "longer_key".into(), value: KvValue::Text("val".into()) },
@@ -338,7 +338,7 @@ mod tests {
         assert!(out.capacity() >= "id".len() + 24, "capacity {} too small", out.capacity());
     }
 
-    // AC-042/AC-043 (superseded): the JSON companion writes a non-finite float exactly as the TOON body does, as
+    // The JSON companion writes a non-finite float exactly as the TOON body does, as
     // `null` (TOON 4.4 §3; also what JSON.stringify does), so the two surfaces never disagree. It used to write the
     // Rust tokens "NaN"/"inf"/"-inf" as strings. `KvValue`'s own serde form, which must round-trip, uses the strings
     // "NaN", "Infinity" and "-Infinity" instead (see tests/kv_value_wire.rs).
@@ -362,26 +362,26 @@ mod tests {
         assert!(parsed.is_null(), "NaN must be JSON null");
     }
 
-    // AC-041: Missing renders as a bare JSON null, not a string or absent.
+    // Missing renders as a bare JSON null, not a string or absent.
     #[test]
-    fn ac041_missing_renders_as_bare_json_null() {
+    fn missing_renders_as_bare_json_null() {
         let mut out = String::new();
         crate::json::push_kv_value(&mut out, &KvValue::Missing);
         assert_eq!(out, "null");
     }
 
-    // AC-044: Duration renders as a quoted JSON string, matching the
+    // Duration renders as a quoted JSON string, matching the
     // text-mode token.
     #[test]
-    fn ac044_duration_renders_as_quoted_json_string() {
+    fn duration_renders_as_quoted_json_string() {
         let mut out = String::new();
         crate::json::push_kv_value(&mut out, &KvValue::Duration(std::time::Duration::from_millis(1500)));
         assert_eq!(out, "\"1.5s\"");
     }
 
-    // AC-045: Bool renders as a bare JSON boolean, not a quoted string.
+    // Bool renders as a bare JSON boolean, not a quoted string.
     #[test]
-    fn ac045_bool_renders_as_bare_json_boolean() {
+    fn bool_renders_as_bare_json_boolean() {
         let mut out = String::new();
         crate::json::push_kv_value(&mut out, &KvValue::Bool(true));
         assert_eq!(out, "true");
