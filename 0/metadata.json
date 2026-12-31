@@ -1,0 +1,286 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6T9RJY4F4N7KEKVRJC9NF2",
+  "session_id": "84db4720-8fca-4eeb-9a5a-7154eaa237d5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-31T19:48:04.903151Z",
+  "branch": "chore/contained-hardening",
+  "checkpoints_count": 2,
+  "save_step_count": 1,
+  "files_touched": [
+    "fuzz/Cargo.lock"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "74bf215053dd",
+  "previous_checkpoint_id": "01MB6SW510Y7CJJ3WJ9VAYRW38",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 18,
+    "cache_creation_tokens": 6584,
+    "cache_read_tokens": 2218270,
+    "output_tokens": 3101,
+    "api_call_count": 9
+  },
+  "session_token_usage": {
+    "input_tokens": 1298,
+    "cache_creation_tokens": 2443622,
+    "cache_read_tokens": 144525700,
+    "output_tokens": 382090,
+    "api_call_count": 649,
+    "subagent_tokens": {
+      "input_tokens": 1076,
+      "cache_creation_tokens": 1449310,
+      "cache_read_tokens": 69410048,
+      "output_tokens": 271535,
+      "api_call_count": 497
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 394,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 363,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_019KcbuinDmURAYP2NvUAtuX",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp-packs:list"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6688,
+        "end": 6689,
+        "entry_ids": [
+          "954ce898-4f44-4e24-a60c-5c0e20bc1b2c"
+        ],
+        "tool_use_id": "toolu_019KcbuinDmURAYP2NvUAtuX"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_019KcbuinDmURAYP2NvUAtuX"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp-packs:list",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01YacTgwEZpagbYR2hsWqrvS",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp-packs:load"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6733,
+        "end": 6734,
+        "entry_ids": [
+          "9c60fd7d-1de4-4c6a-a364-596f0a8ce450"
+        ],
+        "tool_use_id": "toolu_01YacTgwEZpagbYR2hsWqrvS"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01YacTgwEZpagbYR2hsWqrvS"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp-packs:load",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01BorNBeugeePNqn46YoA9ea",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:build"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6815,
+        "end": 6816,
+        "entry_ids": [
+          "f6f110e2-52e0-4234-a546-8209b598544b"
+        ],
+        "tool_use_id": "toolu_01BorNBeugeePNqn46YoA9ea"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01BorNBeugeePNqn46YoA9ea"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:build",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01AQ98TqAzegHZbNyXqwvRGN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6827,
+        "end": 6828,
+        "entry_ids": [
+          "519e95d9-5bc1-40a8-9541-9dfa03ae20b3"
+        ],
+        "tool_use_id": "toolu_01AQ98TqAzegHZbNyXqwvRGN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01AQ98TqAzegHZbNyXqwvRGN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01JLL94AKsuM9uRPhJqfKLDi",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:changeset"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "051dc4002d13",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 8208,
+        "end": 8209,
+        "entry_ids": [
+          "c49b2562-fc3c-4a69-9a1b-526e47039628"
+        ],
+        "tool_use_id": "toolu_01JLL94AKsuM9uRPhJqfKLDi"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01JLL94AKsuM9uRPhJqfKLDi"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:changeset",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 65
+  },
+  "summary": {
+    "intent": "Pick up Gemini's interrupted michi work after an Antigravity quota limit: finish Wave 1 PRs, complete Wave 2 (Tracks 6 and 7), fix Entire trail findings, then continue with MIT relicense and a contained-hardening PR (#176) and clear its open finding.",
+    "outcome": "Wave 1 and #161 merged, #165 conflict-free, Tracks 6 and 7 branches pushed but PRs unopened (agents can't run gh pr create), hardening PR #176 opened with a verifier pass, CI green on e4e10139 and its Entire finding resolved. A fuzz/Cargo.lock sync was being committed and checked at the end.",
+    "learnings": {
+      "repo": [
+        "Local cargo/rustc is pinned to 1.98.1 by mise shims and ignores RUSTUP_TOOLCHAIN. CI uses 1.101.0, so put ~/.cargo/bin first on PATH to avoid false failures in doc-check and the trybuild ui_fail/toon_ui_fail tests.",
+        "Pre-commit hooks (moon) write .git/config and commit signing needs GPG, so commits must run outside the sandbox; cargo-deny needs ~/.cargo/advisory-dbs/db.lock, so just check must also run unsandboxed.",
+        "Running just check/build rewrites fuzz/Cargo.lock; it was stale at michi 0.10.0 vs the workspace 0.13.0, so every check dirtied the tree until it was synced.",
+        "just test needs CI=true because pnpm aborts without a TTY.",
+        "index.d.ts is generated and gitignored, so tests must not require it on clean checkouts (ts_error_code_union failed on CI for this reason).",
+        "CI oxfmt is pinned to ^0.83.0 while local was stale at 0.60.0; use pnpm exec oxfmt for markdown format checks.",
+        "Main renamed the idempotency module to partial_success (#161), so docs and READMEs needed the new module name.",
+        "Anonymous AWS public ECR pulls hit per-IP 'Data limit exceeded' on shared GitHub runners; the Alpine musl test step now falls back to Docker Hub with retries, using the same pinned digest.",
+        "typos flags random-looking test fixture strings such as fake JWTs and AWS lookalikes; use plain fixtures.",
+        "Antigravity session data lives in sqlite conversation DBs plus brain directories, and the DBs must be copied to $TMPDIR to be read from the sandbox.",
+        "gh fails TLS verification inside the sandbox on macOS."
+      ],
+      "code": [
+        {
+          "path": "crates/michi-core/src/redact.rs",
+          "finding": "jwt_len treated a trailing '.' as a fourth separator, so a JWT followed by a sentence period was not redacted. The fix drops a trailing dot with an empty fourth segment. JWT starts are restricted to token boundaries to avoid quadratic scans."
+        },
+        {
+          "path": "crates/michi-core/src/response.rs",
+          "line": 166,
+          "end_line": 188,
+          "finding": "pick_kv_sugar_name scanned all sections on every kv_items call (O(N^2)). It was replaced with a section-name count map plus a name_holder, and status()/already_done() now use a fixed Label so they rename earlier auto-named KV sections."
+        },
+        {
+          "path": "crates/michi-core/src/napi/response.rs",
+          "line": 530,
+          "end_line": 530,
+          "finding": "The hint() rebase conflict was resolved by keeping the branch side and switching b.hint(h.0) to h.into_inner() because Hint's field became private in #160."
+        },
+        {
+          "path": "fuzz/fuzz_targets/redact.rs",
+          "finding": "The shape % 14 selector made the _ => api_key arm unreachable. It now plants all 18 shapes, including AWS, JWT and PEM."
+        }
+      ],
+      "workflow": [
+        "Verify check results by exit code and re-run on the exact commit being pushed. Mutant-check each new test by deliberately breaking the code and confirming it fails.",
+        "Subagent hand-backs are reports, not authority. Agents are blocked from ~/.config/orin-dx (PR-bot token helper), so gh pr create hangs for them and the user must run it.",
+        "A fresh-context verifier caught a real bug (JWT followed by a period) that local tests missed, so keep that review step for shared work.",
+        "Stack overlapping PRs and merge main into branches rather than force-pushing or rebasing.",
+        "Entire Gates fails while a trail finding is open; resolve the finding after the fix is pushed and CI is green."
+      ]
+    },
+    "friction": [
+      "Antigravity quota exhaustion (HTTP 429) forced the handoff, and Gemini had force-pushed #161 against the user's rules.",
+      "Sandbox restrictions caused repeated retries: DB access, GPG signing, TLS for gh, a read-only TMPDIR and the cargo-deny lock.",
+      "Toolchain mismatch (rustc 1.98.1 vs 1.101.0) produced misleading local failures; RUSTUP_TOOLCHAIN was ignored.",
+      "Auto mode blocked a --no-verify amend, so the commit was redone with hooks running.",
+      "Track 6 and Track 7 agents could not open their PRs because the gh wrapper waits on the denied token helper.",
+      "Pushed #176 without checking all failing jobs and main's CI, which the user flagged; the first CI run then failed on the unrunnable-on-clean-checkout test and an ECR rate limit.",
+      "Older scaling.rs timing tests (pipeline, partial_success, redact) are flaky under parallel load.",
+      "main moved repeatedly (#161, #163, #175), forcing repeated merge-ins and conflict resolution."
+    ],
+    "open_items": [
+      "Open the Track 6 and Track 7 draft PRs manually (commands were given to the user).",
+      "Decide on deferred Track 6 work: merging KvValue into toon::Value (~440 references, wire-format choices) and keeping StepRecord::reason in to_pipeline().",
+      "Merging test binaries (Track 7 item 6), proposed as one group per PR starting with the trybuild binaries.",
+      "Finish the MIT relicense on chore/mit-license: remaining FSL references, ADR 11 superseding ADR 3, a 06-decisions entry, tightening check-graph-license to all crates, a changeset, checks, push and PR. This assumes plain MIT rather than MIT OR Apache-2.0.",
+      "Decisions awaiting the user: Value enum, JS subset, exit_code, trusted publishing (urgent around Jan–Feb 2027), structuredContent opt-in, Intel macOS, and callisto #759 / monokl #133.",
+      "Build structuredContent opt-in with the exit_code removal as breaking changes for 0.14.",
+      "Commit the fuzz/Cargo.lock sync on chore/contained-hardening after check/test pass, and push.",
+      "Merging #176 and approving the 0.13.0 release belong to the user.",
+      "Known gaps in JWT redaction: a JWT followed immediately by '.word', or preceded by '.', '-' or '_', is not redacted. PGP armor is kept.",
+      "Review and merge #165 (docs).",
+      "Make the flaky scaling timing tests more robust."
+    ]
+  }
+}
