@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_012hE8qAG3iFcQscu7QmL9xP",
+  "agent_id": "a1a1b90b35d77e89f",
+  "subagent_type": "courier:changeset-analyzer",
+  "task_description": "Write monokl changeset",
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 54069,
+    "cache_read_tokens": 253235,
+    "output_tokens": 2211,
+    "api_call_count": 6
+  },
+  "started_at": "2026-12-30T13:28:12.405794-08:00",
+  "completed_at": "2026-12-30T13:28:55.050808-08:00"
+}

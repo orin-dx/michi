@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_017EH5baFmzP3SD3hztbpcJU",
+  "agent_id": "a895cc0b7bd3f29ed",
+  "subagent_type": "claude-code-guide",
+  "task_description": "Claude Code MCP structuredContent handling",
+  "token_usage": {
+    "input_tokens": 98,
+    "cache_creation_tokens": 59665,
+    "cache_read_tokens": 438522,
+    "output_tokens": 4749,
+    "api_call_count": 12
+  },
+  "started_at": "2026-12-30T13:46:06.05297-08:00",
+  "completed_at": "2026-12-30T13:47:37.967454-08:00"
+}

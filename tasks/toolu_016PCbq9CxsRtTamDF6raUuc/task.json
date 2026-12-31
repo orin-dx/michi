@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_016PCbq9CxsRtTamDF6raUuc",
+  "agent_id": "ae81860d7e54a72fb",
+  "subagent_type": "general-purpose",
+  "task_description": "Research unverified external claims",
+  "token_usage": {
+    "input_tokens": 24,
+    "cache_creation_tokens": 80318,
+    "cache_read_tokens": 835911,
+    "output_tokens": 8401,
+    "api_call_count": 12
+  },
+  "started_at": "2026-12-30T13:46:05.300562-08:00",
+  "completed_at": "2026-12-30T13:48:56.633939-08:00"
+}

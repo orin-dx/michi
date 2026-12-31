@@ -1,0 +1,18 @@
+{
+  "tool_use_id": "toolu_01M9Xz1zZCajqGKV4RjQ9ZBb",
+  "agent_id": "ae2c25ac583830bb8",
+  "subagent_type": "courier:changeset-analyzer",
+  "task_description": "Write MIT license changeset",
+  "files": [
+    ".changeset/mit-license.md"
+  ],
+  "token_usage": {
+    "input_tokens": 6,
+    "cache_creation_tokens": 50612,
+    "cache_read_tokens": 93929,
+    "output_tokens": 1296,
+    "api_call_count": 3
+  },
+  "started_at": "2026-12-31T09:38:53.048025-08:00",
+  "completed_at": "2026-12-31T09:39:04.2853-08:00"
+}

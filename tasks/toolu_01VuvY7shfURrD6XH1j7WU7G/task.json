@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01VuvY7shfURrD6XH1j7WU7G",
+  "agent_id": "ae334c45342f1eba7",
+  "subagent_type": "general-purpose",
+  "task_description": "Find callisto/firkin arch evaluations",
+  "token_usage": {
+    "input_tokens": 56,
+    "cache_creation_tokens": 116337,
+    "cache_read_tokens": 2298851,
+    "output_tokens": 12089,
+    "api_call_count": 28
+  },
+  "started_at": "2026-12-30T13:16:24.94559-08:00",
+  "completed_at": "2026-12-30T13:25:02.137559-08:00"
+}

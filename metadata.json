@@ -1,0 +1,87 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6K1J1NY2FFFT3RJR211761",
+  "strategy": "manual-commit",
+  "branch": "chore/mit-license",
+  "checkpoints_count": 8,
+  "files_touched": [
+    ".changeset/mit-license.md",
+    ".github/workflows/ci.yml",
+    "CONTRIBUTING.md",
+    "Cargo.toml",
+    "LICENSE",
+    "README.md",
+    "crates/michi-core/LICENSE",
+    "crates/michi-core/README.md",
+    "crates/michi-core/tests/license_copies.rs",
+    "crates/michi-graph/Cargo.toml",
+    "crates/michi-pipeline/LICENSE",
+    "crates/michi-pipeline/README.md",
+    "deny.toml",
+    "docs/adr/0003-fsl-1-1-mit-license.md",
+    "docs/adr/0011-mit-license.md",
+    "docs/adr/README.md",
+    "docs/spec/01-overview-and-setup.md",
+    "docs/spec/06-decisions.md",
+    "docs/spec/09-graph.md",
+    "fuzz/Cargo.toml",
+    "justfile",
+    "packages/michi-node/LICENSE",
+    "packages/michi-node/README.md",
+    "packages/michi-node/npm/darwin-arm64/LICENSE",
+    "packages/michi-node/npm/darwin-arm64/package.json",
+    "packages/michi-node/npm/darwin-x64/LICENSE",
+    "packages/michi-node/npm/darwin-x64/package.json",
+    "packages/michi-node/npm/linux-arm64-gnu/LICENSE",
+    "packages/michi-node/npm/linux-arm64-gnu/package.json",
+    "packages/michi-node/npm/linux-arm64-musl/LICENSE",
+    "packages/michi-node/npm/linux-arm64-musl/package.json",
+    "packages/michi-node/npm/linux-x64-gnu/LICENSE",
+    "packages/michi-node/npm/linux-x64-gnu/package.json",
+    "packages/michi-node/npm/linux-x64-musl/LICENSE",
+    "packages/michi-node/npm/linux-x64-musl/package.json",
+    "packages/michi-node/package.json",
+    "scripts/check-permissive-deps.py"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 252,
+    "cache_creation_tokens": 593847,
+    "cache_read_tokens": 29976408,
+    "output_tokens": 104579,
+    "api_call_count": 126,
+    "subagent_tokens": {
+      "input_tokens": 312,
+      "cache_creation_tokens": 577051,
+      "cache_read_tokens": 9330050,
+      "output_tokens": 65528,
+      "api_call_count": 119
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 278,
+    "layers": {
+      "betterleaks": 6,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 272,
+      "key_context": 0,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "9def9eb2496bc5819ca3e810b2559e0cbf7cdb68"
+  ]
+}

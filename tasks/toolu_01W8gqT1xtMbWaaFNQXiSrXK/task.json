@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01W8gqT1xtMbWaaFNQXiSrXK",
+  "agent_id": "a7e86d2f03314df32",
+  "subagent_type": "general-purpose",
+  "task_description": "Research external best practices",
+  "token_usage": {
+    "input_tokens": 24,
+    "cache_creation_tokens": 86722,
+    "cache_read_tokens": 835470,
+    "output_tokens": 12883,
+    "api_call_count": 12
+  },
+  "started_at": "2026-12-30T13:16:26.387968-08:00",
+  "completed_at": "2026-12-30T13:20:16.738816-08:00"
+}

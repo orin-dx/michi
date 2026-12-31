@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01C8gSVyg5nNCjRkLRwGgRzm",
+  "agent_id": "afdb8d359712b1c5f",
+  "subagent_type": "general-purpose",
+  "task_description": "Map michi architecture facts",
+  "token_usage": {
+    "input_tokens": 92,
+    "cache_creation_tokens": 129328,
+    "cache_read_tokens": 4574132,
+    "output_tokens": 23899,
+    "api_call_count": 46
+  },
+  "started_at": "2026-12-30T13:16:24.957565-08:00",
+  "completed_at": "2026-12-30T13:24:55.885214-08:00"
+}
