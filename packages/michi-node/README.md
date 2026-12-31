@@ -127,4 +127,4 @@ Windows isn't supported yet. Building from source needs a Rust toolchain (see [`
 
 ## License
 
-FSL-1.1-MIT — Functional Source License, converting to MIT two years after each release. See [`LICENSE`](LICENSE).
+MIT. See [`LICENSE`](LICENSE).

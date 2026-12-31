@@ -104,7 +104,7 @@ resolver = "2"
 # package equal through its fixed group (callisto.toml). CI's version-sync job checks they agree.
 edition = "2021"
 rust-version = "1.93"
-license = "FSL-1.1-MIT"
+license = "MIT"
 
 [workspace.dependencies]
 # Exact pin: workspace crates release in lockstep, so a mixed set must never resolve.

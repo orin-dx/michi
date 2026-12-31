@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Fail if a permissive crate's shipped dependency tree contains a non-permissive license.
 
-michi-graph is MIT inside an FSL-1.1-MIT workspace: permissive crates depend on it, so nothing FSL (or otherwise
-non-permissive) may enter its normal or build dependencies. Dev-dependencies don't reach consumers and are skipped.
+Every published michi crate is MIT and consumers rely on that, so nothing non-permissive (FSL, copyleft, unknown)
+may enter their normal or build dependencies. Dev-dependencies don't reach consumers and are skipped.
 
-Usage: cargo metadata --format-version 1 | scripts/check-permissive-deps.py michi-graph [more crates...]
+Usage: cargo metadata --format-version 1 | scripts/check-permissive-deps.py michi-graph michi-core michi-pipeline
 """
 
 import json

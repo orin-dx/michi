@@ -1,6 +1,6 @@
 # 3. License the workspace under FSL-1.1-MIT
 
-Status: Accepted. Amended 2026-10-22: `michi-graph` is MIT (see `docs/spec/06-decisions.md`, "Resolved 2026-10-22 — michi-graph: an MIT leaf crate"). Every other crate and the Node package stay FSL-1.1-MIT.
+Status: Superseded by [ADR 11](0011-mit-license.md): every michi package is MIT from 0.13.0 on. Before that: accepted, and amended 2026-10-22 to make `michi-graph` MIT.
 
 ## Context
 

@@ -15,11 +15,6 @@ allow = [
     "BSD-3-Clause",
     "CC0-1.0",
     "Zlib",
-    # Every crate in this workspace except michi-graph is source-available
-    # under FSL-1.1-MIT. michi-graph is MIT; `just check-graph-license` (and
-    # the CI job of the same purpose) keeps any non-permissive license out of
-    # what it ships.
-    "FSL-1.1-MIT",
 ]
 
 [bans]
