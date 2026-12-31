@@ -271,6 +271,9 @@ const JWT: &str = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3
 #[test]
 fn a_jwt_is_redacted_whole() {
     assert_eq!(redact_common_shapes(&format!("rejected {JWT}: expired")), format!("rejected {REDACTED}: expired"));
+    // A sentence's period after the token is kept, and does not stop the token being found.
+    assert_eq!(redact_common_shapes(&format!("invalid token {JWT}.")), format!("invalid token {REDACTED}."));
+    assert_eq!(redact_common_shapes(&format!("bad {JWT}.\nnext")), format!("bad {REDACTED}.\nnext"));
     // Unsigned (`alg: none`) and encrypted (five segments) tokens.
     let unsigned = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0In0.";
     assert_eq!(redact_common_shapes(unsigned), REDACTED);

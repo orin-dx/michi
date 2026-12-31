@@ -39,7 +39,7 @@ fn plant(shape: u8, secret: &str, pre: &str, post: &str) -> (String, String) {
         13 => format!("{pre}X-Api-Key: {secret}{post}"),
         14 => format!("{pre}?api_key={secret}{post}"),
         15 => return (format!("{pre}AKIA{aws}{post}"), aws),
-        16 => format!("{pre}eyJ{secret}.eyJ{secret}.{secret}{post}"),
+        16 => format!("{pre}eyJ{secret}.eyJ{secret}.{secret}.{post}"),
         _ => format!("{pre}-----BEGIN RSA PRIVATE KEY-----\n{secret}\n-----END RSA PRIVATE KEY-----{post}"),
     };
     (text, secret.to_owned())

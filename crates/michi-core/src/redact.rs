@@ -468,6 +468,12 @@ fn jwt_len(rest: &str) -> Option<usize> {
             break;
         }
     }
+    // A `.` after a whole three-segment token is the sentence's, not a fourth segment's (`... token eyJ….eyJ….sig.`).
+    // A five-segment token's trailing `.` already stops the scan above.
+    if dots == 3 && segments[3] == 0 {
+        dots = 2;
+        end -= 1;
+    }
     let shaped = matches!(dots, 2 | 4) && segments[0] >= MIN_SEGMENT && segments[1] >= MIN_SEGMENT;
     shaped.then_some(end)
 }
