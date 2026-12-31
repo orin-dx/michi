@@ -10,14 +10,14 @@
 //!   [`DomainError::from_error`](crate::DomainError::from_error) applies: URL userinfo, the values of query-string and
 //!   `key=value` pairs and `Key: value` headers whose key names a secret (`token`, `api_key`, `password`,
 //!   `Authorization`, `Cookie`, ...), quoted or not, and a few well-known token shapes (`ghp_`, `github_pat_`, `npm_`,
-//!   `pypi-`, `Bearer`).
+//!   `pypi-`, `Bearer`, AWS access key ids, JWTs and PEM private key blocks).
 //!
 //! **What this does not cover.** A secret that is not a known value, not in a URL, not in a pair or header with a
 //! telling key and not one of the listed token shapes passes through. Known gaps: a secret with a space in it
 //! (`token=a b` loses only `a`), a value on the line after its key (YAML `password:` then an indented value), a
 //! command-line flag (`--password hunter2`), an encoded separator (`token%3Dvalue`), a key spelled with lookalike
-//! letters or zero-width characters, a bare JWT, cloud key (`AKIA...`) or PEM private key block, a connection string
-//! without `://`, a session id under a key that does not say so, and an encoded or split value. These helpers are a
+//! letters or zero-width characters, an AWS secret access key or another cloud's key outside a telling pair, a
+//! connection string without `://`, a session id under a key that does not say so, and an encoded or split value. These helpers are a
 //! second line of defense after keeping secrets out of messages in the first place. "Redacted" here means "we looked
 //! for these shapes", never "safe to show".
 
@@ -363,6 +363,9 @@ fn is_url_end(c: char) -> bool {
 /// - `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, `npm_` and `pypi-` followed by at least 16 token
 ///   characters, and `Bearer` (any ASCII case) followed by spaces or tabs and at least 16. A short lookalike
 ///   (`pypi-mirror`) is kept.
+/// - AWS access key ids (`AKIA` or `ASIA` and 16 uppercase letters or digits), JWTs (dot-joined base64url segments
+///   starting `eyJ`) and PEM private key blocks (`-----BEGIN ... PRIVATE KEY-----` through its `-----END` line, or to
+///   the end of the text when unclosed), wherever they appear. Certificates and public keys are kept.
 ///
 /// Not covered: see the module docs. A match is a heuristic; this never makes text safe to show, it removes the
 /// shapes that leaked in practice.
@@ -426,30 +429,105 @@ fn match_bearer_prefix(rest: &str) -> Option<usize> {
     (blanks > 0).then_some(head.len() + blanks)
 }
 
+/// Length of an AWS access key id (`AKIA` or `ASIA` and 16 uppercase letters or digits) at the start of `rest`, when no
+/// letter or digit follows it.
+fn aws_key_id_len(rest: &str) -> Option<usize> {
+    const LEN: usize = 20;
+    if !(rest.starts_with("AKIA") || rest.starts_with("ASIA")) {
+        return None;
+    }
+    let body = rest.as_bytes().get(4..LEN)?;
+    let whole = body.iter().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        && !rest[LEN..].starts_with(char::is_alphanumeric);
+    whole.then_some(LEN)
+}
+
+fn is_jwt_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')
+}
+
+/// Length of a JWT at the start of `rest`: three or five base64url segments joined by `.` (signed or encrypted), the
+/// first starting `eyJ` (base64 of `{"`) and the first two at least 8 characters long. The last may be empty (`alg:
+/// none`). The caller only tries this where the previous character cannot be part of a JWT, so each run of JWT
+/// characters is scanned once: `-eyJ…-eyJ…` would otherwise rescan the rest of the run from every `-`.
+fn jwt_len(rest: &str) -> Option<usize> {
+    const MIN_SEGMENT: usize = 8;
+    if !rest.starts_with("eyJ") {
+        return None;
+    }
+    let mut segments = [0usize; 5];
+    let mut dots = 0;
+    let mut end = rest.len();
+    for (i, b) in rest.bytes().enumerate() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_') {
+            segments[dots] += 1;
+        } else if b == b'.' && dots < 4 {
+            dots += 1;
+        } else {
+            end = i;
+            break;
+        }
+    }
+    let shaped = matches!(dots, 2 | 4) && segments[0] >= MIN_SEGMENT && segments[1] >= MIN_SEGMENT;
+    shaped.then_some(end)
+}
+
+/// Length of a PEM private key block at the start of `rest`: from `-----BEGIN <label>PRIVATE KEY-----` through the
+/// closing `-----END ...-----`, or to the end of the text when the block is not closed, so a message cut short still
+/// hides the key. Certificates and public keys are not secret and are kept.
+fn pem_private_key_len(rest: &str) -> Option<usize> {
+    const BEGIN: &str = "-----BEGIN ";
+    const END: &str = "-----END ";
+    const DASHES: &str = "-----";
+    // Labels are short (`ENCRYPTED PRIVATE KEY`); bounding the search keeps a text of many unclosed headers linear.
+    const MAX_LABEL: usize = 64;
+    let after_begin = rest.strip_prefix(BEGIN)?;
+    let window = &after_begin.as_bytes()[..after_begin.len().min(MAX_LABEL)];
+    let label_len = window.windows(DASHES.len()).position(|w| w == DASHES.as_bytes())?;
+    // `label_len` is the offset of an ASCII `-`, so it is a char boundary.
+    let label = &after_begin[..label_len];
+    if label.contains(['\n', '\r']) || !label.ends_with("PRIVATE KEY") {
+        return None;
+    }
+    let body_start = BEGIN.len() + label_len + DASHES.len();
+    let Some(end) = rest[body_start..].find(END) else { return Some(rest.len()) };
+    let footer = body_start + end + END.len();
+    Some(rest[footer..].find(DASHES).map_or(rest.len(), |close| footer + close + DASHES.len()))
+}
+
 fn redact_token_shapes(text: &str) -> Cow<'_, str> {
     let mut out: Option<String> = None;
     let mut pos = 0;
     let mut prev_alnum = false;
+    let mut prev_jwt = false;
     for (i, c) in text.char_indices() {
         let at_boundary = !prev_alnum;
+        let jwt_may_start = !prev_jwt;
         prev_alnum = c.is_alphanumeric();
+        prev_jwt = u8::try_from(c).is_ok_and(is_jwt_byte);
         if i < pos || !at_boundary {
             continue;
         }
         let rest = &text[i..];
-        // `(prefix kept, token start)`: Bearer keeps its word and whitespace, the other shapes are redacted whole.
+        // `(redact from, redact to)`: Bearer keeps its word and whitespace, the other shapes are redacted whole.
         let hit = match_bearer_prefix(rest)
             .map(|len| (i + len, i + len))
-            .or_else(|| TOKEN_PREFIXES.iter().find(|p| rest.starts_with(**p)).map(|p| (i, i + p.len())));
-        let Some((redact_from, tail_start)) = hit else { continue };
-        let tail = token_tail_len(&text[tail_start..]);
-        if tail < MIN_TOKEN_TAIL {
-            continue;
-        }
+            .or_else(|| TOKEN_PREFIXES.iter().find(|p| rest.starts_with(**p)).map(|p| (i, i + p.len())))
+            .and_then(|(from, tail_start)| {
+                let tail = token_tail_len(&text[tail_start..]);
+                (tail >= MIN_TOKEN_TAIL).then_some((from, tail_start + tail))
+            })
+            .or_else(|| {
+                aws_key_id_len(rest)
+                    .or_else(|| jwt_may_start.then(|| jwt_len(rest)).flatten())
+                    .or_else(|| pem_private_key_len(rest))
+                    .map(|len| (i, i + len))
+            });
+        let Some((redact_from, redact_to)) = hit else { continue };
         let buf = out.get_or_insert_with(|| String::with_capacity(text.len()));
         buf.push_str(&text[pos..redact_from]);
         buf.push_str(REDACTED);
-        pos = tail_start + tail;
+        pos = redact_to;
     }
     match out {
         Some(mut buf) => {

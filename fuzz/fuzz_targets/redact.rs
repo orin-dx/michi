@@ -18,9 +18,11 @@ struct Input {
     shape: u8,
 }
 
-/// Wraps `secret` in one of the shapes `redact_common_shapes` covers.
-fn plant(shape: u8, secret: &str, pre: &str, post: &str) -> String {
-    match shape % 14 {
+/// Wraps `secret` in one of the shapes `redact_common_shapes` covers. `secret` is 16 to 40 ASCII alphanumerics; the AWS
+/// shape uses its first 16, uppercased, which is what must not survive.
+fn plant(shape: u8, secret: &str, pre: &str, post: &str) -> (String, String) {
+    let aws = secret[..16].to_ascii_uppercase();
+    let text = match shape % 18 {
         0 => format!("{pre}https://bot:{secret}@host/p{post}"),
         1 => format!(r"{pre}https:\/\/bot:{secret}@host\/p{post}"),
         2 => format!("{pre}https%3A%2F%2Fbot%3A{secret}%40host{post}"),
@@ -35,8 +37,12 @@ fn plant(shape: u8, secret: &str, pre: &str, post: &str) -> String {
         11 => format!("{pre}a=1&token='{secret}'{post}"),
         12 => format!("{pre}Cookie: sid={secret}; a=b{post}"),
         13 => format!("{pre}X-Api-Key: {secret}{post}"),
-        _ => format!("{pre}?api_key={secret}{post}"),
-    }
+        14 => format!("{pre}?api_key={secret}{post}"),
+        15 => return (format!("{pre}AKIA{aws}{post}"), aws),
+        16 => format!("{pre}eyJ{secret}.eyJ{secret}.{secret}{post}"),
+        _ => format!("{pre}-----BEGIN RSA PRIVATE KEY-----\n{secret}\n-----END RSA PRIVATE KEY-----{post}"),
+    };
+    (text, secret.to_owned())
 }
 
 fuzz_target!(|input: Input| {
@@ -69,8 +75,8 @@ fuzz_target!(|input: Input| {
         // The surrounding text has no alphanumerics, so it cannot contain or complete the secret.
         let strip = |s: &str| s.chars().filter(|c| !c.is_ascii_alphanumeric()).collect::<String>();
         let (pre, post) = (strip(&input.pre), strip(&input.post));
-        let text = plant(input.shape, &secret, &format!("{pre} "), &format!(" {post}"));
+        let (text, needle) = plant(input.shape, &secret, &format!("{pre} "), &format!(" {post}"));
         let out = redact_common_shapes(&text);
-        assert!(!out.contains(&secret), "secret survived: {text:?} -> {out:?}");
+        assert!(!out.contains(&needle), "secret survived: {text:?} -> {out:?}");
     }
 });

@@ -113,7 +113,7 @@ Both constructors pass every copied string through `michi_core::redact::redact_c
 | --- | --- |
 | `redact_secrets(text, &[...])` | Every literal occurrence of secrets you already know (longest match first; idempotent when no secret contains `[`). Exact for known values. |
 | `redact_url_userinfo(text)` | `user:password@` in `scheme://`, JSON-escaped `scheme:\/\/`, and percent-encoded `scheme%3A%2F%2F` URLs (up to the last `@` or `%40`, including passwords containing `@`, `/`, or quotes). Deliberately over-redacts paths containing `@` such as `https://host/pkg@1.2`. |
-| `redact_common_shapes(text)` | Everything in `redact_url_userinfo`, plus values of `key=value` / `Key: value` pairs (query strings, forms, headers, JSON, fullwidth `＝`/`：`) whose key names a secret (`key`, `sig`, `auth`, `pwd`, `*_key`, `*_sig`, `*_auth`, `auth_*`, or containing `token`, `secret`, `passw`, `signature`, `apikey`, `api_key`, `credential`, `authoriz`, `cookie`), auth scheme credentials (`Basic`, `Bearer`, `Token`, `Negotiate`, `NTLM`, `Bot`, `Digest`), `Cookie:`/`Set-Cookie:` headers, and well-known token prefixes (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, `npm_`, `pypi-`, and `Bearer ` followed by 16+ token characters). |
+| `redact_common_shapes(text)` | Everything in `redact_url_userinfo`, plus values of `key=value` / `Key: value` pairs (query strings, forms, headers, JSON, fullwidth `＝`/`：`) whose key names a secret (`key`, `sig`, `auth`, `pwd`, `*_key`, `*_sig`, `*_auth`, `auth_*`, or containing `token`, `secret`, `passw`, `signature`, `apikey`, `api_key`, `credential`, `authoriz`, `cookie`), auth scheme credentials (`Basic`, `Bearer`, `Token`, `Negotiate`, `NTLM`, `Bot`, `Digest`), `Cookie:`/`Set-Cookie:` headers, well-known token prefixes (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, `npm_`, `pypi-`, and `Bearer ` followed by 16+ token characters), and, anywhere in the text, AWS access key ids (`AKIA`/`ASIA` + 16), JWTs (`eyJ...`) and PEM private key blocks (certificates and public keys are kept). |
 
 **What `redact_common_shapes` does NOT cover:**
 
@@ -121,7 +121,7 @@ Both constructors pass every copied string through `michi_core::redact::redact_c
 - Values on the line following their key (such as multi-line YAML)
 - Command-line flags (`--password hunter2`)
 - Percent-encoded separators (`token%3Dsecret`)
-- Bare JWTs, cloud access keys (`AKIA...`), or PEM private key blocks outside a secret-named key/header
+- AWS secret access keys, or other clouds' keys, outside a secret-named key/header
 - Connection strings without `://`, secrets embedded in URL path segments, or values under non-matching key names (such as `session=`)
 - Keys obfuscated with lookalike Unicode letters or zero-width characters, or split/encoded secrets
 

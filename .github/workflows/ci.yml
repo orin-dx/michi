@@ -315,7 +315,9 @@ jobs:
       # where the runner executes a built binary natively:
       # aarch64-unknown-linux-gnu builds on GitHub's arm64 runner for that
       # (still linked with cargo-zigbuild, so it tests the release's glibc
-      # linkage), and musl binaries can't load in the runner's Node.
+      # linkage). musl binaries can't load in the runner's glibc Node, so
+      # `test-musl` runs the same tests in an Alpine container on a runner of
+      # the binary's architecture.
       matrix:
         include:
           - name: apple-darwin
@@ -330,6 +332,7 @@ jobs:
             targets: x86_64-unknown-linux-musl
             runner: ubuntu-latest
             cross: true
+            test-musl: true
           - name: aarch64-unknown-linux-gnu
             targets: aarch64-unknown-linux-gnu
             runner: ubuntu-24.04-arm
@@ -337,8 +340,9 @@ jobs:
             test: true
           - name: aarch64-unknown-linux-musl
             targets: aarch64-unknown-linux-musl
-            runner: ubuntu-latest
+            runner: ubuntu-24.04-arm
             cross: true
+            test-musl: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -391,3 +395,13 @@ jobs:
       - run: node --test __test__/index.test.mjs __test__/interop.test.mjs __test__/mcp-conformance.test.mjs
         working-directory: packages/michi-node
         if: matrix.test
+      - name: Node tests on Alpine (musl targets only)
+        if: matrix.test-musl
+        # node:26-alpine from AWS's mirror of Docker's official images (same digest as Docker Hub, without its pull
+        # rate limit), pinned by digest. Bump it with the Node major in .prototools. node_modules' pnpm symlinks are
+        # relative and stay inside the package, so mounting the package directory is enough.
+        working-directory: packages/michi-node
+        run: >-
+          docker run --rm -v "$PWD:/pkg" -w /pkg
+          public.ecr.aws/docker/library/node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+          node --test __test__/index.test.mjs __test__/interop.test.mjs __test__/mcp-conformance.test.mjs

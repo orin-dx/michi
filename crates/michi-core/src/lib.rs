@@ -69,6 +69,8 @@ pub mod budget;
 pub mod error;
 #[cfg(feature = "serde")]
 mod float_wire;
+// Memory and render bounds for the napi layer; compiled for tests too, so its property tests run in every build.
+#[cfg(any(feature = "napi", test))]
 pub(crate) mod footprint;
 /// Contextual usage hints (`help[]`).
 pub mod hints;

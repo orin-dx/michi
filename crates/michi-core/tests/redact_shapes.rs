@@ -245,3 +245,78 @@ proptest! {
         prop_assert!(!redact_common_shapes(&text).contains(secret), "{text}");
     }
 }
+
+#[test]
+fn an_aws_access_key_id_is_redacted_whole() {
+    for id in ["AKIAIOSFODNN7EXAMPLE", "ASIAY34FZKBOKMUTVV7A"] {
+        let out = redact_common_shapes(&format!("using key {id}, region us-east-1"));
+        assert_eq!(out, format!("using key {REDACTED}, region us-east-1"));
+    }
+}
+
+#[test]
+fn an_aws_lookalike_is_kept() {
+    for kept in [
+        "AKIA0123456789ABCDE",   // 15 characters after the prefix
+        "AKIAIOSFODNN7EXAMPLEX", // part of a longer word
+        "AKIAiosfodnn7example",  // lowercase
+        "xAKIAIOSFODNN7EXAMPLE", // starts inside a word
+    ] {
+        assert_eq!(redact_common_shapes(kept), kept);
+    }
+}
+
+const JWT: &str = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+
+#[test]
+fn a_jwt_is_redacted_whole() {
+    assert_eq!(redact_common_shapes(&format!("rejected {JWT}: expired")), format!("rejected {REDACTED}: expired"));
+    // Unsigned (`alg: none`) and encrypted (five segments) tokens.
+    let unsigned = "eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjM0In0.";
+    assert_eq!(redact_common_shapes(unsigned), REDACTED);
+    let encrypted =
+        "eyJhbGciOiJSU0EtT0FFUCJ9.aaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbb.cccccccccccccccccccc.dddddddddddddddd";
+    assert_eq!(redact_common_shapes(encrypted), REDACTED);
+}
+
+#[test]
+fn a_jwt_lookalike_is_kept() {
+    for kept in ["eyJhbGci", "eyJhbGciOiJIUzI1NiJ9.short.sig", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0"] {
+        assert_eq!(redact_common_shapes(kept), kept);
+    }
+}
+
+const PEM: &str = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun\n-----END RSA PRIVATE KEY-----";
+
+#[test]
+fn a_pem_private_key_block_is_redacted_whole() {
+    assert_eq!(redact_common_shapes(&format!("bad key:\n{PEM}\nretry")), format!("bad key:\n{REDACTED}\nretry"));
+    for label in ["PRIVATE KEY", "ENCRYPTED PRIVATE KEY", "OPENSSH PRIVATE KEY", "EC PRIVATE KEY"] {
+        let block = format!("-----BEGIN {label}-----\nb3BlbnNzaC1rZXktdjE=\n-----END {label}-----");
+        assert_eq!(redact_common_shapes(&block), REDACTED, "{label}");
+    }
+}
+
+#[test]
+fn a_cut_or_json_escaped_pem_block_is_still_hidden() {
+    let cut = "key: -----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC";
+    assert_eq!(redact_common_shapes(cut), format!("key: {REDACTED}"));
+    let escaped = r#"{"pem":"-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\n-----END PRIVATE KEY-----","ok":true}"#;
+    let out = redact_common_shapes(escaped);
+    assert_eq!(out, format!(r#"{{"pem":"{REDACTED}","ok":true}}"#));
+}
+
+#[test]
+fn a_certificate_or_public_key_is_kept() {
+    for label in ["CERTIFICATE", "PUBLIC KEY"] {
+        let block = format!("-----BEGIN {label}-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOC\n-----END {label}-----");
+        assert_eq!(redact_common_shapes(&block), block, "{label}");
+    }
+}
+
+#[test]
+fn from_error_redacts_the_new_shapes() {
+    let err = std::io::Error::other(format!("auth failed for AKIAIOSFODNN7EXAMPLE with {JWT}"));
+    let rendered = DomainError::from_error(ErrorCode::Unauthorized, &err).render(michi_core::OutputFormat::Text);
+    assert!(!rendered.contains("AKIAIOSFODNN7EXAMPLE") && !rendered.contains("eyJ"), "{rendered}");
+}

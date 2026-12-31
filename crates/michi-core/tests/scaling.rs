@@ -351,7 +351,19 @@ fn redact_common_shapes_is_linear_in_pairs() {
     // the text. A per-value scan to the end of the line was quadratic here. The size is small (5,000 pairs at most) and
     // the whole check is bounded, because a quadratic regression on a large input runs for minutes in a debug build.
     finishes_within("redact_common_shapes pairs", Duration::from_secs(10), || {
-        for unit in ["token=\"", "token: Basic ", "a:b=c ", "x=1&password='p'&", "Cookie: a=1; "] {
+        // The last four are the AWS, JWT and PEM shapes: a JWT scan from every `-` of one long run, or a PEM header
+        // search to the end of the text from every unclosed header, would be quadratic.
+        for unit in [
+            "token=\"",
+            "token: Basic ",
+            "a:b=c ",
+            "x=1&password='p'&",
+            "Cookie: a=1; ",
+            "AKIA ",
+            "-eyJabcdefgh",
+            "eyJabcdefgh.eyJ ",
+            "-----BEGIN ",
+        ] {
             assert_linear(
                 unit,
                 500,
