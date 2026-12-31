@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01SauwvtSCdJFfLzgJSxM5Qy",
+  "agent_id": "adbdf5fa75486eb39",
+  "subagent_type": "wisp:verifier",
+  "task_description": "Verify contained hardening change",
+  "token_usage": {
+    "input_tokens": 92,
+    "cache_creation_tokens": 109508,
+    "cache_read_tokens": 4431555,
+    "output_tokens": 29257,
+    "api_call_count": 46
+  },
+  "started_at": "2026-12-31T10:43:20.896448-08:00",
+  "completed_at": "2026-12-31T10:54:43.351686-08:00"
+}
