@@ -1,0 +1,18 @@
+{
+  "tool_use_id": "toolu_012DSSKAhrq99nUJEyLpsesb",
+  "agent_id": "a0a7a349e41e122c7",
+  "subagent_type": "courier:changeset-analyzer",
+  "task_description": "Write redaction changeset",
+  "files": [
+    ".changeset/redact-aws-jwt-pem.md"
+  ],
+  "token_usage": {
+    "input_tokens": 4,
+    "cache_creation_tokens": 36637,
+    "cache_read_tokens": 57998,
+    "output_tokens": 1588,
+    "api_call_count": 2
+  },
+  "started_at": "2026-12-31T10:40:11.663323-08:00",
+  "completed_at": "2026-12-31T10:40:27.624635-08:00"
+}
