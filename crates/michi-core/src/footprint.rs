@@ -43,7 +43,6 @@ pub(crate) struct Footprint {
 
 impl Footprint {
     /// Largest single string any render method on `AgentResponse` can produce.
-    #[allow(dead_code)]
     pub(crate) const fn max_string_bytes(&self) -> usize {
         let mut m = self.text_bytes;
         if self.json_bytes > m {
@@ -893,13 +892,11 @@ impl FootprintTracker {
     }
 
     /// Record a replaced [`BudgetSummary`].
-    #[allow(dead_code)]
     pub(crate) fn set_budget(&mut self, budget: &BudgetSummary) {
         self.budget = Some(BudgetStats::of(budget));
     }
 
     /// Record a replaced [`ProvenanceBlock`].
-    #[allow(dead_code)]
     pub(crate) fn set_provenance(&mut self, provenance: &ProvenanceBlock) {
         self.provenance = Some(ProvenanceStats::of(provenance));
     }
@@ -1166,7 +1163,6 @@ impl FootprintTracker {
 }
 
 /// Upper bound on `ToonDocument::validate(opts)?.render().len()`.
-#[allow(dead_code)]
 pub(crate) fn toon_text_bound(opts: &ToonOptions) -> usize {
     let name_cost = StrCost::of(&opts.type_name);
     let scan = scan_toon(&opts.type_name, name_cost, &opts.fields, &opts.rows, opts.max_cell_len);
