@@ -128,7 +128,6 @@ version = "0.11.0" # written by Callisto
 
 [dependencies]
 compact_str = { workspace = true }
-thiserror.workspace = true
 
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
@@ -149,7 +148,7 @@ napi = ["dep:napi", "dep:napi-derive", "serde"]
 
 (Elided: the remaining `[workspace.package]` and `[package]` metadata, `[profile.release]`/`[profile.bench]`, `[workspace.lints]`, `[dev-dependencies]`, `[[bench]]` entries — see the real files for those.)
 
-Default features add no runtime dependencies beyond `thiserror` and `compact_str`.
+Default features add no runtime dependency beyond `compact_str`. `thiserror` stays a workspace dependency for `michi-pipeline`.
 
 - `serde` and `serde_json` only enter `michi-core`'s tree through the `serde` feature, which `schemars` and `napi` (typed `structuredContent`, wire-conformant MCP types) turn on — never unconditionally. `compact_str`'s own `serde` feature is enabled by michi-core's `serde` feature only, and `serde_json/float_roundtrip` keeps parsed floats correctly rounded.
 - `kv::KvValue` fills the role `serde_json::Value` would have for every consumer who doesn't opt in, at zero dependency cost.
@@ -179,7 +178,7 @@ michi/                           (workspace root — virtual manifest, no packag
         lib.rs                   # module declarations, explicit root re-exports (incl. resilience and truncate items)
         audience.rs              # Audience — always compiled
         budget.rs                # BudgetSummary and its render/JSON (roll-up derived from the sections)
-        error.rs                 # ErrorCode, UnknownErrorCode, DomainError, ErrorClass, Sensitive<T>,
+        error.rs                 # ErrorCode, UnknownErrorCode, DomainError, ErrorClass,
                                   # MAY_HAVE_TAKEN_EFFECT_HINT
         float_wire.rs            # serde wire form for non-finite floats (serde feature, private)
         hints.rs                 # Hint, render_hints(), append_hints()
@@ -224,7 +223,7 @@ michi/                           (workspace root — virtual manifest, no packag
         basic_toon.rs, agent_response.rs, domain_errors.rs, readme_quickstart.rs
                                   # cargo run -p michi-core --example <name>
       tests/
-        toon_integration.rs, kv_integration.rs, truncation.rs, napi_num_reuse.rs, …
+        toon_integration.rs, kv_integration.rs, truncation.rs, …
         toon_spec.rs, toon_spec_fixtures.rs, fixtures/   # TOON 4.4 conformance, official fixtures
         toon_blocks.rs, wire_schema.rs                   # every agent-facing block; serde/schema wire forms
         snapshot_tests.rs        # insta snapshots
@@ -265,6 +264,6 @@ michi/                           (workspace root — virtual manifest, no packag
     index.js                     # platform binary loader (generated at build time, not committed)
     index.d.ts                   # TypeScript types (generated at build time, not committed)
     npm/<platform>/              # one package per native target
-    src/lib.rs                   # pub use michi_core::napi::*;
+    src/lib.rs                   # use michi_core as _; (links the exports)
     __test__/                    # node:test NAPI integration tests
 ```

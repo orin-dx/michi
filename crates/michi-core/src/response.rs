@@ -67,7 +67,6 @@ pub struct AgentResponse {
     /// source drops another's.
     hints: Vec<(Hint, HintSource)>,
     recovery: Vec<RecoveryHint>,
-    is_error: bool,
     human_content: Option<String>,
 }
 
@@ -82,8 +81,9 @@ enum HintSource {
 
 impl AgentResponse {
     /// Create a new, empty response for the given type name. The name labels the sections that
-    /// [`items`](Self::items) and [`kv_items`](Self::kv_items) add. A response that never gets a section, budget or
-    /// provenance renders `name: []` and `totalCount: 0`, the definitive empty list.
+    /// [`items`](Self::items) and [`kv_items`](Self::kv_items) add. A response that never gets a section, budget,
+    /// provenance or error renders `name: []` and `totalCount: 0`, the definitive empty list. An empty name has no
+    /// list to render: `new("")` is [`empty`](Self::empty).
     #[must_use]
     pub fn new(type_name: impl Into<String>) -> Self {
         Self {
@@ -99,9 +99,27 @@ impl AgentResponse {
             error: None,
             hints: Vec::new(),
             recovery: Vec::new(),
-            is_error: false,
             human_content: None,
         }
+    }
+
+    /// Create a response with no type name, for one built only from named parts: an [`error`](Self::error), a
+    /// [`section`](Self::section), [`status`](Self::status), [`pipeline`](Self::pipeline),
+    /// [`partial_success`](Self::partial_success), [`already_done`](Self::already_done), a budget or provenance. The
+    /// type name only labels [`items`](Self::items) and [`kv_items`](Self::kv_items) and the empty list an untouched
+    /// response renders, so those parts never need one. With nothing added it renders an empty body, not an empty
+    /// list. Use [`new`](Self::new) when you call `items` or `kv_items`.
+    ///
+    /// ```
+    /// use michi_core::{AgentResponse, DomainError, ErrorCode, OutputFormat};
+    ///
+    /// let e = DomainError::new(ErrorCode::NotFound, "no issue 7");
+    /// assert_eq!(AgentResponse::empty().error(e).render(OutputFormat::Text), "error: not_found\nmessage: no issue 7\nexit_code: 1");
+    /// assert_eq!(AgentResponse::empty().render(OutputFormat::Text), "");
+    /// ```
+    #[must_use]
+    pub fn empty() -> Self {
+        Self::new(String::new())
     }
 
     /// Append a TOON list section named for the response's type: shorthand for
@@ -114,9 +132,10 @@ impl AgentResponse {
     /// `.section(Section::toon(distinct_name, ..))`. To report a total, build the section yourself and set
     /// [`Section::total_count`].
     #[must_use]
-    pub fn items(self, rows: Vec<Vec<Value>>, fields: &[&str]) -> Self {
+    pub fn items(mut self, rows: Vec<Vec<Value>>, fields: &[&str]) -> Self {
         let name = self.name.clone();
-        self.commit_items_section(Section::toon(name, fields.iter().map(|s| (*s).to_string()).collect(), rows))
+        self.commit_items_section(Section::toon(name, fields.iter().map(|s| (*s).to_string()).collect(), rows));
+        self
     }
 
     /// Append a TOON list section for a cut list, in one call. The rows are `outcome.kept()`, each turned into a row by
@@ -165,9 +184,10 @@ impl AgentResponse {
     /// key render the `toon_validation_failed` error naming it. See [`items`](Self::items); for several KV sections
     /// use `.section(Section::kv(name, ..))` and keep the keys distinct.
     #[must_use]
-    pub fn kv_items(self, items: Vec<KvItem>) -> Self {
+    pub fn kv_items(mut self, items: Vec<KvItem>) -> Self {
         let (section, next_seq) = self.next_kv_sugar_section(items, None);
-        self.commit_kv_sugar_section(section, next_seq)
+        self.commit_kv_sugar_section(section, next_seq);
+        self
     }
 
     /// True when a section already holds `candidate`.
@@ -176,7 +196,7 @@ impl AgentResponse {
     }
 
     /// Append `section`, counting its name.
-    fn push_section(&mut self, section: Section) {
+    pub(crate) fn push_section(&mut self, section: Section) {
         *self.section_names.entry(section.name().to_string()).or_insert(0) += 1;
         self.sections.push(section);
     }
@@ -200,6 +220,7 @@ impl AgentResponse {
     }
 
     /// True when appending a section named `name` would rename the `kv_items()` section holding the type name.
+    #[cfg_attr(not(feature = "napi"), allow(dead_code))]
     pub(crate) fn would_rename_for(&self, name: &str) -> bool {
         self.name_holder.is_some() && name == self.name
     }
@@ -227,30 +248,55 @@ impl AgentResponse {
     }
 
     /// Commit a section previously constructed by [`Self::next_kv_sugar_section`].
-    pub(crate) fn commit_kv_sugar_section(mut self, section: Section, next_seq: usize) -> Self {
+    pub(crate) fn commit_kv_sugar_section(&mut self, section: Section, next_seq: usize) {
         self.kv_seq = next_seq;
         if section.name() == self.name {
             self.name_holder = Some(self.sections.len());
         }
         self.push_section(section);
-        self
     }
 
     /// Append a `Toon` section from `items()` sugar, renaming the earlier `kv_items()` section that holds `self.name`.
-    pub(crate) fn commit_items_section(mut self, section: Section) -> Self {
+    pub(crate) fn commit_items_section(&mut self, section: Section) {
         self.release_type_name();
         self.push_section(section);
-        self
     }
 
     /// Append a section of a composed report (`status()`, `already_done()`), renaming the earlier `kv_items()`
     /// section that holds `self.name` when this one is named the same.
-    pub(crate) fn commit_report_section(mut self, section: Section) -> Self {
+    pub(crate) fn commit_report_section(&mut self, section: Section) {
         if section.name() == self.name {
             self.release_type_name();
         }
         self.push_section(section);
-        self
+    }
+
+    // In-place mutators: the consuming builders are these plus `self`, and the NAPI class, which holds the response
+    // behind `&mut self`, calls them directly.
+
+    /// Append a caller hint in place; see [`hint`](Self::hint).
+    pub(crate) fn push_hint(&mut self, hint: Hint) {
+        self.hints.push((hint, HintSource::Caller));
+    }
+
+    /// Append a recovery hint in place; see [`recovery_hint`](Self::recovery_hint).
+    pub(crate) fn push_recovery(&mut self, r: RecoveryHint) {
+        self.recovery.push(r);
+    }
+
+    /// Set the error in place; see [`error`](Self::error).
+    pub(crate) fn set_error(&mut self, error: DomainError) {
+        self.error = Some(error);
+    }
+
+    /// Set the truncation hint in place; see [`truncation_hint`](Self::truncation_hint).
+    pub(crate) fn set_truncation_hint(&mut self, hint: String) {
+        self.truncation_hint = Some(hint);
+    }
+
+    /// Set the human-facing block in place; see [`human_content`](Self::human_content).
+    pub(crate) fn set_human_content(&mut self, text: String) {
+        self.human_content = Some(text);
     }
 
     /// Append a section. Sections render in call order, the one place a response keeps its body: the caller owns
@@ -311,7 +357,7 @@ impl AgentResponse {
     /// ```
     #[must_use]
     pub fn error(mut self, error: DomainError) -> Self {
-        self.error = Some(error);
+        self.set_error(error);
         self
     }
 
@@ -319,7 +365,7 @@ impl AgentResponse {
     /// index, `{index,operation,status,reason}` with `status` `completed`, `failed` or `skipped` and `reason` the
     /// failure reason, the skip token or `null`. The failed operations' recovery hints are appended to the response's
     /// recovery hints (in index order), so the document keeps one `recovery` table. A partial batch does not make the
-    /// response an error; call [`error`](Self::error) or [`as_error`](Self::as_error) when the call failed as a whole.
+    /// response an error; call [`error`](Self::error) when the call failed as a whole.
     ///
     /// ```
     /// use michi_core::{AgentResponse, CompletedOp, FailedOp, OutputFormat, PartialSuccess, SkippedOp};
@@ -346,9 +392,11 @@ impl AgentResponse {
     /// Append a status report as two sections: `tool` and `description` as a KV section named `status`, then the
     /// `items[N]{key,value,health,reason}:` list. Add hints for the agent with [`hint`](Self::hint).
     #[must_use]
-    pub fn status(self, status: StatusResponse) -> Self {
+    pub fn status(mut self, status: StatusResponse) -> Self {
         let [head, items] = status.sections();
-        self.commit_report_section(head).commit_report_section(items)
+        self.commit_report_section(head);
+        self.commit_report_section(items);
+        self
     }
 
     /// Append a pipeline's state as a TOON list section named `name`: `{id,name,status,reason}`, one row per step in
@@ -363,14 +411,15 @@ impl AgentResponse {
     /// Append an already-done report as a KV section named `already_done`: `operation: …`, `status: already_done`,
     /// `summary: …`. Use it when an idempotency check found the operation completed in an earlier call.
     #[must_use]
-    pub fn already_done(self, operation: impl Into<String>, summary: impl Into<String>) -> Self {
-        self.commit_report_section(crate::resilience::already_done_section(operation.into(), summary.into()))
+    pub fn already_done(mut self, operation: impl Into<String>, summary: impl Into<String>) -> Self {
+        self.commit_report_section(crate::resilience::already_done_section(operation.into(), summary.into()));
+        self
     }
 
     /// Append a contextual hint.
     #[must_use]
     pub fn hint(mut self, hint: impl Into<String>) -> Self {
-        self.hints.push((Hint::new(hint), HintSource::Caller));
+        self.push_hint(Hint::new(hint));
         self
     }
 
@@ -398,7 +447,7 @@ impl AgentResponse {
     /// Append a recovery hint.
     #[must_use]
     pub fn recovery_hint(mut self, r: RecoveryHint) -> Self {
-        self.recovery.push(r);
+        self.push_recovery(r);
         self
     }
 
@@ -423,22 +472,14 @@ impl AgentResponse {
     /// reports each cut. Pass tool-author text, never data.
     #[must_use]
     pub fn truncation_hint(mut self, hint: impl Into<String>) -> Self {
-        self.truncation_hint = Some(hint.into());
-        self
-    }
-
-    /// Mark this response as an error state. To report a typed error, use [`error`](Self::error), which also renders
-    /// its code, message and causes.
-    #[must_use]
-    pub fn as_error(mut self) -> Self {
-        self.is_error = true;
+        self.set_truncation_hint(hint.into());
         self
     }
 
     /// Attach a human-facing companion block (`audience: user`).
     #[must_use]
     pub fn human_content(mut self, text: impl Into<String>) -> Self {
-        self.human_content = Some(text.into());
+        self.set_human_content(text.into());
         self
     }
 
@@ -479,9 +520,15 @@ impl AgentResponse {
     }
 
     /// The blocks to render: the sections, or, for a response with nothing at all, the one empty list that names
-    /// its type. An error, budget or provenance block stands alone, with no empty list before it.
+    /// its type. An error, budget or provenance block stands alone, with no empty list before it, and a response
+    /// without a type name ([`empty`](Self::empty)) has no empty list to render.
     fn blocks(&self) -> std::borrow::Cow<'_, [Section]> {
-        if self.sections.is_empty() && self.budget.is_none() && self.provenance.is_none() && self.error.is_none() {
+        if self.sections.is_empty()
+            && self.budget.is_none()
+            && self.provenance.is_none()
+            && self.error.is_none()
+            && !self.name.is_empty()
+        {
             std::borrow::Cow::Owned(vec![Section::toon(self.name.as_str(), Vec::new(), Vec::new())])
         } else {
             std::borrow::Cow::Borrowed(&self.sections)
@@ -599,7 +646,7 @@ impl AgentResponse {
     /// first failure is the error block and the others are its causes. Either way [`Body::failures`] carries them to
     /// the JSON `error` object, so text and JSON report the same error.
     ///
-    /// The flag is whether this response is an error: `as_error()`, `error()` or a validation failure. Every output
+    /// The flag is whether this response is an error: `error()` or a validation failure. Every output
     /// surface reads its error flag from here so text, JSON and MCP never disagree.
     fn body(&self) -> Body<'_> {
         let blocks = self.blocks();
@@ -692,7 +739,7 @@ impl AgentResponse {
         if let Some(p) = &self.provenance {
             join_block(&mut out, &crate::provenance::render_provenance_block(p));
         }
-        let is_error = !failures.is_empty() || self.is_error || error.is_some();
+        let is_error = !failures.is_empty() || error.is_some();
         Body { text: out, is_error, extra: extras, error, failures, has_cell_cuts }
     }
 
@@ -735,12 +782,12 @@ impl AgentResponse {
         self.finish_text(body.text, &body.extra)
     }
 
-    /// Whether this response is an error: `as_error()` or `error()` was called, or the response failed validation (a
+    /// Whether this response is an error: `error()` was called, or the response failed validation (a
     /// section's TOON rows or KV items, or two blocks writing one root key), which renders the
     /// `toon_validation_failed` or `kv_validation_failed` error. Validates without rendering.
     #[must_use]
     pub fn is_error(&self) -> bool {
-        if self.is_error || self.error.is_some() {
+        if self.error.is_some() {
             return true;
         }
         let failed = self.failed_flags();
@@ -947,15 +994,17 @@ impl Failure {
     }
 
     /// The error lines that replace rows or items that cannot form a valid document: `error: <code>`, the quoted
-    /// message and, when other failures follow, `causes[N]: …` with each as `<code>: <message>`.
+    /// message, `causes[N]: …` with each as `<code>: <message>` when other failures follow, and `exit_code: 1`: the
+    /// lines a [`DomainError`] writes, so every error block has one shape.
     fn body(&self, causes: &[Failure]) -> String {
-        let mut out = String::with_capacity(20 + self.code.len() + self.message.len());
+        let mut out = String::with_capacity(33 + self.code.len() + self.message.len());
         out.push_str("error: ");
         out.push_str(self.code);
         out.push_str("\nmessage: ");
         crate::toon::push_escaped_value(&mut out, &self.message);
         let causes: Vec<String> = causes.iter().map(Failure::cause).collect();
         crate::hints::append_inline_strings(&mut out, "causes", causes.iter().map(String::as_str));
+        out.push_str("\nexit_code: 1");
         out
     }
 
@@ -1332,7 +1381,7 @@ mod tests {
         ] {
             assert!(r.is_error(), "{message}");
             let text = r.render(OutputFormat::Text);
-            assert_eq!(text, format!("error: toon_validation_failed\nmessage: {message}"));
+            assert_eq!(text, format!("error: toon_validation_failed\nmessage: {message}\nexit_code: 1"));
             assert!(r.render(OutputFormat::Json).contains("\"isError\":true"), "{message}");
             let result = r.to_call_tool_result();
             assert!(result.is_error, "{message}");
@@ -1356,11 +1405,39 @@ mod tests {
             AgentResponse::new("t").kv_items(vec![]),
             AgentResponse::new("t").kv_items(vec![kv("a")]),
             AgentResponse::new("t").kv_items(vec![kv("a"), kv("a")]),
-            AgentResponse::new("t").kv_items(vec![kv("a")]).as_error(),
+            AgentResponse::new("t")
+                .kv_items(vec![kv("a")])
+                .error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone")),
         ];
         for r in cases {
             assert_eq!(r.is_error(), r.to_call_tool_result().is_error, "{r:?}");
         }
+    }
+
+    #[test]
+    fn empty_response_has_no_type_name_to_render() {
+        let r = AgentResponse::empty();
+        assert_eq!(r.render(OutputFormat::Text), "");
+        assert_eq!(r.render(OutputFormat::Json), "{\"body\":\"\",\"hints\":[],\"recovery\":[],\"isError\":false}");
+        assert!(!r.is_error());
+        // Every named part renders as it does under any type name.
+        let e = crate::DomainError::new(crate::ErrorCode::NotFound, "gone");
+        for format in [OutputFormat::Text, OutputFormat::Json] {
+            assert_eq!(
+                AgentResponse::empty().error(e.clone()).render(format),
+                AgentResponse::new("ignored").error(e.clone()).render(format)
+            );
+        }
+    }
+
+    #[test]
+    fn an_empty_type_name_renders_as_empty() {
+        let untouched = AgentResponse::new("");
+        assert_eq!(untouched.render(OutputFormat::Text), "");
+        assert_eq!(untouched.render(OutputFormat::Json), AgentResponse::empty().render(OutputFormat::Json));
+        let hinted = AgentResponse::new("").hint("h");
+        assert_eq!(hinted.render(OutputFormat::Text), "help[1]: h");
+        assert_eq!(hinted.render(OutputFormat::Text), AgentResponse::empty().hint("h").render(OutputFormat::Text));
     }
 
     #[test]
@@ -1421,7 +1498,9 @@ mod tests {
 
     #[test]
     fn render_json_is_error_flag() {
-        let r = AgentResponse::new("items").items(vec![vec![Value::from("fail")]], &["name"]).as_error();
+        let r = AgentResponse::new("items")
+            .items(vec![vec![Value::from("fail")]], &["name"])
+            .error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone"));
         let json = r.render_json();
         assert!(json.contains("\"isError\":true"), "got: {json}");
     }
@@ -1599,7 +1678,9 @@ mod tests {
 
     #[test]
     fn to_call_tool_result_composes_correctly() {
-        let r = AgentResponse::new("items").items(vec![vec![Value::from("ok")]], &["name"]).as_error();
+        let r = AgentResponse::new("items")
+            .items(vec![vec![Value::from("ok")]], &["name"])
+            .error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone"));
         let result = r.to_call_tool_result();
         assert!(result.is_error);
         assert!(!result.content.is_empty(), "content must not be empty");
@@ -1642,7 +1723,7 @@ mod tests {
     }
 
     // AC-026: structured_content equals render(Json) exactly, and is_error
-    // mirrors self.is_error in both directions.
+    // mirrors is_error() in both directions.
     #[test]
     fn ac026_call_tool_result_structured_content_and_is_error_match_exactly() {
         let r = AgentResponse::new("items").items(vec![vec![Value::from("ok")]], &["name"]);
@@ -1650,7 +1731,7 @@ mod tests {
         assert_eq!(result.structured_content.map(String::from).unwrap_or_default(), r.render(OutputFormat::Json));
         assert!(!result.is_error);
 
-        let err = r.as_error();
+        let err = r.error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone"));
         let err_result = err.to_call_tool_result();
         assert_eq!(err_result.structured_content.map(String::from).unwrap_or_default(), err.render(OutputFormat::Json));
         assert!(err_result.is_error);
@@ -1679,7 +1760,10 @@ mod tests {
     fn ac039_row_length_mismatch_names_indices_and_counts() {
         let r = AgentResponse::new("t").items(vec![vec![Value::Int(1)]], &["a", "b"]);
         let out = r.render(OutputFormat::Text);
-        assert_eq!(out, "error: toon_validation_failed\nmessage: row 0 has 1 values but 2 fields declared");
+        assert_eq!(
+            out,
+            "error: toon_validation_failed\nmessage: row 0 has 1 values but 2 fields declared\nexit_code: 1"
+        );
     }
 
     // AC-040: a repeated field name surfaces InvalidFieldName naming the offending field; the message is quoted
@@ -1688,7 +1772,10 @@ mod tests {
     fn ac040_invalid_field_name_names_the_offending_field() {
         let r = AgentResponse::new("t").items(vec![], &["a", "a"]);
         let out = r.render(OutputFormat::Text);
-        assert_eq!(out, "error: toon_validation_failed\nmessage: \"field \\\"a\\\" appears more than once\"");
+        assert_eq!(
+            out,
+            "error: toon_validation_failed\nmessage: \"field \\\"a\\\" appears more than once\"\nexit_code: 1"
+        );
     }
 
     #[test]

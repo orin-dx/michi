@@ -241,36 +241,67 @@ pub trait Step: Send + Sync {
     }
 }
 
+/// A precheck closure an adapter holds, type-erased so adding one does not change the adapter's type.
+pub(crate) type PrecheckFn = std::sync::Arc<dyn Fn(StepContext) -> PrecheckFuture<'static> + Send + Sync>;
+
 /// [`Step`] over an async closure, built by [`step_fn`].
 pub struct FnStep<F> {
     f: F,
     replay: Replay,
+    precheck: Option<PrecheckFn>,
 }
 
 // Manual so `F` (usually a closure) need not be `Debug`.
 impl<F> std::fmt::Debug for FnStep<F> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("FnStep").field("replay", &self.replay).finish_non_exhaustive()
+        f.debug_struct("FnStep")
+            .field("replay", &self.replay)
+            .field("prechecked", &self.precheck.is_some())
+            .finish_non_exhaustive()
     }
 }
 
 impl<F> FnStep<F> {
-    /// Declares the step idempotent ([`Replay::Idempotent`]).
+    /// Declares the step idempotent ([`Replay::Idempotent`]). Replaces a [`prechecked`](Self::prechecked) call: the
+    /// last of the two wins.
     #[must_use]
     pub fn idempotent(mut self) -> Self {
         self.replay = Replay::Idempotent;
+        self.precheck = None;
+        self
+    }
+
+    /// Declares the step [`Replay::Prechecked`], with `precheck` as its [`Step::precheck`]: an async closure that
+    /// looks at the outside world before every attempt and says whether the effect is already in place. Replaces an
+    /// [`idempotent`](Self::idempotent) call: the last of the two wins.
+    #[must_use]
+    pub fn prechecked<P, PFut>(mut self, precheck: P) -> Self
+    where
+        P: Fn(StepContext) -> PFut + Send + Sync + 'static,
+        PFut: Future<Output = Result<Precheck, ExecutionError>> + Send + 'static,
+    {
+        self.replay = Replay::Prechecked;
+        self.precheck = Some(std::sync::Arc::new(move |ctx| Box::pin(precheck(ctx))));
         self
     }
 }
 
+/// Runs an adapter's precheck, or answers [`Precheck::Unknown`] (never run the step) when it has none.
+pub(crate) fn run_precheck<'a>(precheck: Option<&PrecheckFn>, ctx: &StepContext) -> PrecheckFuture<'a> {
+    match precheck {
+        Some(p) => p(ctx.clone()),
+        None => Box::pin(async { Ok(Precheck::Unknown) }),
+    }
+}
+
 /// Adapts an async closure into a [`Step`]. The closure receives an owned clone of the attempt's [`StepContext`].
-/// The step is [`Replay::NotIdempotent`] unless [`FnStep::idempotent`] is called.
+/// The step is [`Replay::NotIdempotent`] unless [`FnStep::idempotent`] or [`FnStep::prechecked`] is called.
 pub fn step_fn<F, Fut>(f: F) -> FnStep<F>
 where
     F: Fn(StepContext) -> Fut + Send + Sync,
     Fut: Future<Output = Result<(), ExecutionError>> + Send + 'static,
 {
-    FnStep { f, replay: Replay::NotIdempotent }
+    FnStep { f, replay: Replay::NotIdempotent, precheck: None }
 }
 
 impl<F, Fut> Step for FnStep<F>
@@ -284,6 +315,10 @@ where
 
     fn replay(&self) -> Replay {
         self.replay
+    }
+
+    fn precheck<'a>(&'a self, ctx: &'a StepContext) -> PrecheckFuture<'a> {
+        run_precheck(self.precheck.as_ref(), ctx)
     }
 }
 

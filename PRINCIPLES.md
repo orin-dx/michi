@@ -18,7 +18,7 @@ It turns already-decided data into agent-readable strings/types. It doesn't deci
 
 ### 2. Small default dependency set
 
-The default build depends only on `thiserror` and `compact_str`. Anything else is opt-in behind a Cargo feature.
+The default build of `michi-core` depends only on `compact_str`. Anything else is opt-in behind a Cargo feature.
 
 - Adding a mandatory dependency needs a recorded decision in `docs/spec/06-decisions.md`. Prefer caller-supplied injection (a closure, a trait) first.
 

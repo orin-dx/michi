@@ -4,28 +4,19 @@
 use michi_core::{DomainError, ErrorCode, OutputFormat};
 
 mod support;
+use support::chain::{err, Chain};
 use support::toon_parser::{decode, Node, Prim};
 
-#[derive(Debug, thiserror::Error)]
-#[error("permission denied")]
-struct Denied;
-
-#[derive(Debug, thiserror::Error)]
-#[error("io error")]
-struct Io {
-    #[source]
-    source: Denied,
+fn denied() -> Chain {
+    err("permission denied")
 }
 
-#[derive(Debug, thiserror::Error)]
-#[error("walk failed")]
-struct Walk {
-    #[source]
-    source: Io,
+fn io() -> Chain {
+    err("io error").caused_by(denied())
 }
 
-fn walk() -> Walk {
-    Walk { source: Io { source: Denied } }
+fn walk() -> Chain {
+    err("walk failed").caused_by(io())
 }
 
 #[track_caller]
@@ -51,33 +42,26 @@ fn from_error_with_causes_keeps_the_message_and_one_cause_per_link_outermost_fir
 
 #[test]
 fn from_error_with_causes_without_a_source_has_no_causes() {
-    let e = DomainError::from_error_with_causes(ErrorCode::Forbidden, &Denied);
+    let e = DomainError::from_error_with_causes(ErrorCode::Forbidden, &denied());
     assert_eq!(e.message(), "permission denied");
     assert!(e.causes().is_empty());
     assert_eq!(e.render(OutputFormat::Text), "error: forbidden\nmessage: permission denied\nexit_code: 1");
 }
 
-#[derive(Debug, thiserror::Error)]
-#[error("io error: {0}")]
-struct IoEmbeds(#[source] Denied);
-
-#[derive(Debug, thiserror::Error)]
-#[error("walk failed: {0}")]
-struct WalkEmbeds(#[source] Io);
-
-#[derive(Debug, thiserror::Error)]
-#[error("walk failed: {0}")]
-struct WalkEmbedsAll(#[source] IoEmbeds);
-
 #[test]
 fn from_error_with_causes_skips_a_link_whose_text_the_previous_text_already_contains() {
     // `walk failed: io error` already says `io error`; `permission denied` is new.
-    let e = DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &WalkEmbeds(Io { source: Denied }));
+    let e =
+        DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &err("walk failed: io error").caused_by(io()));
     assert_eq!(e.message(), "walk failed: io error");
     assert_eq!(causes(&e), ["permission denied"]);
 
     // Every link embeds its source, so the message already holds the whole chain.
-    let e = DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &WalkEmbedsAll(IoEmbeds(Denied)));
+    let e = DomainError::from_error_with_causes(
+        ErrorCode::ExternalFailure,
+        &err("walk failed: io error: permission denied")
+            .caused_by(err("io error: permission denied").caused_by(denied())),
+    );
     assert_eq!(e.message(), "walk failed: io error: permission denied");
     assert!(e.causes().is_empty(), "got {:?}", e.causes());
 }
@@ -85,14 +69,8 @@ fn from_error_with_causes_skips_a_link_whose_text_the_previous_text_already_cont
 /// A link that does not embed its source keeps the next one, even when an earlier text did.
 #[test]
 fn from_error_with_causes_compares_against_the_last_text_kept() {
-    #[derive(Debug, thiserror::Error)]
-    #[error("parse failed: {0}")]
-    struct Parse(#[source] Read);
-    #[derive(Debug, thiserror::Error)]
-    #[error("read config")]
-    struct Read(#[source] Denied);
-
-    let e = DomainError::from_error_with_causes(ErrorCode::InvalidInput, &Parse(Read(Denied)));
+    let parse = err("parse failed: read config").caused_by(err("read config").caused_by(denied()));
+    let e = DomainError::from_error_with_causes(ErrorCode::InvalidInput, &parse);
     assert_eq!(e.message(), "parse failed: read config");
     assert_eq!(causes(&e), ["permission denied"]);
 }
@@ -101,11 +79,8 @@ fn from_error_with_causes_compares_against_the_last_text_kept() {
 /// own source: the comparison is with the last text kept (here the message), not with the previous link.
 #[test]
 fn from_error_with_causes_skips_links_the_message_already_spells_out() {
-    #[derive(Debug, thiserror::Error)]
-    #[error("walk failed: {0}: {inner}", inner = .0.source)]
-    struct WalkSpellsOut(#[source] Io);
-
-    let e = DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &WalkSpellsOut(Io { source: Denied }));
+    let spells_out = err("walk failed: io error: permission denied").caused_by(io());
+    let e = DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &spells_out);
     assert_eq!(e.message(), "walk failed: io error: permission denied");
     assert!(e.causes().is_empty(), "got {:?}", e.causes());
 }
@@ -239,20 +214,14 @@ fn miette_help_lists_hints_then_causes() {
 
 // --- from_error is safe by default -----------------------------------------------------------------------------------
 
-#[derive(Debug, thiserror::Error)]
-#[error("GET https://api.example.com/v1/items?token=sk-live-123 returned 401 for /home/ci/.netrc")]
-struct Upstream;
-
-#[derive(Debug, thiserror::Error)]
-#[error("sync failed")]
-struct Sync {
-    #[source]
-    source: Upstream,
+fn sync() -> Chain {
+    err("sync failed")
+        .caused_by(err("GET https://api.example.com/v1/items?token=sk-live-123 returned 401 for /home/ci/.netrc"))
 }
 
 #[test]
 fn from_error_keeps_only_the_top_level_message() {
-    let e = DomainError::from_error(ErrorCode::ExternalFailure, &Sync { source: Upstream });
+    let e = DomainError::from_error(ErrorCode::ExternalFailure, &sync());
     assert_eq!(e.message(), "sync failed");
     assert!(e.causes().is_empty(), "the cause chain is opt-in");
     let out = e.render(OutputFormat::Text);
@@ -263,7 +232,7 @@ fn from_error_keeps_only_the_top_level_message() {
 
 #[test]
 fn from_error_with_causes_renders_the_chain_as_causes_not_hints() {
-    let e = DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &Sync { source: Upstream });
+    let e = DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &sync());
     assert_eq!(
         e.render(OutputFormat::Text),
         "error: external_failure\nmessage: sync failed\n\
@@ -284,19 +253,11 @@ fn from_error_with_causes_is_from_error_plus_the_chain() {
 
 #[test]
 fn from_error_with_causes_redacts_bearer_and_json_password_in_nested_sources() {
-    #[derive(Debug, thiserror::Error)]
-    #[error(r#"body {{"user":"alice","password":"super-secret-password"}}"#)]
-    struct JsonBody;
-
-    #[derive(Debug, thiserror::Error)]
-    #[error("rejected header BEARER  eyJhbGciOiJIUzI1NiJ9.secret.sig")]
-    struct AuthHeader(#[source] JsonBody);
-
-    #[derive(Debug, thiserror::Error)]
-    #[error("request failed")]
-    struct Outer(#[source] AuthHeader);
-
-    let e = DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &Outer(AuthHeader(JsonBody)));
+    let outer = err("request failed").caused_by(
+        err("rejected header BEARER  eyJhbGciOiJIUzI1NiJ9.secret.sig")
+            .caused_by(err(r#"body {"user":"alice","password":"super-secret-password"}"#)),
+    );
+    let e = DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &outer);
     assert_eq!(causes(&e), ["rejected header BEARER  [REDACTED]", r#"body {"user":"alice","password":"[REDACTED]"}"#]);
     let text = e.render(OutputFormat::Text);
     let json = e.render(OutputFormat::Json);

@@ -11,8 +11,8 @@ use std::time::Duration;
 
 use common::*;
 use michi_pipeline::{
-    execute, resume, step_blocking, BlockingStep, CancellationToken, ExecOptions, ExecStep, ExecutionError, Replay,
-    ResumeOptions, RunOutcome, SkipReason, Step, StepContext, StepStatus, UnknownCause, Verification,
+    execute, resume, step_blocking, BlockingStep, CancellationToken, ExecOptions, ExecStep, ExecutionError, Precheck,
+    Replay, ResumeOptions, RunOutcome, SkipReason, Step, StepContext, StepStatus, UnknownCause, Verification,
 };
 
 fn ms(n: u64) -> Duration {
@@ -234,6 +234,58 @@ fn replay_defaults_to_not_idempotent() {
     let step = step_blocking(|_ctx| Ok(()));
     assert_eq!(step.replay(), Replay::NotIdempotent);
     assert_eq!(step.idempotent().replay(), Replay::Idempotent);
+}
+
+#[test]
+fn prechecked_and_idempotent_replace_each_other() {
+    let step = step_blocking(|_ctx| Ok(())).prechecked(|_ctx| Ok(Precheck::Applied));
+    assert_eq!(step.replay(), Replay::Prechecked);
+    assert_eq!(step.idempotent().replay(), Replay::Idempotent);
+    let step = step_blocking(|_ctx| Ok(())).idempotent().prechecked(|_ctx| Ok(Precheck::Applied));
+    assert_eq!(step.replay(), Replay::Prechecked);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_prechecked_blocking_step_runs_its_precheck_on_a_blocking_thread_first() {
+    let main_thread = std::thread::current().id();
+    let runs = Arc::new(AtomicUsize::new(0));
+    let precheck_thread = Arc::new(Mutex::new(None));
+    let step = |answer: Precheck| {
+        let runs = Arc::clone(&runs);
+        let precheck_thread = Arc::clone(&precheck_thread);
+        step_blocking(move |_ctx| {
+            runs.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        })
+        .prechecked(move |_ctx| {
+            *precheck_thread.lock().unwrap() = Some(std::thread::current().id());
+            Ok(answer)
+        })
+    };
+    let p = plan(vec![
+        ExecStep::new(sid("done"), "Done", step(Precheck::Applied)),
+        ExecStep::new(sid("todo"), "Todo", step(Precheck::NotApplied)),
+    ]);
+    let record = execute(&p, rid("r"), &ExecOptions::new()).await;
+    assert_eq!(status(&record, "done"), StepStatus::CompletedEarlier, "an applied effect is not run again");
+    assert_eq!(status(&record, "todo"), StepStatus::Completed);
+    assert_eq!(runs.load(Ordering::SeqCst), 1, "only the not-applied step ran");
+    assert_ne!(precheck_thread.lock().unwrap().unwrap(), main_thread);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_prechecked_blocking_step_keeps_the_in_flight_guard() {
+    // A prechecked step retries an unknown outcome, and its precheck says "not applied" while the timed-out closure
+    // is still running: the guard must still keep a second closure from starting.
+    let counter = Concurrency::default();
+    let (gate, open, done) = gate();
+    let step = gated(&gate, &counter).prechecked(|_ctx| Ok(Precheck::NotApplied));
+    let p = plan(vec![ExecStep::new(sid("publish"), "Publish", step).retry(retries(2, 0))]);
+    let record = execute(&p, rid("r"), &ExecOptions::new().attempt_timeout(ms(50))).await;
+    assert!(!status(&record, "publish").is_success(), "{:?}", status(&record, "publish"));
+    assert_eq!(counter.calls(), 1, "no second closure started while the first still ran");
+    open.send(()).unwrap();
+    done.recv_timeout(Duration::from_secs(5)).unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -123,25 +123,36 @@ pub(crate) fn round_to_decimals(f: f64, decimals: u8) -> f64 {
 }
 
 /// Error returned by [`render_kv`] when the items cannot form a valid TOON document.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum KvError {
     /// An item key is a root key michi writes itself (`totalCount`, `help`, `recovery`, `truncated`, `budget`,
     /// `sections`, `provenance`, `error`, `message`, `causes` or `exit_code`). It is rejected whether or not that key
     /// is present in this document, so validity never depends on the data, and caller data never renders as one of
     /// michi's own blocks.
-    #[error("key {key:?} is a reserved document key ({})", crate::toon::ReservedRootKeys)]
     ReservedKey {
         /// The offending key.
         key: String,
     },
     /// Two items share a key; a TOON object may not repeat a key (§14.3).
-    #[error("key {key:?} appears more than once")]
     DuplicateKey {
         /// The offending key.
         key: String,
     },
 }
+
+impl std::fmt::Display for KvError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ReservedKey { key } => {
+                write!(f, "key {key:?} is a reserved document key ({})", crate::toon::ReservedRootKeys)
+            }
+            Self::DuplicateKey { key } => write!(f, "key {key:?} appears more than once"),
+        }
+    }
+}
+
+impl std::error::Error for KvError {}
 
 /// Check that `items` can be the fields of a TOON root object next to michi's reserved keys.
 pub(crate) fn validate_keys(items: &[KvItem]) -> Result<(), KvError> {

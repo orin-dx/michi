@@ -1106,7 +1106,7 @@ mod tests {
 
     /// An already-done report on its own, with hints.
     fn already_done_text(operation: &str, summary: &str, hints: &[Hint]) -> String {
-        crate::AgentResponse::new("already_done")
+        crate::AgentResponse::empty()
             .already_done(operation, summary)
             .hints(hints.to_vec())
             .render(crate::OutputFormat::Text)

@@ -73,7 +73,7 @@ What that does and does not establish:
 
 A thin napi-rs wrapper around `michi-core`, built with its `napi` feature enabled:
 
-- The `#[napi]` exports live in `crates/michi-core/src/napi.rs` and its submodules in `crates/michi-core/src/napi/` (`toon`, `hints`, `outcome`, `resilience`, `response`, `value`, plus `input` and `num`), compiled only with `michi-core`'s `napi` feature. `packages/michi-node` is a `publish = false` cdylib whose `src/lib.rs` is `pub use michi_core::napi::*;`. It is a separate crate only because `crate-type = ["cdylib"]` cannot share a `Cargo.toml` with a regular `[lib]`. Only `napi::num` is a public Rust module: the exports register themselves with the addon, and no Rust caller needs them by name.
+- The `#[napi]` exports live in `crates/michi-core/src/napi.rs` and its submodules in `crates/michi-core/src/napi/` (`toon`, `hints`, `outcome`, `resilience`, `response`, `value`, plus `input` and `num`), compiled only with `michi-core`'s `napi` feature. `packages/michi-node` is a `publish = false` cdylib whose `src/lib.rs` is `use michi_core as _;`, which links michi-core so its exports register. It is a separate crate only because `crate-type = ["cdylib"]` cannot share a `Cargo.toml` with a regular `[lib]`. No `napi` submodule is public, `num` included: the exports register themselves with the addon, and no Rust caller needs them by name.
 - `napi-rs` with `napi-derive` proc-macros — clean Rust in, C-ABI glue and TypeScript types out, generated at compile time
 - Typed `#[napi(object)]` structs (`JsToonValue`, `JsKvItem`, ...) for the dynamic FFI boundary (cell values, recovery params) — kept as tagged Rust enums converted by hand, not `serde_json::Value`. `serde_json` does enter the tree once `napi` is enabled (for `toCallToolResult()`'s typed `structuredContent`), but the two are independent choices — `JsToonValue`/`JsKvItem` stay their own explicit shape because a `Value` would silently accept malformed input instead of matching a documented variant.
 - Platform-aware binary loading via the generated `index.js`
@@ -367,8 +367,6 @@ export declare class AgentResponse {
   /** The caller's instruction for getting a cut TOON cell in full; added to `help[]` when a cell was cut. Not called:
    * the `truncated[N]{row,field,removed}:` block still reports each cut. Tool-author text, never data. */
   truncationHint(hint: string): void;
-  /** Marks this response as an error state, reflected in `renderJson()`'s `isError` field. */
-  asError(): void;
   /** Reports a classified error. It renders first (`error`, `message`, `causes[N]`, `exit_code: 1`) and is the JSON
    * object `error: {code, message, causes, retryable}` beside `hints` and `recovery`; `isError` is true everywhere.
    * `retryable` defaults to the code's. A second call replaces the first. */
@@ -535,6 +533,7 @@ export interface PipelineStep {
     | "circuit_open"
     | "unverified"
     | "start_not_recorded"
+    | "deadline_passed"
     | null;
 }
 ```

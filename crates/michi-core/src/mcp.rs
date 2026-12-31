@@ -190,22 +190,31 @@ impl CallToolResult {
 }
 
 /// Error returned when a `structuredContent` text is not the text of a JSON object, which MCP requires.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StructuredContentError {
     /// The text is not valid JSON.
-    #[error("structuredContent is not valid JSON: {reason}")]
     InvalidJson {
         /// What is wrong, and the byte offset where it was found.
         reason: String,
     },
     /// The text is valid JSON but not an object.
-    #[error("structuredContent must be a JSON object, got {found}")]
     NotAnObject {
         /// The JSON type found instead: `array`, `string`, `number`, `boolean` or `null`.
         found: &'static str,
     },
 }
+
+impl std::fmt::Display for StructuredContentError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidJson { reason } => write!(f, "structuredContent is not valid JSON: {reason}"),
+            Self::NotAnObject { found } => write!(f, "structuredContent must be a JSON object, got {found}"),
+        }
+    }
+}
+
+impl std::error::Error for StructuredContentError {}
 
 /// Deepest nesting [`check_json_object`] accepts; `serde_json` rejects the 128th level.
 const MAX_JSON_DEPTH: usize = 127;
@@ -501,6 +510,15 @@ impl schemars::JsonSchema for CallToolResult {
 mod tests {
     use super::*;
 
+    #[test]
+    fn structured_content_errors_display_their_messages() {
+        let not_object = JsonObject::try_new("[]").expect_err("an array is not an object");
+        assert_eq!(not_object.to_string(), "structuredContent must be a JSON object, got array");
+        let invalid = StructuredContentError::InvalidJson { reason: "unexpected end at byte 1".into() };
+        assert_eq!(invalid.to_string(), "structuredContent is not valid JSON: unexpected end at byte 1");
+        let _: &dyn std::error::Error = &invalid;
+    }
+
     fn obj(text: &str) -> Option<JsonObject> {
         Some(JsonObject::try_new(text).expect("a JSON object"))
     }
@@ -615,7 +633,9 @@ mod tests {
             .hint("h")
             .recovery(crate::RecoveryHint::new("t").param("k", crate::KvValue::Int(-1)));
         let resp = crate::AgentResponse::new("t").hint("h").recovery_hint(crate::RecoveryHint::new("r"));
-        for result in [err.to_call_tool_result(), resp.to_call_tool_result(), resp.as_error().to_call_tool_result()] {
+        for result in
+            [err.to_call_tool_result(), resp.to_call_tool_result(), resp.error(err.clone()).to_call_tool_result()]
+        {
             let text = result.structured_content.expect("set").into_string();
             assert!(JsonObject::try_new(text.as_str()).is_ok(), "{text}");
         }

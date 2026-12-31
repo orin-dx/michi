@@ -452,7 +452,6 @@ dependencies = [
  "serde",
  "serde_json",
  "stats_alloc",
- "thiserror",
  "trybuild",
 ]
 

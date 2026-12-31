@@ -153,7 +153,7 @@ help[1]: Run `gh-axi issue view <number>` to view an issue
 
 ## Workspace Architecture
 
-`michi` is organized as a Cargo workspace with three published crates. `michi-core` holds every sync primitive and by default depends only on `thiserror` and `compact_str`; `michi-pipeline` adds async execution on `tokio`; `michi-graph` (MIT, no dependencies) validates and orders dependency graphs. Optional features live on `michi-core`:
+`michi` is organized as a Cargo workspace with three published crates. `michi-core` holds every sync primitive and by default depends only on `compact_str`; `michi-pipeline` adds async execution on `tokio`; `michi-graph` (MIT, no dependencies) validates and orders dependency graphs. Optional features live on `michi-core`:
 
 ```mermaid
 graph LR
@@ -189,7 +189,7 @@ michi = { package = "michi-core", version = "0.11" }
 | `miette` | `miette` | Implements `miette::Diagnostic` for `DomainError` to render colorized CLI diagnostic cards. |
 | `napi` | `napi`, `napi-derive`, `serde_json` | Enables Node.js native addon compilation. |
 
-These are `michi-core` features. The default build (`default = []`) has no runtime dependencies beyond `thiserror` and `compact_str`.
+These are `michi-core` features. The default build (`default = []`) has no runtime dependency beyond `compact_str`.
 
 ## Local Development
 

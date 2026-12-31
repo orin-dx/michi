@@ -387,7 +387,7 @@ fn agent_response_toon_body_composes_with_help_and_recovery() {
 fn agent_response_kv_duplicate_or_reserved_key_is_a_validation_error() {
     let dup = AgentResponse::new("t").kv_items(vec![kv("a", KvValue::Int(1)), kv("a", KvValue::Int(2))]);
     let out = dup.render(OutputFormat::Text);
-    assert_eq!(out, "error: kv_validation_failed\nmessage: \"key \\\"a\\\" appears more than once\"");
+    assert_eq!(out, "error: kv_validation_failed\nmessage: \"key \\\"a\\\" appears more than once\"\nexit_code: 1");
     assert!(dup.is_error());
     conformant(&out);
 
@@ -396,7 +396,7 @@ fn agent_response_kv_duplicate_or_reserved_key_is_a_validation_error() {
     assert_eq!(
         out,
         "error: kv_validation_failed\nmessage: \"key \\\"recovery\\\" is a reserved document key (totalCount, help, \
-         recovery, truncated, budget, sections, provenance, error, message, causes, exit_code)\"\nhelp[1]: h"
+         recovery, truncated, budget, sections, provenance, error, message, causes, exit_code)\"\nexit_code: 1\nhelp[1]: h"
     );
     assert!(reserved.to_call_tool_result().is_error);
     conformant(&out);

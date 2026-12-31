@@ -31,58 +31,6 @@ pub enum ErrorClass {
 pub const MAY_HAVE_TAKEN_EFFECT_HINT: &str =
     "the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent";
 
-/// Wraps a value so its inner content is omitted from `Debug` and `Display`.
-///
-/// The inner value is private and only reachable through [`expose`](Self::expose) or [`into_inner`](Self::into_inner)
-/// so callers opt in explicitly before reading a secret. None of michi's renderers takes a `Sensitive`: text passed to
-/// a hint, an error message or a cause is rendered as given, so keep secrets out of those strings in the first place.
-///
-/// ```compile_fail,E0616
-/// use michi_core::Sensitive;
-/// let s = Sensitive::new("token");
-/// let _ = s.0;
-/// ```
-#[derive(Clone)]
-pub struct Sensitive<T>(T);
-
-impl<T> Sensitive<T> {
-    /// Wrap a sensitive value so `Debug` and `Display` redact it.
-    #[must_use]
-    pub const fn new(value: T) -> Self {
-        Self(value)
-    }
-
-    /// Borrow the underlying sensitive value explicitly.
-    #[must_use]
-    pub const fn expose(&self) -> &T {
-        &self.0
-    }
-
-    /// Consume the wrapper and return the underlying value.
-    #[must_use]
-    pub fn into_inner(self) -> T {
-        self.0
-    }
-}
-
-impl<T> From<T> for Sensitive<T> {
-    fn from(value: T) -> Self {
-        Self(value)
-    }
-}
-
-impl<T> std::fmt::Debug for Sensitive<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("<redacted>")
-    }
-}
-
-impl<T> std::fmt::Display for Sensitive<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("<redacted>")
-    }
-}
-
 /// The specific kind of domain error.
 ///
 /// Rendered output uses the snake_case [`ErrorCode::label`], which is also its `Display` and its `FromStr` input; with
@@ -298,9 +246,18 @@ impl DomainError {
     /// ```
     /// use michi_core::{DomainError, ErrorCode};
     ///
-    /// #[derive(Debug, thiserror::Error)]
-    /// #[error("sync failed")]
-    /// struct Sync(#[source] std::io::Error);
+    /// #[derive(Debug)]
+    /// struct Sync(std::io::Error);
+    /// impl std::fmt::Display for Sync {
+    ///     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    ///         f.write_str("sync failed")
+    ///     }
+    /// }
+    /// impl std::error::Error for Sync {
+    ///     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+    ///         Some(&self.0)
+    ///     }
+    /// }
     ///
     /// let io = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "/home/ci/.netrc: permission denied");
     /// let e = DomainError::from_error(ErrorCode::ExternalFailure, &Sync(io));
@@ -318,8 +275,9 @@ impl DomainError {
     ///
     /// Each `source()` link, outermost first, adds its `Display` as one entry of `causes` (never a hint: causes are
     /// diagnosis, hints are guidance). A link whose text is already contained in the last text kept (the message, or
-    /// the previous cause kept) is skipped, because `thiserror` messages often embed their source
-    /// (`#[error("walk failed: {0}")]`) and would otherwise repeat it. Line breaks stay inside their entry; the
+    /// the previous cause kept) is skipped, because error messages often embed their source
+    /// (thiserror's `#[error("walk failed: {0}")]`, say) and would otherwise repeat it. Line breaks stay inside their
+    /// entry; the
     /// renderers escape them. The walk stops after 128 links, so a cyclic `source()` cannot loop.
     ///
     /// The chain is kept as text only: no source error is stored, so [`std::error::Error::source`] on the result is
@@ -329,9 +287,18 @@ impl DomainError {
     /// ```
     /// use michi_core::{DomainError, ErrorCode};
     ///
-    /// #[derive(Debug, thiserror::Error)]
-    /// #[error("walk failed: {0}")]
-    /// struct Walk(#[source] std::io::Error);
+    /// #[derive(Debug)]
+    /// struct Walk(std::io::Error);
+    /// impl std::fmt::Display for Walk {
+    ///     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    ///         write!(f, "walk failed: {}", self.0)
+    ///     }
+    /// }
+    /// impl std::error::Error for Walk {
+    ///     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+    ///         Some(&self.0)
+    ///     }
+    /// }
     ///
     /// let io = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "permission denied");
     /// let e = DomainError::from_error_with_causes(ErrorCode::ExternalFailure, &Walk(io));
@@ -467,7 +434,7 @@ impl DomainError {
         1
     }
 
-    /// Render in the requested format: the render of `AgentResponse::new(..).error(self)`, so a lone error and an
+    /// Render in the requested format: the render of `AgentResponse::empty().error(self)`, so a lone error and an
     /// error inside a larger response are written by one writer.
     ///
     /// [`OutputFormat::Text`] is a TOON 4.4 root object, with no trailing newline: `error: <code label>`, `message: …`
@@ -484,9 +451,9 @@ impl DomainError {
         self.response().render(format)
     }
 
-    /// The response that is this error alone. Its type name never renders: a response with an error has no empty list.
+    /// The response that is this error alone.
     fn response(&self) -> crate::AgentResponse {
-        crate::AgentResponse::new("error").error(self.clone())
+        crate::AgentResponse::empty().error(self.clone())
     }
 
     /// Render formatted for GitHub Actions workflow annotations (`::error title=code::message`).
@@ -504,7 +471,7 @@ impl DomainError {
     }
 
     /// Build an MCP [`CallToolResult`](crate::mcp::CallToolResult) representing this error: the result of
-    /// `AgentResponse::new(..).error(self)`.
+    /// `AgentResponse::empty().error(self)`.
     ///
     /// Sets `is_error: true`. Text content is `render(OutputFormat::Text)`; `structured_content` is
     /// `render(OutputFormat::Json)`. To report the error next to data (a batch where some operations answered), add
@@ -892,21 +859,6 @@ mod tests {
         // Internal is not Transient, so is_retryable() must return false
         let err = DomainError::new(ErrorCode::Unavailable, "down").retryable(false);
         assert!(!err.is_retryable(), "Internal-classified error must not be retryable");
-    }
-
-    // AC-003/AC-004: Sensitive<T> redacts even a type with no Debug/Display impl.
-    struct NoDebugOrDisplay;
-
-    #[test]
-    fn ac003_sensitive_debug_is_always_redacted() {
-        assert_eq!(format!("{:?}", Sensitive::new(NoDebugOrDisplay)), "<redacted>");
-        assert_eq!(format!("{:?}", Sensitive::new("plain str")), "<redacted>");
-    }
-
-    #[test]
-    fn ac004_sensitive_display_is_always_redacted() {
-        assert_eq!(format!("{}", Sensitive::new(NoDebugOrDisplay)), "<redacted>");
-        assert_eq!(format!("{}", Sensitive::new("plain str")), "<redacted>");
     }
 
     // AC-001/AC-002: a compile-time bound proof that ErrorClass/ErrorCode are

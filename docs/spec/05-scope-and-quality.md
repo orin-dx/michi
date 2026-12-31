@@ -94,7 +94,7 @@ Format changes are major versions. Treat the rendered string as a contract — t
 
 **MSRV policy:** `rust-version = "1.93"` is the declared minimum. A bump happens only when a needed language or `std` feature requires it, gets recorded in the CHANGELOG, and counts as a **minor** bump — never a patch.
 
-**Third-party types in the public API:** `toon::Value::Str` holds a `compact_str::CompactString`, so a `compact_str` major bump is a michi breaking release. This is the one remaining third-party type in `michi-core`'s public API (known pre-1.0 trade-off to revisit before 1.0). `michi-pipeline` exposes no `tokio` types in its public API (`StepContext::remaining()` and `attempt_remaining()` return `Option<Duration>`), and `Hint`, `IdempotencyKey` and `Sensitive<T>` keep their inner fields private behind constructors and accessors.
+**Third-party types in the public API:** `toon::Value::Str` holds a `compact_str::CompactString`, so a `compact_str` major bump is a michi breaking release. This is the one remaining third-party type in `michi-core`'s public API (known pre-1.0 trade-off to revisit before 1.0). `michi-pipeline` exposes no `tokio` types in its public API (`StepContext::remaining()` and `attempt_remaining()` return `Option<Duration>`), and `Hint` and `IdempotencyKey` keep their inner fields private behind constructors and accessors.
 
 **Version sync:** `michi-core`, `michi-pipeline`, `michi-graph` and the npm package share one version (each crate's own `version`, written by Callisto), released in lockstep as a Callisto fixed group named `michi`. `michi-pipeline` depends on `michi-core` and `michi-graph` through exact `=` pins, so a mixed set never resolves.
 
@@ -115,7 +115,6 @@ Until 1.0, any public item or rendered string can change in a minor release, and
 | `status` (`StatusResponse`, `StatusItem`, `Health`) | No consumer has used it |
 | `PartialSuccess`, `FailedOp`, `CompletedOp`, `SkippedOp` | Widened with the op index per [Spec 07](07-wisp-and-monokl-envelope.md) §4; still no consumer |
 | `AgentResponse::already_done` (Node `AgentResponse.alreadyDone`) | The report half of the idempotency design; no caller yet |
-| `Sensitive<T>` | A redaction wrapper no renderer takes yet |
 | `Dag::ready_by_edge` and edge kinds | New in 0.7; the argument order has changed once already |
 | The `schemars` feature | JSON Schemas for MCP `outputSchema`; no consumer yet |
 | `michi-pipeline`: `ExecutionError` variants, `StepObserver`, `DurableObserver`, `ExecOptions` defaults | Nothing runs pipelines yet |

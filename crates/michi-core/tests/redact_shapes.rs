@@ -89,11 +89,8 @@ fn short_lookalikes_are_kept() {
 
 #[test]
 fn from_error_redacts_a_query_token_in_the_top_level_display() {
-    #[derive(Debug, thiserror::Error)]
-    #[error("request failed: https://api.x.com/?token=ghp_SECRET")]
-    struct Req;
-
-    let e = DomainError::from_error(ErrorCode::ExternalFailure, &Req);
+    let req = std::io::Error::other("request failed: https://api.x.com/?token=ghp_SECRET");
+    let e = DomainError::from_error(ErrorCode::ExternalFailure, &req);
     assert!(
         !e.render(michi_core::OutputFormat::Text).contains("ghp_SECRET"),
         "{}",

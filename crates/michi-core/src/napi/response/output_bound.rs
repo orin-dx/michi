@@ -56,12 +56,12 @@ fn passes_the_call_checks(charged: usize) {
 
 fn assert_within_footprint_and_v8(r: &JsAgentResponse) {
     let fp = r.tracker.footprint();
-    assert_eq!(fp, r.built().expect("built").footprint(), "tracker drifted from AgentResponse::footprint");
+    assert_eq!(fp, r.inner.footprint(), "tracker drifted from AgentResponse::footprint");
     assert!(fp.held_bytes <= input::MAX_HELD_BYTES);
     assert!(fp.max_string_bytes() <= input::MAX_RENDER_BYTES);
 
-    let text_out = r.render_text().expect("renders text");
-    let json_out = r.render_json().expect("renders json");
+    let text_out = r.render_text();
+    let json_out = r.render_json();
     let tool = r.to_call_tool_result().expect("builds CallToolResult");
     assert!(text_out.len() <= fp.text_bytes, "text {} > bound {}", text_out.len(), fp.text_bytes);
     assert!(json_out.len() <= fp.json_bytes, "json {} > bound {}", json_out.len(), fp.json_bytes);
@@ -95,7 +95,7 @@ fn long_field_name_over_many_cut_rows_is_rejected_by_render_bound() {
 fn long_section_name_over_many_cut_cells_beside_another_cut_section_is_rejected_by_render_bound() {
     let mut r = JsAgentResponse::from_name("first".into()).expect("valid");
     r.add_items(cut_rows('a', 1, 1), vec!["f".into()], None).expect("first cut section fits");
-    let before = r.render_text().expect("renders");
+    let before = r.render_text();
 
     let steps: Vec<_> = (0..MAX_STEPS)
         .map(|_| JsPipelineStep { id: "a".repeat(201), name: "n".into(), status: "completed".into(), reason: None })
@@ -104,7 +104,7 @@ fn long_section_name_over_many_cut_cells_beside_another_cut_section_is_rejected_
         .add_pipeline(text('\u{1}', MAX_NAME_BYTES), steps)
         .expect_err("10,000 cut rows x 4 KiB control section name exceeds render cap");
     assert!(err.reason.starts_with("response would render up to "), "{}", err.reason);
-    assert_eq!(r.render_text().expect("renders"), before, "builder unchanged on rejection");
+    assert_eq!(r.render_text(), before, "builder unchanged on rejection");
 }
 
 /// Regression: a full 10,000-cause error report under the per-call 16 MiB cap fits a fresh builder.
@@ -306,5 +306,5 @@ fn ten_thousand_hints_on_a_large_table_stay_linear_and_exact() {
     for i in 0..MAX_HINTS {
         r.add_recovery_hint(format!("tool_{i}"), Some("why".into())).expect("recovery fits");
     }
-    assert_eq!(r.tracker.footprint(), r.built().expect("built").footprint());
+    assert_eq!(r.tracker.footprint(), r.inner.footprint());
 }

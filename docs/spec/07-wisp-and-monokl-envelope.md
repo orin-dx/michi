@@ -297,4 +297,4 @@ flowchart TB
 | **TOON is render-only.** | Programmatic consumers read typed values from `structured_content`, never by parsing TOON back. |
 | **Sections render in insertion order.** | Ordering is a caller policy; michi renders sections in the exact order they were added. |
 
-**Out of scope:** `michi-core` is neither a batch executor nor a budget allocator. Scheduling, deduplication, and deciding which items survive a token or byte cap belong to your application (or `michi-pipeline` for async step execution). `michi-core` formats the decided outcome with zero additional dependencies beyond `thiserror` and `compact_str`.
+**Out of scope:** `michi-core` is neither a batch executor nor a budget allocator. Scheduling, deduplication, and deciding which items survive a token or byte cap belong to your application (or `michi-pipeline` for async step execution). `michi-core` formats the decided outcome with no dependency beyond `compact_str`.

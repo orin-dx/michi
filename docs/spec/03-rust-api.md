@@ -7,7 +7,7 @@
 ```rust
 pub use audience::Audience;
 pub use budget::BudgetSummary;
-pub use error::{DomainError, ErrorClass, ErrorCode, Sensitive, MAY_HAVE_TAKEN_EFFECT_HINT};
+pub use error::{DomainError, ErrorClass, ErrorCode, MAY_HAVE_TAKEN_EFFECT_HINT};
 pub use hints::{append_hints, render_hints, Hint};
 pub use kv::{render_kv, KvError, KvItem, KvValue};
 pub use mcp::{CallToolResult, ContentBlock, JsonObject, StructuredContentError};
@@ -211,21 +211,13 @@ pub enum ErrorClass { User, Internal, Transient, Ambiguous }
 
 pub const MAY_HAVE_TAKEN_EFFECT_HINT: &str =
     "the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent";
-
-/// Omits its content from Debug and Display (both print "<redacted>").
-pub struct Sensitive<T>(/* private */); // also From<T>, Debug/Display -> "<redacted>"
-impl<T> Sensitive<T> {
-    pub const fn new(value: T) -> Self;
-    pub const fn expose(&self) -> &T;
-    pub fn into_inner(self) -> T;
-}
 ```
 
 - `render(OutputFormat::Text)` outputs a TOON 4.4 document: `error: <code>`, `message: …` (quoted per §7.2), `causes[N]: …` when there are causes, `exit_code: 1`, then `help[N]: …` and `recovery[1]{tool,params,reason}:` when set. See [02-toon-format.md](02-toon-format.md#agent-facing-blocks).
 - `render_github_annotation()` outputs a GitHub Actions annotation (`::error title=code::message`). The message is encoded as workflow command data (`%` → `%25` first, then CR → `%0D`, LF → `%0A`); the title also encodes `:` and `,`.
 - `retryable` means calling again is expected to help without repeating an effect. `DomainError::new` sets it from `ErrorCode::is_retryable_by_default()`: `true` for `RateLimited` and `Unavailable` (the request was not processed), `false` for every other code. A `Timeout` or `ExternalFailure` may have taken effect, so mark it `.retryable(true)` only when the operation is idempotent. `is_retryable()` and `class() == ErrorClass::Transient` always agree.
 - A `Timeout` that is not marked retryable is `ErrorClass::Ambiguous` (no answer came back, so the operation may or may not have taken effect: not the caller's fault and not an internal error), and `DomainError::new` gives it the hint `MAY_HAVE_TAKEN_EFFECT_HINT` ("the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent"). `.retryable(true)` makes it `Transient` and removes that hint; `.retryable(false)` puts it back. `ExternalFailure` covers too much (a failed local walk, a server error) to say, so it stays `Internal` with no automatic hint; add your own when you know the operation may have applied.
-- `render(format)` and `to_call_tool_result()` are those of `AgentResponse::new(..).error(self)`: an error alone and an error inside a larger response are written by one writer (see "Outcomes compose into one response" in [06-decisions.md](06-decisions.md)).
+- `render(format)` and `to_call_tool_result()` are those of `AgentResponse::empty().error(self)`: an error alone and an error inside a larger response are written by one writer (see "Outcomes compose into one response" in [06-decisions.md](06-decisions.md)).
 - `render(OutputFormat::Json)` outputs the response's JSON object: `{"body":"error: …\nexit_code: 1","error":{"code":"...","message":"...","causes":[...],"retryable":bool},"hints":[...],"recovery":[...],"isError":true}`. `body` is the text before `help` and `recovery`, as in every response; `causes`, `hints` and `recovery` are always arrays, `[]` when empty. It is the one error shape: a response with sections and an error has the same `error` object. serde and the `schemars` schema match it.
 - `from_error(code, err)` sets `message` to `err.to_string()` and nothing else: the `source()` chain stays out of the agent's view because causes often carry URLs with tokens, file paths and other internals. The top-level `Display` is still agent-visible, so check it too, or use `DomainError::new` with a message you wrote. It is passed through `redact_common_shapes` first (best effort, see `redact`).
 - `from_error_with_causes(code, err)` is the opt-in: it does what `from_error` does, then walks `err.source()`, adding each link's `Display` to `causes` (the separate diagnosis field, never `help[]`). A link whose text the last kept text (the message or the previous kept cause) already contains is skipped, since `thiserror` messages often embed their source (`#[error("walk failed: {0}")]`). The walk stops after 128 links. Nothing is stored but text: `source()` on a `DomainError` stays `None`, and it stays `Clone + Send + Sync`. Line breaks stay inside their cause; `render()` escapes them.
@@ -250,6 +242,9 @@ pub struct AgentResponse { ... }
 
 impl AgentResponse {
     pub fn new(type_name: impl Into<String>) -> Self;
+    /// No type name, for a response built only from named parts (an error, sections, status, pipeline, partial
+    /// success, already-done, budget, provenance). Untouched, it renders an empty body. Use `new` with `items`/`kv_items`.
+    pub fn empty() -> Self;
     /// Sugar for `section(Section::toon(type_name, fields, rows))`. Every call appends.
     pub fn items(self, rows: Vec<Vec<Value>>, fields: &[&str]) -> Self;
     /// Sugar for `section(Section::kv(type_name, items))`. Every call appends.
@@ -278,7 +273,6 @@ impl AgentResponse {
     /// michi adds one `help[]` line naming the `truncated` block and this instruction (after your own hints, once for
     /// the response). At most MAX_TRUNCATION_HINT_CHARS chars. Tool-author text, never data.
     pub fn truncation_hint(self, hint: impl Into<String>) -> Self;
-    pub fn as_error(self) -> Self;
     pub fn human_content(self, text: impl Into<String>) -> Self;
 
     // Every outcome is a part of the response (see "Outcomes compose into one response" below).
@@ -300,7 +294,7 @@ impl AgentResponse {
     pub fn render(&self, format: OutputFormat) -> String;
     /// Just the `help[N]: …` document: the error's hints, then `.hint()`/`.hints()`.
     pub fn render_hints_only(&self) -> String;
-    /// `as_error()` or `error()` was called, or a section's TOON rows / KV items fail validation. Validates without
+    /// `error()` was called, or a section's TOON rows / KV items fail validation. Validates without
     /// rendering.
     pub fn is_error(&self) -> bool;
     /// `"user"` falls back to `render(OutputFormat::Text)` when `.human_content()` was never set.
@@ -326,16 +320,16 @@ Every outcome michi renders is a part of `AgentResponse`, so a batch with result
 | `Pipeline` (and `michi-pipeline`'s `RunRecord::to_pipeline()`) | `pipeline(name, p)` | `Toon` section `name[N]{id,name,status,reason}:` | none |
 | already done | `already_done(operation, summary)` | `Kv` section `already_done` (`operation`, `status`, `summary`) | none |
 
-None of them writes a root key of its own beyond the error block's, so they never collide with the reserved list. Their names are section names, checked like any other: two parts that write one root key (two `pipeline("step", …)` calls, say) render the `toon_validation_failed` error naming it. A partial batch is not an error by itself; call `error()` or `as_error()` when the call failed as a whole.
+None of them writes a root key of its own beyond the error block's, so they never collide with the reserved list. Their names are section names, checked like any other: two parts that write one root key (two `pipeline("step", …)` calls, say) render the `toon_validation_failed` error naming it. A partial batch is not an error by itself; call `error()` when the call failed as a whole.
 
 **A validation failure** is a problem with the response's own shape: a section whose rows or KV items are invalid, or two blocks writing one root key. It is reported the same way on every surface (text, JSON, `render_for`, `to_call_tool_result`, NAPI), and `is_error()` and `isError` are true:
 
-- Without a caller's error, the failure is the error block, as `error: toon_validation_failed` (or `kv_validation_failed`) and `message: …`. A failed section's lines take its place among the sections; a collision replaces the whole body. The JSON `error` is `{"code": "toon_validation_failed", "message": …, "causes": [], "retryable": false}`, the same four keys as a `DomainError`, so there is one error shape.
+- Without a caller's error, the failure is the error block, as `error: toon_validation_failed` (or `kv_validation_failed`), `message: …` and `exit_code: 1`, the lines a `DomainError` writes. A failed section's lines take its place among the sections; a collision replaces the whole body. The JSON `error` is `{"code": "toon_validation_failed", "message": …, "causes": [], "retryable": false}`, the same four keys as a `DomainError`, so there is one error shape.
 - With a caller's error, that error leads and stays the JSON `error` (its code, message and `retryable`). The failure is added as its last cause, `<code>: <message>` (`causes[1]: "toon_validation_failed: row 0 has 2 values but 1 fields declared"`), and a failed section writes no lines of its own. A collision still drops the sections, so the body is the error block alone. The caller's error is never hidden, and the failure is never lost.
 
 Several failures are still one error object. Every failed section and the first root-key collision is a failure; the caller's error, or without one the first failure, is the error, and the other failures are its causes after any it already had (`causes[2]: …`), on every surface. Two failed sections are not a collision on `error`: a failed section writes no key of its own.
 
-Each type's own render is this writer: `DomainError::render(f)` is `AgentResponse::new(..).error(e).render(f)`, `PartialSuccess::render()` is the response with `partial_success("partial_success", ps)`, `StatusResponse::render()` with `status(s)`, and `Pipeline::render()` with `pipeline("step", p)`. An already-done report has no render of its own: it is `AgentResponse::new(..).already_done(op, summary)`, with `hint` for what to do next. The standalone renders turn the cell cap off (`truncate_cells_at(usize::MAX)`), as they never cut a cell; inside a response the response's cap applies to their tables like any other `Toon` section.
+Each type's own render is this writer: `DomainError::render(f)` is `AgentResponse::empty().error(e).render(f)`, `PartialSuccess::render()` is the response with `partial_success("partial_success", ps)`, `StatusResponse::render()` with `status(s)`, and `Pipeline::render()` with `pipeline("step", p)`. An already-done report has no render of its own: it is `AgentResponse::empty().already_done(op, summary)`, with `hint` for what to do next. The standalone renders turn the cell cap off (`truncate_cells_at(usize::MAX)`), as they never cut a cell; inside a response the response's cap applies to their tables like any other `Toon` section.
 
 A response with no section, budget or provenance renders `type_name: []` and `totalCount: 0`, the definitive empty list: the same text an empty `Toon` section renders, and the only empty-state API (there is no `empty_state()`). An empty KV section renders nothing (or `totalCount: n` when a larger total is set).
 
@@ -403,7 +397,7 @@ impl AgentResponse {
 }
 ```
 
-Text order: the sections in call order, `budget:`, `provenance:`, `help[]`, `recovery[]`. A response with no section, budget or provenance renders `type: []`. With a budget or provenance and no section it renders no empty list, so `AgentResponse::new("t").budget(b)` is just the `budget:` block.
+Text order: the sections in call order, `budget:`, `provenance:`, `help[]`, `recovery[]`. A response with no section, budget, provenance or error renders `type: []`; one made with `empty()` has no type and renders an empty body. With a budget or provenance and no section it renders no empty list, so `AgentResponse::new("t").budget(b)` is just the `budget:` block.
 
 - The budget roll-up (`sections[n]{...}`) renders only when the response has two or more sections, and is derived from them.
 - `truncated` and `totalCount` are root keys, and a TOON object may not repeat a key. When one block has cut cells (or a `totalCount`) it renders inline after its list. When two or more do, each becomes one table after the last block, with a leading `section` column: `truncated[N]{section,row,field,removed}:` and `totalCount[N]{section,total}:`. michi's own "Cut cells are listed in the truncated block" help line is added once.
@@ -560,7 +554,7 @@ pub enum UnknownCause { Timeout, Gateway, Cancelled, Interrupted, StepFailed }
 #[non_exhaustive]
 pub enum SkipReason { PrerequisiteFailed, Cancelled }
 #[non_exhaustive]
-pub enum NotRunReason { CircuitOpen, Unverified, StartNotRecorded }
+pub enum NotRunReason { CircuitOpen, Unverified, StartNotRecorded, DeadlinePassed }
 impl StepStatus {
     pub const ALL: [Self; 16] = [ ... ];           // every status with every reason, in declaration order
     pub fn label(&self) -> &'static str;           // "pending", …, "outcome_unknown", "not_run", "panicked"

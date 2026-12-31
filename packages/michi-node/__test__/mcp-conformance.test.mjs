@@ -150,12 +150,12 @@ void describe(`MCP CallToolResult conformance (SDK protocol ${LATEST_PROTOCOL_VE
   void it('error results, plain and with human content', () => {
     const plain = check('error', (r) => {
       r.items(rows(['boom']), ['message'])
-      r.asError()
+      r.error('external_failure', 'boom')
     })
     assert.equal(plain.isError, true)
     const both = check('error + human', (r) => {
       r.items(rows(['boom']), ['message'])
-      r.asError()
+      r.error('external_failure', 'boom')
       r.humanContent('Something went wrong.')
     })
     assert.equal(both.isError, true)
@@ -204,7 +204,7 @@ void describe(`MCP CallToolResult conformance (SDK protocol ${LATEST_PROTOCOL_VE
       r.items(rows(['a']), ['v'])
       r.hint('h')
       r.recoveryHint('t', 'because')
-      r.asError()
+      r.error('external_failure', 'boom')
     })
   })
 
@@ -272,7 +272,7 @@ void describe(`MCP CallToolResult conformance (SDK protocol ${LATEST_PROTOCOL_VE
       r.recoveryHint('list_pages', 'to see more')
       r.truncationHint('full=true')
       r.humanContent('Showing 2 of 400.')
-      r.asError()
+      r.error('external_failure', 'boom')
     })
     assert.equal(result.content.length, 2)
     assert.equal(result.isError, true)
@@ -381,7 +381,7 @@ void describe('fuzzed strings through toCallToolResult', () => {
         for (const h of hints) r.hint(h)
         if (rand() < 0.3) r.recoveryHint(randomString(rand) || 'tool', rand() < 0.5 ? randomString(rand) : undefined)
         if (rand() < 0.3) r.truncationHint(randomString(rand))
-        if (rand() < 0.3) r.asError()
+        if (rand() < 0.3) r.error('external_failure', 'boom')
         if (human !== undefined) r.humanContent(human)
         result = r.toCallToolResult()
       } catch (err) {

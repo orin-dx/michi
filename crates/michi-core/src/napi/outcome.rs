@@ -137,9 +137,9 @@ pub struct JsPipelineStep {
     pub status: String,
     /// Reason label: required for `outcome_unknown` (`timeout`, `gateway`, `cancelled`, `interrupted`,
     /// `step_failed`), `skipped` (`prerequisite_failed`, `cancelled`) and `not_run` (`circuit_open`, `unverified`,
-    /// `start_not_recorded`); absent or `null` for every other status.
+    /// `start_not_recorded`, `deadline_passed`); absent or `null` for every other status.
     #[napi(
-        ts_type = "'timeout' | 'gateway' | 'cancelled' | 'interrupted' | 'step_failed' | 'prerequisite_failed' | 'circuit_open' | 'unverified' | 'start_not_recorded' | null"
+        ts_type = "'timeout' | 'gateway' | 'cancelled' | 'interrupted' | 'step_failed' | 'prerequisite_failed' | 'circuit_open' | 'unverified' | 'start_not_recorded' | 'deadline_passed' | null"
     )]
     pub reason: Option<String>,
 }

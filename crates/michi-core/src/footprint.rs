@@ -934,8 +934,11 @@ impl FootprintTracker {
         let mut body_json_body = 0usize;
         let mut error_json_obj = 0usize;
 
-        let uses_default_empty =
-            self.sections_count == 0 && self.budget.is_none() && self.provenance.is_none() && self.error.is_none();
+        let uses_default_empty = self.sections_count == 0
+            && self.budget.is_none()
+            && self.provenance.is_none()
+            && self.error.is_none()
+            && self.type_name.raw > 0;
 
         let mut total_failures = self.failure_count;
         let mut fail_text = self.failure_causes_text;
@@ -1070,10 +1073,10 @@ impl FootprintTracker {
                 .saturating_add(cause_commas);
         } else if total_failures > 0 {
             // `failures[0]` renders as `error: <code>\nmessage: <msg>` (+<= 25 over cause form),
-            // `failures[1..]` render as `\ncauses[F-1]: ...`.
+            // `failures[1..]` render as `\ncauses[F-1]: ...`, then `\nexit_code: 1` (13 text, 14 escaped).
             let cause_commas = total_failures.saturating_sub(1);
-            let header_t = 40 + usize_digits(total_failures);
-            let header_jb = 44 + usize_digits(total_failures);
+            let header_t = 53 + usize_digits(total_failures);
+            let header_jb = 58 + usize_digits(total_failures);
             body_text = body_text
                 .saturating_add(1)
                 .saturating_add(header_t)

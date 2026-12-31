@@ -82,6 +82,14 @@ void describe('an empty AgentResponse', () => {
     assert.strictEqual(r.renderText(), 'issue: []\ntotalCount: 0\nhelp[1]: Try x')
   })
 
+  void it('renders nothing for an empty type name, the Rust empty()', () => {
+    const r = new AgentResponse('')
+    assert.strictEqual(r.renderText(), '')
+    assert.strictEqual(JSON.parse(r.renderJson()).body, '')
+    r.hint('Try x')
+    assert.strictEqual(r.renderText(), 'help[1]: Try x')
+  })
+
   void it('renders an empty list section the same way', () => {
     const r = new AgentResponse('other')
     r.items([], ['id'])
@@ -401,11 +409,14 @@ void describe('AgentResponse', () => {
     assert.ok(r.renderText().includes('id:'))
   })
 
-  void it('renderJson reflects asError', () => {
+  void it('an error response goes through error(): isError always comes with the error object', () => {
     const r = new AgentResponse('t')
+    assert.strictEqual(r.asError, undefined)
     r.kvItems([])
-    r.asError()
-    assert.ok(r.renderJson().includes('"isError":true'))
+    r.error('external_failure', 'boom')
+    const json = JSON.parse(r.renderJson())
+    assert.strictEqual(json.isError, true)
+    assert.strictEqual(json.error.code, 'external_failure')
   })
 
   void it('mutators keep working after render calls (render takes &self, not &mut self)', () => {
@@ -497,7 +508,7 @@ void describe('toCallToolResult', () => {
   void it('reflects isError and includes a user-audience block from humanContent', () => {
     const r = new AgentResponse('t')
     r.kvItems([])
-    r.asError()
+    r.error('external_failure', 'boom')
     r.humanContent('friendly summary')
     const result = r.toCallToolResult()
     assert.strictEqual(result.isError, true)
@@ -1270,6 +1281,7 @@ void describe('AgentResponse.pipeline', () => {
       ['not_run', 'circuit_open'],
       ['not_run', 'unverified'],
       ['not_run', 'start_not_recorded'],
+      ['not_run', 'deadline_passed'],
     ]
     for (const [status, reason] of cases) {
       const out = pipeline([{ id: 's', name: 'n', status, reason }])

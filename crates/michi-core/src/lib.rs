@@ -14,8 +14,7 @@
 //!
 //! michi turns structured data into token-efficient text an agent can read. Every agent-facing block (lists,
 //! key-value items, errors, status, recovery hints) is a [TOON](https://github.com/toon-format/spec) document, so an
-//! agent parses one format. The default build is synchronous and has no runtime dependencies beyond `thiserror` and
-//! `compact_str`.
+//! agent parses one format. The default build is synchronous and has no runtime dependency beyond `compact_str`.
 //!
 //! ## Quick start
 //!
@@ -114,7 +113,7 @@ pub(crate) mod test_support;
 
 pub use audience::Audience;
 pub use budget::BudgetSummary;
-pub use error::{DomainError, ErrorClass, ErrorCode, Sensitive, MAY_HAVE_TAKEN_EFFECT_HINT};
+pub use error::{DomainError, ErrorClass, ErrorCode, MAY_HAVE_TAKEN_EFFECT_HINT};
 pub use hints::{append_hints, render_hints, Hint};
 pub use kv::{render_kv, KvError, KvItem, KvValue};
 pub use mcp::{CallToolResult, ContentBlock, JsonObject, StructuredContentError};

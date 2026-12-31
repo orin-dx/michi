@@ -128,12 +128,6 @@ pub struct JsRanged<const MIN: i64, const MAX: i64>(i64);
 impl<const MIN: i64, const MAX: i64> JsRanged<MIN, MAX> {
     const U8_FITS: () = assert!(MIN >= 0 && MAX <= u8::MAX as i64, "JsRanged bounds do not fit in u8");
 
-    /// Returns the validated integer.
-    #[must_use]
-    pub const fn get(self) -> i64 {
-        self.0
-    }
-
     /// Returns the validated integer narrowed to `u8`. Only valid when
     /// `MIN >= 0 && MAX <= u8::MAX`; instantiating this function with
     /// bounds that don't fit `u8` is a compile error (`E0080`) via
@@ -338,12 +332,6 @@ impl ToNapiValue for JsUnitInterval {
 pub struct JsDelayMillis(f64);
 
 impl JsDelayMillis {
-    /// Returns the validated value, in milliseconds.
-    #[must_use]
-    pub const fn get(self) -> f64 {
-        self.0
-    }
-
     /// Converts to a [`std::time::Duration`]. Infallible: the `TryFrom<f64>`
     /// bound already guarantees `self.0 / 1000.0 < u64::MAX as f64`.
     #[must_use]
@@ -448,6 +436,15 @@ mod tests {
     }
 
     #[test]
+    fn js_ranged_is_generic_over_bounds() {
+        let decimals = JsRanged::<0, 20>::try_from(6.0).expect("6 is in [0, 20]");
+        assert_eq!(decimals.get_u8(), 6);
+        let status_like = JsRanged::<100, 599>::try_from(429.0).expect("429 is in [100, 599]");
+        assert_eq!(status_like.get_u32(), 429);
+        assert!(JsRanged::<100, 599>::try_from(99.0).is_err());
+    }
+
+    #[test]
     fn js_ranged_type_name_is_js_ranged() {
         assert_eq!(JsRanged::<0, 20>::type_name(), "JsRanged");
     }
@@ -513,7 +510,7 @@ mod tests {
     fn js_delay_millis_accepts_domain_boundaries() {
         for v in [0.0, 1000.0, 1.844674407370955e22] {
             let d = JsDelayMillis::try_from(v).expect("in-domain delay value");
-            assert_eq!(d.get(), v, "input {v}");
+            assert_eq!(d.0, v, "input {v}");
         }
     }
 

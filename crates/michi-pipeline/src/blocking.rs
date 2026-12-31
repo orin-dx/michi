@@ -3,7 +3,8 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use crate::{CancellationToken, ExecutionError, Replay, Step, StepContext, StepFuture};
+use crate::step::{run_precheck, PrecheckFn};
+use crate::{CancellationToken, ExecutionError, Precheck, PrecheckFuture, Replay, Step, StepContext, StepFuture};
 
 /// Idempotency keys (`run_id:step_id`) whose closure is still running on a blocking thread, for steps that are not
 /// idempotent. Process-wide, not per step value: a closure outlives its timeout and its `BlockingStep`, and a resume on
@@ -15,21 +16,56 @@ static IN_FLIGHT: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 pub struct BlockingStep<F> {
     f: Arc<F>,
     replay: Replay,
+    precheck: Option<PrecheckFn>,
 }
 
 // Manual so `F` (usually a closure) need not be `Debug`.
 impl<F> std::fmt::Debug for BlockingStep<F> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("BlockingStep").field("replay", &self.replay).finish_non_exhaustive()
+        f.debug_struct("BlockingStep")
+            .field("replay", &self.replay)
+            .field("prechecked", &self.precheck.is_some())
+            .finish_non_exhaustive()
     }
 }
 
 impl<F> BlockingStep<F> {
     /// Declares the step idempotent ([`Replay::Idempotent`]). Its attempts may then overlap: a retry after a timeout
-    /// starts a new closure while the timed-out one may still be running.
+    /// starts a new closure while the timed-out one may still be running. Replaces a
+    /// [`prechecked`](Self::prechecked) call: the last of the two wins.
     #[must_use]
     pub fn idempotent(mut self) -> Self {
         self.replay = Replay::Idempotent;
+        self.precheck = None;
+        self
+    }
+
+    /// Declares the step [`Replay::Prechecked`], with `precheck` as its [`Step::precheck`]: a blocking closure that
+    /// looks at the outside world before every attempt, run on the blocking pool like the step itself. The step keeps
+    /// the in-flight guard of a step that is not idempotent, so a new attempt never overlaps an earlier closure that
+    /// is still running. A precheck the executor stops waiting for (its timeout) counts as [`Precheck::Unknown`]; its
+    /// token is cancelled, and the closure finishes on its thread. Replaces an [`idempotent`](Self::idempotent) call:
+    /// the last of the two wins.
+    #[must_use]
+    pub fn prechecked<P>(mut self, precheck: P) -> Self
+    where
+        P: Fn(StepContext) -> Result<Precheck, ExecutionError> + Send + Sync + 'static,
+    {
+        let precheck = Arc::new(precheck);
+        self.replay = Replay::Prechecked;
+        self.precheck = Some(Arc::new(move |ctx: StepContext| {
+            let precheck = Arc::clone(&precheck);
+            Box::pin(async move {
+                let token = ctx.cancellation().child_token();
+                let _cancel_on_drop = CancelOnDrop(token.clone());
+                let ctx = ctx.with_cancellation(token);
+                match tokio::task::spawn_blocking(move || precheck(ctx)).await {
+                    Ok(result) => result,
+                    Err(err) if err.is_panic() => std::panic::resume_unwind(err.into_panic()),
+                    Err(_) => Err(ExecutionError::Interrupted { elapsed_ms: 0 }),
+                }
+            }) as PrecheckFuture<'static>
+        }));
         self
     }
 }
@@ -37,7 +73,7 @@ impl<F> BlockingStep<F> {
 /// Adapts a blocking closure into a [`Step`] that runs each attempt on Tokio's blocking thread pool
 /// (`tokio::task::spawn_blocking`), for work that blocks a thread: shelling out to `cargo`, `npm` or `twine`, or a
 /// synchronous client. The closure receives an owned [`StepContext`]. The step is [`Replay::NotIdempotent`] unless
-/// [`BlockingStep::idempotent`] is called.
+/// [`BlockingStep::idempotent`] or [`BlockingStep::prechecked`] is called.
 ///
 /// **A blocking closure cannot be stopped from outside.** When an attempt times out, the run is cancelled and the
 /// grace period runs out, or the whole run is dropped, the executor stops waiting, but the closure keeps running on
@@ -69,7 +105,7 @@ pub fn step_blocking<F>(f: F) -> BlockingStep<F>
 where
     F: Fn(StepContext) -> Result<(), ExecutionError> + Send + Sync + 'static,
 {
-    BlockingStep { f: Arc::new(f), replay: Replay::NotIdempotent }
+    BlockingStep { f: Arc::new(f), replay: Replay::NotIdempotent, precheck: None }
 }
 
 /// Removes a key from the in-flight set when the closure holding it ends, normally or by panicking.
@@ -133,5 +169,9 @@ where
 
     fn replay(&self) -> Replay {
         self.replay
+    }
+
+    fn precheck<'a>(&'a self, ctx: &'a StepContext) -> PrecheckFuture<'a> {
+        run_precheck(self.precheck.as_ref(), ctx)
     }
 }
