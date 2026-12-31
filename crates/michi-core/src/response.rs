@@ -1141,7 +1141,7 @@ mod wire_schema {
     use crate::provenance::ProvenanceBlock;
     use crate::recovery::RecoveryHint;
 
-    /// Wire form of [`AgentResponse::render`] (`OutputFormat::Json`) and `to_call_tool_result().structured_content`,
+    /// Wire form of [`AgentResponse::render`] (`OutputFormat::Json`) and `to_call_tool_result(Include).structured_content`,
     /// used to publish MCP `outputSchema` via `schemars::schema_for!(AgentResponse)`.
     #[derive(schemars::JsonSchema)]
     #[schemars(rename = "AgentResponse")]
@@ -1282,7 +1282,7 @@ mod wire_schema {
         })
     }
 
-    // The schema describes the JSON envelope `render(OutputFormat::Json)` and `to_call_tool_result().structured_content`
+    // The schema describes the JSON envelope `render(OutputFormat::Json)` and `to_call_tool_result(Include).structured_content`
     // emit, so MCP servers can publish `schemars::schema_for!(AgentResponse)` as a tool's `outputSchema`.
     #[cfg_attr(docsrs, doc(cfg(feature = "schemars")))]
     impl schemars::JsonSchema for AgentResponse {
@@ -1725,7 +1725,7 @@ mod tests {
         assert_eq!(result.content[1].text, "For humans");
     }
 
-    // Without human_content, to_call_tool_result() does NOT fall
+    // Without human_content, to_call_tool_result does NOT fall
     // back to a text-output User block (unlike render_for, which does).
     #[test]
     fn call_tool_result_has_no_user_block_without_human_content() {

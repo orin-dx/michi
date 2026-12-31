@@ -32,11 +32,11 @@ pub(crate) struct Footprint {
     /// Upper bound on `render(OutputFormat::Text).len()` (also bounds `render_hints_only()` and
     /// `render_for(Audience::Assistant)`).
     pub(crate) text_bytes: usize,
-    /// Upper bound on `render(OutputFormat::Json).len()` (and `to_call_tool_result().structured_content`).
+    /// Upper bound on `render(OutputFormat::Json).len()` (and `to_call_tool_result(Include).structured_content`).
     pub(crate) json_bytes: usize,
     /// Upper bound on `render_for(Audience::User).len()`.
     pub(crate) user_bytes: usize,
-    /// Upper bound on the combined rendered bytes of `to_call_tool_result()` (all content blocks plus
+    /// Upper bound on the combined rendered bytes of `to_call_tool_result(Include)` (all content blocks plus
     /// `structured_content`).
     pub(crate) call_tool_result_bytes: usize,
 }
