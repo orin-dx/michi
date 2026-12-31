@@ -22,22 +22,11 @@ pub use render::{ToonDocument, Value};
 
 /// Every root key michi writes itself, the one list each writer and the response's collision check share. No caller
 /// name may take one: not a TOON type name, not a KV key, not a section name. `truncated`, `totalCount`, `help` and
-/// `recovery` follow a body; `budget`, `sections` and `provenance` are the envelope blocks; `error`, `message`,
-/// `causes` and `exit_code` are the error document's keys, reserved even on success so caller data can never render
+/// `recovery` follow a body; `budget`, `sections` and `provenance` are the envelope blocks; `error`, `message` and
+/// `causes` are the error document's keys, reserved even on success so caller data can never render
 /// something that reads as an error while `isError` is false.
-pub(crate) const RESERVED_ROOT_KEYS: [&str; 11] = [
-    "totalCount",
-    "help",
-    "recovery",
-    "truncated",
-    "budget",
-    "sections",
-    "provenance",
-    "error",
-    "message",
-    "causes",
-    "exit_code",
-];
+pub(crate) const RESERVED_ROOT_KEYS: [&str; 10] =
+    ["totalCount", "help", "recovery", "truncated", "budget", "sections", "provenance", "error", "message", "causes"];
 
 /// Whether `key` is one of [`RESERVED_ROOT_KEYS`].
 pub(crate) fn is_reserved_root_key(key: &str) -> bool {
@@ -78,7 +67,7 @@ pub const MAX_TRUNCATION_HINT_CHARS: usize = 256;
 #[non_exhaustive]
 pub enum ToonError {
     /// `type_name` is a root key michi writes itself (`totalCount`, `help`, `recovery`, `truncated`, `budget`,
-    /// `sections`, `provenance`, `error`, `message`, `causes` or `exit_code`). Using it could repeat a key, which TOON
+    /// `sections`, `provenance`, `error`, `message` or `causes`). Using it could repeat a key, which TOON
     /// 4.4 §14.3 forbids, or pass caller data off as one of michi's own blocks. Any other name is valid and is quoted
     /// when §7.3 requires.
     InvalidTypeName {
@@ -513,7 +502,7 @@ mod validate_tests {
         assert_eq!(
             ToonError::InvalidTypeName { name: "help".into() }.to_string(),
             "type_name \"help\" is a reserved document key (totalCount, help, recovery, truncated, budget, sections, \
-             provenance, error, message, causes, exit_code)"
+             provenance, error, message, causes)"
         );
         assert_eq!(ToonError::InvalidFieldName { name: "a".into() }.to_string(), "field \"a\" appears more than once");
     }

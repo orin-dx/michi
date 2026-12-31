@@ -74,7 +74,6 @@ fn reserved_root_names_collide() {
         "error",
         "message",
         "causes",
-        "exit_code",
     ];
     let mut listed = reserved.map(String::from).to_vec();
     let mut library = support::reserved::reserved_root_keys().to_vec();

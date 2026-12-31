@@ -208,7 +208,7 @@ mod tests {
         assert_eq!(
             err.reason,
             "toon_validation_failed: type_name \"help\" is a reserved document key (totalCount, help, recovery, \
-             truncated, budget, sections, provenance, error, message, causes, exit_code)"
+             truncated, budget, sections, provenance, error, message, causes)"
         );
     }
 
@@ -262,7 +262,7 @@ mod tests {
         assert_eq!(
             err.reason,
             "kv_validation_failed: key \"help\" is a reserved document key (totalCount, help, recovery, truncated, \
-             budget, sections, provenance, error, message, causes, exit_code)"
+             budget, sections, provenance, error, message, causes)"
         );
     }
 

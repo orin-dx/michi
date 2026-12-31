@@ -396,7 +396,7 @@ impl JsAgentResponse {
         self.add_kv_items(items, total_count)
     }
 
-    /// Report a classified error: it renders first, as `error: <code>`, `message`, `causes[N]` and `exit_code: 1`, and
+    /// Report a classified error: it renders first, as `error: <code>`, `message` and `causes[N]`, and
     /// the response is an error on every surface. In `renderJson()` and `structuredContent` it is the object
     /// `error: {code, message, causes, retryable}`, beside the response's `hints` and `recovery` arrays (add those
     /// with `hint()` and `recoveryHint()`). `retryable` defaults to the code's (true for `rate_limited` and
@@ -1240,7 +1240,7 @@ mod tests {
         r.add_already_done("delete".into(), "done".into()).expect("valid");
         assert_eq!(
             r.render_text(),
-            "error: timeout\nmessage: POST /charge timed out\ncauses[1]: socket closed\nexit_code: 1\n\
+            "error: timeout\nmessage: POST /charge timed out\ncauses[1]: socket closed\n\
              ops[2]{index,operation,status,reason}:\n  0,symbols,completed,null\n  1,refs,failed,not indexed\n\
              step[1]{id,name,status,reason}:\n  a,A,completed,null\n\
              tool: tool-x\ndescription: does x\nitems: []\ntotalCount: 0\n\

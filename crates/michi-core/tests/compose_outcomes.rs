@@ -120,7 +120,7 @@ fn a_domain_error_composes_with_sections_into_one_document() {
     let text = r.render(OutputFormat::Text);
     assert_eq!(
         text,
-        "error: timeout\nmessage: POST /charge timed out\ncauses[1]: upstream closed the connection\nexit_code: 1\n\
+        "error: timeout\nmessage: POST /charge timed out\ncauses[1]: upstream closed the connection\n\
          attempted: 1\n\
          help[2]: \"the operation may have taken effect; verify whether it completed before retrying, unless it is \
          idempotent\",check the dashboard\n\
@@ -168,13 +168,13 @@ fn there_is_one_error_json_shape() {
     assert!(from_error["recovery"].is_array() && failed["recovery"].is_array());
     assert_eq!(keys(&from_error["error"]), ["code", "message", "causes", "retryable"]);
     assert_eq!(keys(&failed["error"]), ["code", "message", "causes", "retryable"]);
-    // `body` is the document before `help` and `recovery`, as in every response's JSON, and every error block ends
-    // with `exit_code: 1`, michi's own validation failure included.
+    // `body` is the document before `help` and `recovery`, as in every response's JSON, and every error block starts
+    // with `error:`, michi's own validation failure included.
     for (text, json) in
         [(timeout().render(OutputFormat::Text), &from_error), (invalid.render(OutputFormat::Text), &failed)]
     {
         let body = json["body"].as_str().expect("body is a string");
-        assert!(text.starts_with(body) && body.ends_with("exit_code: 1"), "{body}");
+        assert!(text.starts_with(body) && body.starts_with("error: "), "{body}");
     }
 }
 
@@ -183,7 +183,7 @@ fn a_second_error_replaces_the_first() {
     let r = AgentResponse::new("t")
         .error(DomainError::new(ErrorCode::NotFound, "first"))
         .error(DomainError::new(ErrorCode::Conflict, "second"));
-    assert_eq!(r.render(OutputFormat::Text), "error: conflict\nmessage: second\nexit_code: 1");
+    assert_eq!(r.render(OutputFormat::Text), "error: conflict\nmessage: second");
 }
 
 #[test]
@@ -196,7 +196,7 @@ fn a_domain_error_and_a_failed_section_keep_the_error_and_add_the_failure_as_a_c
     assert_eq!(
         text,
         "error: not_found\nmessage: gone\ncauses[1]: \"toon_validation_failed: row 0 has 2 values but 1 fields \
-         declared\"\nexit_code: 1"
+         declared\""
     );
     valid(&text);
     assert!(r.is_error());
@@ -285,7 +285,7 @@ fn a_pipeline_composes_into_a_response() {
     let text = r.render(OutputFormat::Text);
     assert_eq!(
         text,
-        "error: external_failure\nmessage: upload failed\nexit_code: 1\n\
+        "error: external_failure\nmessage: upload failed\n\
          step[2]{id,name,status,reason}:\n  fetch,\"Fetch, then parse\",completed,null\n  \
          upload,Upload,skipped,prerequisite_failed"
     );
@@ -332,7 +332,7 @@ fn the_spec_02_one_response_example_renders_exactly() {
     let text = r.render(OutputFormat::Text);
     assert_eq!(
         text,
-        "error: external_failure\nmessage: refs is not indexed\nexit_code: 1\nsymbols[1]{name,kind}:\n  \
+        "error: external_failure\nmessage: refs is not indexed\nsymbols[1]{name,kind}:\n  \
          RetryPolicy,struct\nops[3]{index,operation,status,reason}:\n  0,symbols,completed,null\n  \
          1,refs,failed,not indexed\n  2,search,skipped,budget_exhausted\nhelp[1]: run index_workspace first\n\
          recovery[1]{tool,params,reason}:\n  index_workspace,\"{}\",null"

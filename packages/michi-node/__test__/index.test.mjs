@@ -272,7 +272,7 @@ void describe('standalone helpers', () => {
       r.error('not_found', 'Item not found: 42')
       r.hint('check ID')
     })
-    assert.strictEqual(card, 'error: not_found\nmessage: "Item not found: 42"\nexit_code: 1\nhelp[1]: check ID')
+    assert.strictEqual(card, 'error: not_found\nmessage: "Item not found: 42"\nhelp[1]: check ID')
   })
 
   void it('AgentResponse.error renders causes as their own key, apart from hints', () => {
@@ -282,7 +282,7 @@ void describe('standalone helpers', () => {
     })
     assert.strictEqual(
       card,
-      'error: external_failure\nmessage: walk failed\ncauses[2]: io error,"line one\\nline two"\nexit_code: 1\n' +
+      'error: external_failure\nmessage: walk failed\ncauses[2]: io error,"line one\\nline two"\n' +
         'help[1]: check permissions'
     )
     const plain = textOf((r) => r.error('not_found', 'm'))
@@ -613,7 +613,7 @@ void describe('render_toon validate() surfacing', () => {
       () => renderToon({ typeName: 'help', fields: ['x'], rows: [[{ type: 'str', strVal: 'v' }]] }),
       (err) =>
         err.message ===
-        'toon_validation_failed: type_name "help" is a reserved document key (totalCount, help, recovery, truncated, budget, sections, provenance, error, message, causes, exit_code)'
+        'toon_validation_failed: type_name "help" is a reserved document key (totalCount, help, recovery, truncated, budget, sections, provenance, error, message, causes)'
     )
   })
   void it('quotes a field name containing a structural character (TOON 4.4 §7.3)', () => {
@@ -1529,7 +1529,7 @@ void describe('outcomes compose into one AgentResponse', () => {
     const text = r.renderText()
     assert.strictEqual(
       text,
-      'error: timeout\nmessage: POST /charge timed out\ncauses[1]: socket closed\nexit_code: 1\n' +
+      'error: timeout\nmessage: POST /charge timed out\ncauses[1]: socket closed\n' +
         'help[1]: "the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent"' +
         '\nrecovery[1]{tool,params,reason}:\n  get_charge,"{}",null',
     )
@@ -1556,7 +1556,7 @@ void describe('outcomes compose into one AgentResponse', () => {
     r.pipeline('step', step)
     r.error('not_found', 'gone')
     const text = r.renderText()
-    assert.strictEqual(text, `error: not_found\nmessage: gone\ncauses[1]: "${failure}"\nexit_code: 1`)
+    assert.strictEqual(text, `error: not_found\nmessage: gone\ncauses[1]: "${failure}"`)
     const result = r.toCallToolResult({ structuredContent: true })
     assert.strictEqual(result.content[0].text, text)
     assert.strictEqual(result.isError, true)
@@ -1597,7 +1597,7 @@ void describe('outcomes compose into one AgentResponse', () => {
     r.error('conflict', 'duplicate key')
     assert.strictEqual(
       r.renderText(),
-      'error: conflict\nmessage: duplicate key\nexit_code: 1\n' +
+      'error: conflict\nmessage: duplicate key\n' +
         'operation: create_issue\nstatus: already_done\nsummary: created in previous run',
     )
     const result = r.toCallToolResult({ structuredContent: true })

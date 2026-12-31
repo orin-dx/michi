@@ -373,7 +373,7 @@ export declare class AgentResponse {
   /** The caller's instruction for getting a cut TOON cell in full; added to `help[]` when a cell was cut. Not called:
    * the `truncated[N]{row,field,removed}:` block still reports each cut. Tool-author text, never data. */
   truncationHint(hint: string): void;
-  /** Reports a classified error. It renders first (`error`, `message`, `causes[N]`, `exit_code: 1`) and is the JSON
+  /** Reports a classified error. It renders first (`error`, `message`, `causes[N]`) and is the JSON
    * object `error: {code, message, causes, retryable}` beside `hints` and `recovery`; `isError` is true everywhere.
    * `retryable` defaults to the code's. A second call replaces the first. */
   error(

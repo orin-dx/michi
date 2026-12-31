@@ -120,7 +120,6 @@ Until 1.0, any public item or rendered string can change in a minor release, and
 | `michi-pipeline`: `ExecutionError` variants, `StepObserver`, `DurableObserver`, `ExecOptions` defaults | Nothing runs pipelines yet |
 | `michi-pipeline` `serde` shape of `RunRecord` | Callers persist it, so any change is called out in the changeset and old records are reported, never misread |
 | `RecoveryHint` parameter storage | Fields are now private (`tool()`, `params()`, `get_reason()`) so keys stay unique by construction; the getter slice shape may still evolve before 1.0 |
-| The rendered `exit_code: 1` line in error blocks | Constant today; kept as the CLI-facing seam |
 
 **What we try to hold still** (an intention, not a promise until 1.0): the TOON structure of each block (entry names, key order, quoting per TOON 4.4), the `ErrorCode` labels, and the reserved list type names (`totalCount`, `help`, `recovery`, `truncated`).
 
