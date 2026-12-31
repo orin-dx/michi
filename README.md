@@ -7,7 +7,7 @@
 
 <p align="center">道</p>
 
-[![CI](https://github.com/orin-dx/michi/actions/workflows/ci.yml/badge.svg)](https://github.com/orin-dx/michi/actions/workflows/ci.yml) [![License: FSL-1.1-MIT](https://img.shields.io/badge/license-FSL--1.1--MIT-blue.svg)](https://github.com/orin-dx/michi/blob/main/LICENSE)
+[![CI](https://github.com/orin-dx/michi/actions/workflows/ci.yml/badge.svg)](https://github.com/orin-dx/michi/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/orin-dx/michi/blob/main/LICENSE)
 
 AXI response primitives for agent-ergonomic tools — TOON lists, key-value blocks, truncation, structured errors, status, and `help[]` hints.
 
@@ -201,4 +201,4 @@ just bench       # Run Divan performance benchmarks
 
 ## License
 
-`michi-core` and `michi-pipeline` are FSL-1.1-MIT (Functional Source License, converting to MIT two years after each release). You may use, copy, modify and distribute them, except for the Excluded Purpose in the [`LICENSE`](https://github.com/orin-dx/michi/blob/main/LICENSE): "providing the functionality of the Software to third parties as a competing commercial product or service". If you build a commercial product or service on michi and aren't sure whether that counts as competing, check with your counsel or ask us. `michi-graph` is MIT ([`crates/michi-graph/LICENSE`](https://github.com/orin-dx/michi/blob/main/crates/michi-graph/LICENSE)).
+Every michi package (`michi-core`, `michi-pipeline`, `michi-graph` and `@orin-dx/michi`) is MIT, from 0.13.0 on. See [`LICENSE`](https://github.com/orin-dx/michi/blob/main/LICENSE). Releases up to 0.12.x stay under the license they shipped with, FSL-1.1-MIT, which turns into MIT two years after each release.

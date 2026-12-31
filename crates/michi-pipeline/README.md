@@ -138,4 +138,4 @@ To make sure a step only runs once its start is saved, implement `DurableObserve
 
 ## License
 
-FSL-1.1-MIT. See [LICENSE](https://github.com/orin-dx/michi/blob/main/LICENSE).
+MIT. See [LICENSE](https://github.com/orin-dx/michi/blob/main/LICENSE).

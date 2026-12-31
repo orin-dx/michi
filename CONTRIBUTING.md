@@ -114,7 +114,7 @@ A crash is a bug, so it needs a regression test, not just a stored artifact:
 
 The first publish of a brand-new npm package can fail with Callisto error E157: npm accepted the upload but doesn't show the version yet. That's registry propagation lag. Wait a few minutes, then use "Re-run failed jobs" on the Release run. It adopts what already landed and publishes the rest. Don't regenerate the release intent.
 
-Each FSL-licensed published package carries a copy of the root `LICENSE` (`crates/michi-core/LICENSE`, `crates/michi-pipeline/LICENSE`, `packages/michi-node/LICENSE`, `packages/michi-node/npm/*/LICENSE`); `michi-graph` has its own MIT `LICENSE`. If the root license changes, copy it to each; `crates/michi-core/tests/license_copies.rs` fails until they match.
+Each published package carries a copy of the root MIT `LICENSE` (`crates/michi-core/LICENSE`, `crates/michi-pipeline/LICENSE`, `crates/michi-graph/LICENSE`, `packages/michi-node/LICENSE`, `packages/michi-node/npm/*/LICENSE`). If the root license changes, copy it to each; `crates/michi-core/tests/license_copies.rs` fails until they match.
 
 ## Commit Style
 

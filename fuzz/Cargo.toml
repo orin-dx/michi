@@ -3,7 +3,7 @@ name        = "michi-fuzz"
 version     = "0.0.0"
 edition     = "2021"
 publish     = false
-license     = "FSL-1.1-MIT"
+license     = "MIT"
 description = "cargo-fuzz targets for michi's no-panic, char-boundary, escaping and wire-input claims"
 
 [package.metadata]

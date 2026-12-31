@@ -105,6 +105,6 @@ Both closures of `ready` are `Fn(&K) -> bool`, so swapping them compiles and ret
 
 ## Licensing and release
 
-- `license = "MIT"` in the crate's own manifest and a crate `LICENSE`; the rest of the workspace stays FSL-1.1-MIT.
-- CI walks the normal and build dependencies of `michi-graph` with `cargo metadata` and fails on any license outside the permissive allowlist, so no FSL crate can enter its tree.
+- `license = "MIT"` in the crate's own manifest and a crate `LICENSE`. The whole workspace is MIT since 0.13.0 ([ADR 11](../adr/0011-mit-license.md)); the explicit field keeps this crate permissive whatever the workspace does.
+- CI walks the normal and build dependencies of `michi-graph` with `cargo metadata` and fails on any license outside the permissive allowlist, so no non-permissive crate can enter its tree. The same check now covers `michi-core` and `michi-pipeline`.
 - It releases with the rest of michi: one version for every michi package, in the Callisto fixed group `michi`, checked by CI's version-sync. Its first release is 0.5.0.

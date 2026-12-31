@@ -4,7 +4,7 @@
   "description": "AXI response primitives for agent-ergonomic tools",
   "main": "index.js",
   "types": "index.d.ts",
-  "license": "FSL-1.1-MIT",
+  "license": "MIT",
   "homepage": "https://orin-dx.com/tools/michi/",
   "bugs": {
     "url": "https://github.com/orin-dx/michi/issues"

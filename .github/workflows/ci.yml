@@ -181,8 +181,8 @@ jobs:
           persist-credentials: false
       - uses: orin-dx/actions/setup-rust@2521888266780dabc7f5fd4c32b02d6ab82849db # v1.1
       - run: python3 scripts/test_check_permissive_deps.py
-      # michi-graph is MIT inside an FSL workspace: no non-permissive crate may enter what it ships.
-      - run: cargo metadata --format-version 1 --all-features | python3 scripts/check-permissive-deps.py michi-graph
+      # Every published crate is MIT: no non-permissive crate may enter what they ship.
+      - run: cargo metadata --format-version 1 --all-features | python3 scripts/check-permissive-deps.py michi-graph michi-core michi-pipeline
 
   graph-no-std:
     name: michi-graph builds without std

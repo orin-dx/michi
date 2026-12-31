@@ -12,6 +12,7 @@ fn every_package_license_matches_the_root_license() {
     for copy in [
         "crates/michi-core/LICENSE",
         "crates/michi-pipeline/LICENSE",
+        "crates/michi-graph/LICENSE",
         "packages/michi-node/LICENSE",
         "packages/michi-node/npm/darwin-arm64/LICENSE",
         "packages/michi-node/npm/linux-x64-gnu/LICENSE",
