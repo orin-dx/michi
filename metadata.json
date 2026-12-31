@@ -1,0 +1,90 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6TMV8FRFSHQB5VB95YJKVJ",
+  "strategy": "manual-commit",
+  "branch": "feat/mcp-structured-opt-in",
+  "checkpoints_count": 3,
+  "files_touched": [
+    ".changeset/structured-content-opt-in.md",
+    "ARCHITECTURE.md",
+    "CONTRIBUTING.md",
+    "crates/michi-core/README.md",
+    "crates/michi-core/benches/response_render.rs",
+    "crates/michi-core/examples/agent_response.rs",
+    "crates/michi-core/src/error.rs",
+    "crates/michi-core/src/footprint/tests.rs",
+    "crates/michi-core/src/lib.rs",
+    "crates/michi-core/src/mcp.rs",
+    "crates/michi-core/src/napi/response.rs",
+    "crates/michi-core/src/napi/response/output_bound.rs",
+    "crates/michi-core/src/response.rs",
+    "crates/michi-core/tests/alloc_count.rs",
+    "crates/michi-core/tests/compose_outcomes.rs",
+    "crates/michi-core/tests/determinism.rs",
+    "crates/michi-core/tests/envelope.rs",
+    "crates/michi-core/tests/envelope_integrity.rs",
+    "crates/michi-core/tests/response_consistency.rs",
+    "crates/michi-core/tests/response_error_state.rs",
+    "crates/michi-core/tests/root_keys.rs",
+    "crates/michi-core/tests/scaling.rs",
+    "crates/michi-core/tests/sections.rs",
+    "crates/michi-core/tests/snapshot_tests.rs",
+    "crates/michi-core/tests/structured_content.rs",
+    "crates/michi-core/tests/toon_blocks.rs",
+    "crates/michi-core/tests/wire_schema.rs",
+    "crates/michi-pipeline/tests/compose.rs",
+    "docs/guides/features-and-upgrading.md",
+    "docs/guides/mcp-tools.md",
+    "docs/spec/01-overview-and-setup.md",
+    "docs/spec/03-rust-api.md",
+    "docs/spec/04-mcp-and-napi.md",
+    "docs/spec/05-scope-and-quality.md",
+    "docs/spec/06-decisions.md",
+    "docs/spec/07-wisp-and-monokl-envelope.md",
+    "fuzz/fuzz_targets/response_render.rs",
+    "packages/michi-node/README.md",
+    "packages/michi-node/__test__/index.test.mjs",
+    "packages/michi-node/__test__/mcp-conformance.test.mjs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 58,
+    "cache_creation_tokens": 48487,
+    "cache_read_tokens": 7903408,
+    "output_tokens": 23779,
+    "api_call_count": 29,
+    "subagent_tokens": {
+      "input_tokens": 4,
+      "cache_creation_tokens": 51816,
+      "cache_read_tokens": 44708,
+      "output_tokens": 1919,
+      "api_call_count": 2
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 401,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 370,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "3e1013820504855f684bf9aa13a73e525f22b12a"
+  ]
+}

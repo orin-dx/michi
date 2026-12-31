@@ -1,0 +1,18 @@
+{
+  "tool_use_id": "toolu_01GP9DBEAEmB6WtAjFJobgw5",
+  "agent_id": "aaacb440cfa3b3599",
+  "subagent_type": "courier:changeset-analyzer",
+  "task_description": "Write structuredContent changeset",
+  "files": [
+    ".changeset/structured-content-opt-in.md"
+  ],
+  "token_usage": {
+    "input_tokens": 4,
+    "cache_creation_tokens": 51816,
+    "cache_read_tokens": 44708,
+    "output_tokens": 1919,
+    "api_call_count": 2
+  },
+  "started_at": "2026-12-31T11:52:47.383296-08:00",
+  "completed_at": "2026-12-31T11:53:00.463444-08:00"
+}
