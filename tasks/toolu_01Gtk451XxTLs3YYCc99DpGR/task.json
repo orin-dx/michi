@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01Gtk451XxTLs3YYCc99DpGR",
+  "agent_id": "a398fe61d75d2a58d",
+  "subagent_type": "wisp:verifier",
+  "task_description": "Verify structuredContent opt-in",
+  "token_usage": {
+    "input_tokens": 72,
+    "cache_creation_tokens": 91149,
+    "cache_read_tokens": 3047740,
+    "output_tokens": 17927,
+    "api_call_count": 36
+  },
+  "started_at": "2026-12-31T11:54:58.041865-08:00",
+  "completed_at": "2026-12-31T12:00:57.178931-08:00"
+}

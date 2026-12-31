@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6V5KCN8JYBCCFTHJ5RR587",
+  "strategy": "manual-commit",
+  "branch": "feat/mcp-structured-opt-in",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "crates/michi-core/src/footprint.rs",
+    "crates/michi-core/src/response.rs",
+    "fuzz/fuzz_targets/response_render.rs",
+    "packages/michi-node/__test__/mcp-conformance.test.mjs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 22,
+    "cache_creation_tokens": 17129,
+    "cache_read_tokens": 3373269,
+    "output_tokens": 7932,
+    "api_call_count": 11,
+    "subagent_tokens": {
+      "input_tokens": 72,
+      "cache_creation_tokens": 91149,
+      "cache_read_tokens": 3047740,
+      "output_tokens": 17927,
+      "api_call_count": 36
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 416,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 385,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "588f95efa9d25a345b3322d8bb2b6fe7171a2c34"
+  ]
+}
