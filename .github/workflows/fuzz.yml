@@ -45,7 +45,7 @@ jobs:
       # else, so nightly is requested per command (`cargo +nightly`) instead of replacing the default.
       - name: Install nightly
         run: rustup toolchain install nightly --profile minimal --no-self-update
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2
         with:
           tool: cargo-fuzz,just
       # The corpus grows run over run: each run restores the latest one for its target and saves its own.
