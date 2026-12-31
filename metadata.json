@@ -1,0 +1,51 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6RNR48K08QDKZ0JX0E8NDC",
+  "strategy": "manual-commit",
+  "branch": "chore/contained-hardening",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "crates/michi-core/tests/ts_error_code_union.rs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 32,
+    "cache_creation_tokens": 17727,
+    "cache_read_tokens": 3524239,
+    "output_tokens": 8645,
+    "api_call_count": 16,
+    "subagent_tokens": {
+      "input_tokens": 30,
+      "cache_creation_tokens": 54266,
+      "cache_read_tokens": 881214,
+      "output_tokens": 8348,
+      "api_call_count": 15
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 387,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 356,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "5e98d4d0c80fb9584b3a01a84173d42aa3f76f74"
+  ]
+}

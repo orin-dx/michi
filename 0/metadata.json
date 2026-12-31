@@ -1,0 +1,285 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6RNR48K08QDKZ0JX0E8NDC",
+  "session_id": "84db4720-8fca-4eeb-9a5a-7154eaa237d5",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-31T19:19:36.864943Z",
+  "branch": "chore/contained-hardening",
+  "checkpoints_count": 2,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/michi-core/tests/ts_error_code_union.rs"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "aa54c2653f2d",
+  "previous_checkpoint_id": "01MB6QDQQDD1EBVZ129Q88PBRX",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 32,
+    "cache_creation_tokens": 17727,
+    "cache_read_tokens": 3524239,
+    "output_tokens": 8645,
+    "api_call_count": 16,
+    "subagent_tokens": {
+      "input_tokens": 30,
+      "cache_creation_tokens": 54266,
+      "cache_read_tokens": 881214,
+      "output_tokens": 8348,
+      "api_call_count": 15
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 1252,
+    "cache_creation_tokens": 2424220,
+    "cache_read_tokens": 139019085,
+    "output_tokens": 371798,
+    "api_call_count": 626,
+    "subagent_tokens": {
+      "input_tokens": 1076,
+      "cache_creation_tokens": 1449310,
+      "cache_read_tokens": 69410048,
+      "output_tokens": 271535,
+      "api_call_count": 497
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 387,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 356,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_019KcbuinDmURAYP2NvUAtuX",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp-packs:list"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6688,
+        "end": 6689,
+        "entry_ids": [
+          "954ce898-4f44-4e24-a60c-5c0e20bc1b2c"
+        ],
+        "tool_use_id": "toolu_019KcbuinDmURAYP2NvUAtuX"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_019KcbuinDmURAYP2NvUAtuX"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp-packs:list",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01YacTgwEZpagbYR2hsWqrvS",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp-packs:load"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6733,
+        "end": 6734,
+        "entry_ids": [
+          "9c60fd7d-1de4-4c6a-a364-596f0a8ce450"
+        ],
+        "tool_use_id": "toolu_01YacTgwEZpagbYR2hsWqrvS"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01YacTgwEZpagbYR2hsWqrvS"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp-packs:load",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01BorNBeugeePNqn46YoA9ea",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:build"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6815,
+        "end": 6816,
+        "entry_ids": [
+          "f6f110e2-52e0-4234-a546-8209b598544b"
+        ],
+        "tool_use_id": "toolu_01BorNBeugeePNqn46YoA9ea"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01BorNBeugeePNqn46YoA9ea"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:build",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01AQ98TqAzegHZbNyXqwvRGN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6827,
+        "end": 6828,
+        "entry_ids": [
+          "519e95d9-5bc1-40a8-9541-9dfa03ae20b3"
+        ],
+        "tool_use_id": "toolu_01AQ98TqAzegHZbNyXqwvRGN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01AQ98TqAzegHZbNyXqwvRGN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01JLL94AKsuM9uRPhJqfKLDi",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:changeset"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "051dc4002d13",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 8208,
+        "end": 8209,
+        "entry_ids": [
+          "c49b2562-fc3c-4a69-9a1b-526e47039628"
+        ],
+        "tool_use_id": "toolu_01JLL94AKsuM9uRPhJqfKLDi"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01JLL94AKsuM9uRPhJqfKLDi"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:changeset",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 61
+  },
+  "summary": {
+    "intent": "Pick up Gemini's interrupted michi work after a quota limit: finish Wave 1 PRs, run Wave 2 Tracks 6 and 7, address Entire findings, then later MIT relicense and a contained-hardening PR, and finally address an open finding on a trail.",
+    "outcome": "Wave 1 merged along with #161, #167 and #165 were fixed and conflict-free, Tracks 6 and 7 were pushed with PR creation left to the user, and hardening PR #176 was opened after verifier passed. The finding fix on the ts_error_code_union test was committed and main merged in, but CI results and the MIT relicense completion were not confirmed.",
+    "learnings": {
+      "repo": [
+        "Local cargo/rustc are pinned by mise shims to rustc 1.98.1 and ignore RUSTUP_TOOLCHAIN; put ~/.cargo/bin first on PATH with RUSTUP_TOOLCHAIN=1.101.0 to match CI, otherwise ui_fail/toon_ui_fail and rustdoc checks fail falsely.",
+        "CI uses oxfmt pinned ^0.83.0 while the local install was 0.60.0; install the pinned version via pnpm exec before checking markdown format.",
+        "`just check` must run outside the sandbox (cargo-deny needs ~/.cargo/advisory-dbs lock), and `just test` needs CI=true because pnpm aborts without a TTY.",
+        "Running checks rewrites fuzz/Cargo.lock (stale at michi 0.10.0); it must be reverted before committing and needs its own fix.",
+        "The `typos` check flags random-looking test fixtures (fake AWS key lookalikes, JWT samples); use plain strings.",
+        "ErrorCode::ALL is public and enables integration tests comparing hand-written TS unions to Rust labels; index.d.ts may not be tracked, so tests must work on clean checkouts.",
+        "scaling.rs timing tests (e.g. partial_success, redact_common_shapes, pipeline) are flaky under parallel load and pass on nextest retry.",
+        "Single human author, so the MIT relicense needs no other consent; ADR 3 is superseded by a new ADR 11."
+      ],
+      "code": [
+        {
+          "path": "crates/michi-core/src/response.rs",
+          "line": 538,
+          "end_line": 547,
+          "finding": "The section-name uniqueness check rejected valid status()/already_done() orderings; fixed with a Label enum so library-fixed KV labels are exempt and earlier auto-named sections are renamed."
+        },
+        {
+          "path": "crates/michi-core/src/redact.rs",
+          "finding": "jwt_len treated a trailing '.' as a fourth segment so a JWT ending a sentence went unredacted; fixed by trimming an empty fourth segment. JWT starts are limited to token boundaries to avoid quadratic scanning."
+        },
+        {
+          "path": "crates/michi-core/src/napi/response.rs",
+          "line": 530,
+          "finding": "The hint() conflict from #160 making Hint's field private; resolved by keeping the branch side and using into_inner()."
+        },
+        {
+          "path": "fuzz/fuzz_targets/redact.rs",
+          "finding": "The `_ => api_key` arm was unreachable because shape % 14 only yields 0-13; fixed while adding the new shapes."
+        }
+      ],
+      "workflow": [
+        "Antigravity conversation DBs are only readable from a copy under an absolute TMPDIR path, and the sandboxed and unsandboxed TMPDIR differ.",
+        "gh fails TLS inside the sandbox on macOS, so read-only gh calls need to run outside it.",
+        "Subagents cannot open PRs because the gh wrapper depends on an off-limits bot-token helper; hand the user the exact gh pr create command rather than working around it.",
+        "Mutant checks (break the fix, confirm tests fail, revert) were used to validate each new test; a mutant can silently fail to apply after cargo fmt reflows code.",
+        "A fresh-context verifier caught a real bug that the author's own tests and fuzz missed, so it is worth running for shared work."
+      ]
+    },
+    "friction": [
+      "Local toolchain mismatch gave two false check failures before the cause was found.",
+      "Commit signing and pre-commit hooks write outside the sandbox, forcing unsandboxed retries; auto mode blocked a --no-verify amend.",
+      "gh pr create hung for subagents, so Wave 2 PRs needed the user.",
+      "Moving main (#161, #175 merges) repeatedly forced merges into #167, #165 and later branches.",
+      "The stop hook required a 'Not verified' line while work was mid-flight.",
+      "monokl just ci exit code was misread because a wrapper echoed 0 instead of the real status."
+    ],
+    "open_items": [
+      "Finish the MIT relicense on chore/mit-license: remaining FSL references, ADR 11, 06-decisions entry, tightened check-graph-license, changeset, checks, trail and PR.",
+      "Confirm CI on PR #176, including the first run of the Alpine musl Node test step; it failed Test, Coverage and Entire Gates before the latest test fix and main merge.",
+      "Verify the committed fix for the ts_error_code_union finding is pushed and resolved on its trail.",
+      "Open the Track 6 and Track 7 draft PRs (user-run gh commands).",
+      "Deferred design calls: KvValue to toon::Value merge, to_pipeline() keeping step reasons, test binary consolidation, Intel macOS keep or drop, trusted publishing decision.",
+      "Fix fuzz/Cargo.lock being stale at 0.10.0.",
+      "Known redaction gaps: JWT followed directly by '.word', JWT after '.', '-' or '_', and PGP private key blocks.",
+      "Node tests never execute on musl or aarch64-apple-darwin binaries beyond the new Alpine step."
+    ]
+  }
+}

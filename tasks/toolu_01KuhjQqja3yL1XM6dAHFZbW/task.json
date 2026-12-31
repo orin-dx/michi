@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01KuhjQqja3yL1XM6dAHFZbW",
+  "agent_id": "aefbe0e501fc0ef9c",
+  "subagent_type": "wisp:verifier",
+  "task_description": "Verify round 2 of hardening",
+  "token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 54266,
+    "cache_read_tokens": 881214,
+    "output_tokens": 8348,
+    "api_call_count": 15
+  },
+  "started_at": "2026-12-31T10:57:47.342864-08:00",
+  "completed_at": "2026-12-31T11:01:22.116013-08:00"
+}
