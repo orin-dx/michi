@@ -216,7 +216,7 @@ If the call failed as a whole, attach a `DomainError` with `AgentResponse::error
 
 ## 5. `structured_content` and `outputSchema`
 
-`AgentResponse::render(OutputFormat::Json)` and `AgentResponse::to_call_tool_result()` emit the same camelCase JSON envelope:
+`AgentResponse::render(OutputFormat::Json)` and `AgentResponse::to_call_tool_result(StructuredContent::Include)` emit the same camelCase JSON envelope (with `Omit`, the result has no `structuredContent`; see [04](04-mcp-and-napi.md)):
 
 ```json
 {

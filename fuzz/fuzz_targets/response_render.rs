@@ -202,7 +202,7 @@ fuzz_target!(|input: Input| {
     let hints_only = r.render_hints_only();
     let assistant = r.render_for(Audience::Assistant);
     let _user = r.render_for(Audience::User);
-    let tool = r.to_call_tool_result();
+    let tool = r.to_call_tool_result(michi_core::StructuredContent::Include);
 
     assert!(!text.contains('\r'), "raw CR in text render: {text:?}");
     assert!(!hints_only.contains('\r'), "raw CR in hints render: {hints_only:?}");

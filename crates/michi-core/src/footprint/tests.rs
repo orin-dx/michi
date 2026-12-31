@@ -22,7 +22,7 @@ fn assert_response_within_footprint(r: &AgentResponse, label: &str) {
     let hints_only = r.render_hints_only();
     let assistant = r.render_for(Audience::Assistant);
     let user = r.render_for(Audience::User);
-    let tool = r.to_call_tool_result();
+    let tool = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
     let tool_json = tool.structured_content.as_ref().map_or(0, |j| j.as_str().len());
     let tool_content: usize = tool.content.iter().map(|c| c.text.len()).sum();
     let tool_total = tool_content + tool_json;

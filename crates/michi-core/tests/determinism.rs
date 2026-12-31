@@ -48,7 +48,10 @@ fn every_block() -> AgentResponse {
 fn surfaces(r: &AgentResponse) -> Vec<String> {
     let text = [r.render(OutputFormat::Text), r.render(OutputFormat::Json), r.render_for(Audience::User)];
     #[cfg(feature = "serde")]
-    let mcp = Some(serde_json::to_string(&r.to_call_tool_result()).expect("CallToolResult serializes"));
+    let mcp = Some(
+        serde_json::to_string(&r.to_call_tool_result(michi_core::StructuredContent::Include))
+            .expect("CallToolResult serializes"),
+    );
     #[cfg(not(feature = "serde"))]
     let mcp = None;
     text.into_iter().chain(mcp).collect()

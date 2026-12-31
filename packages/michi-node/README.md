@@ -89,7 +89,7 @@ Setters mutate the builder in place and return `void` rather than `this`, so cal
 | `.humanContent` | `(text: string) => void` — attach a `user`-audience companion block for `toCallToolResult()` |
 | `.hasHumanContent` | `() => boolean` — whether `.humanContent()` was set |
 | `.renderFor` | `(audience: string) => string` — valid values are `"assistant"` or `"user"` (throws for any other string); `"user"` returns the `humanContent` block if set, otherwise the assistant rendering |
-| `.toCallToolResult` | `() => CallToolResult` — the MCP `tools/call` response shape: `{content, isError, structuredContent}`, with each content block's `annotations.audience` set correctly |
+| `.toCallToolResult` | `(options?: { structuredContent?: boolean }) => CallToolResult` — the MCP `tools/call` response shape: `{content, isError}`, with each content block's `annotations.audience` set correctly. `{ structuredContent: true }` adds the parsed JSON companion; set it only for a tool that declares an `outputSchema`, because some clients (Claude Code) show the model only `structuredContent` when it is present |
 
 Full type definitions ship in `index.d.ts`. See the [MCP tools guide](https://github.com/orin-dx/michi/blob/main/docs/guides/mcp-tools.md) for an end-to-end `@modelcontextprotocol/sdk` example, or the [main repo](https://github.com/orin-dx/michi) for the complete TOON grammar and Rust API (this package always carries the same version as `michi-core`).
 

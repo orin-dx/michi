@@ -30,7 +30,7 @@
 | NAPI wrapper | Cross-language bridge — TypeScript authors never write Rust |
 | Formal TOON grammar | A canonical spec enabling interoperability and testability |
 | `render_hints_only()` | Just a response's `help[N]` block, to append to a body rendered elsewhere |
-| `mcp::CallToolResult` + `AgentResponse::to_call_tool_result()` | Assembles a wire-conformant MCP `tools/call` response from an already-built `AgentResponse` |
+| `mcp::CallToolResult` + `AgentResponse::to_call_tool_result` | Assembles a wire-conformant MCP `tools/call` response from an already-built `AgentResponse` |
 | `AgentResponse::render_for()` + `has_human_content()` | Dual agent/human output selection for any consumer, not just MCP — no prior shared primitive covered CLI output mode selection |
 
 ### Stays in your application code

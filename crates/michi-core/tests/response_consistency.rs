@@ -35,7 +35,7 @@ fn assert_same_on_every_surface(r: &AgentResponse) -> (String, serde_json::Value
     decode(&text).unwrap_or_else(|e| panic!("invalid TOON ({e}): {text}"));
     assert_eq!(r.render_for(Audience::Assistant), text);
     assert_eq!(r.render_for(Audience::User), text);
-    let result = r.to_call_tool_result();
+    let result = r.to_call_tool_result(michi_core::StructuredContent::Include);
     assert_eq!(result.content[0].text, text);
     let v = json(r);
     let structured: serde_json::Value =

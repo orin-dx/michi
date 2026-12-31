@@ -85,7 +85,7 @@ fn snapshot_call_tool_result_kv() {
             KvItem::new("state", KvValue::Text("open".into())),
         ])
         .human_content("Issue abc-123 is currently open.");
-    let result = r.to_call_tool_result();
+    let result = r.to_call_tool_result(michi_core::StructuredContent::Include);
     insta::assert_debug_snapshot!(result);
 }
 

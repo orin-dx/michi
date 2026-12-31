@@ -94,7 +94,7 @@ const assertConforms = (result, label) => {
 const check = (label, setup) => {
   const r = new AgentResponse('thing')
   setup(r)
-  const result = r.toCallToolResult()
+  const result = r.toCallToolResult({ structuredContent: true })
   assertConforms(result, label)
   return result
 }
@@ -333,8 +333,8 @@ void describe(`MCP CallToolResult conformance (SDK protocol ${LATEST_PROTOCOL_VE
     const r = new AgentResponse('thing')
     r.items(rows(['a']), ['v'])
     r.humanContent('h')
-    const first = r.toCallToolResult()
-    const second = r.toCallToolResult()
+    const first = r.toCallToolResult({ structuredContent: true })
+    const second = r.toCallToolResult({ structuredContent: true })
     assert.deepEqual(first, second)
     assertConforms(second, 'second conversion')
   })
@@ -383,7 +383,7 @@ void describe('fuzzed strings through toCallToolResult', () => {
         if (rand() < 0.3) r.truncationHint(randomString(rand))
         if (rand() < 0.3) r.error('external_failure', 'boom')
         if (human !== undefined) r.humanContent(human)
-        result = r.toCallToolResult()
+        result = r.toCallToolResult({ structuredContent: true })
       } catch (err) {
         assert.match(String(err?.message), DOCUMENTED, `undocumented error, ${label}`)
         rejected++
@@ -407,7 +407,7 @@ void describe('fuzzed strings through toCallToolResult', () => {
         const r = new AgentResponse('t')
         r.kvItems([{ key, value: s(value) }])
         r.hint(randomString(rand))
-        result = r.toCallToolResult()
+        result = r.toCallToolResult({ structuredContent: true })
       } catch (err) {
         assert.match(String(err?.message), DOCUMENTED, `undocumented error, ${label}`)
         continue

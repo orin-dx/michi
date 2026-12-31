@@ -871,11 +871,19 @@ impl AgentResponse {
         self.human_content.as_deref()
     }
 
-    /// Build the MCP `CallToolResult` for this response.
+    /// Build the MCP `CallToolResult` for this response: the TOON text for the assistant, the human content (when set)
+    /// for the user, and `structuredContent` only when `structured` is [`StructuredContent::Include`].
+    ///
+    /// [`StructuredContent::Include`]: crate::mcp::StructuredContent::Include
     #[must_use]
-    pub fn to_call_tool_result(&self) -> crate::mcp::CallToolResult {
+    pub fn to_call_tool_result(&self, structured: crate::mcp::StructuredContent) -> crate::mcp::CallToolResult {
         let body = self.body();
-        let structured_content = self.json_from_body(&body);
+        let structured_content = match structured {
+            crate::mcp::StructuredContent::Include => {
+                Some(crate::mcp::JsonObject::from_trusted(self.json_from_body(&body)))
+            }
+            crate::mcp::StructuredContent::Omit => None,
+        };
         let is_error = body.is_error;
         let mut content = vec![crate::mcp::ContentBlock {
             text: self.finish_text(body.text, &body.extra),
@@ -887,11 +895,7 @@ impl AgentResponse {
                 audience: vec![crate::audience::Audience::User],
             });
         }
-        crate::mcp::CallToolResult::new(
-            content,
-            is_error,
-            Some(crate::mcp::JsonObject::from_trusted(structured_content)),
-        )
+        crate::mcp::CallToolResult::new(content, is_error, structured_content)
     }
 
     fn render_json(&self) -> String {
@@ -1307,7 +1311,11 @@ mod tests {
         for r in [bad, collision] {
             let json = r.render(OutputFormat::Json);
             assert!(!json.contains("\"sections\":"), "failed response must omit sections in JSON: {json}");
-            let sc = r.to_call_tool_result().structured_content.expect("set").into_string();
+            let sc = r
+                .to_call_tool_result(crate::mcp::StructuredContent::Include)
+                .structured_content
+                .expect("set")
+                .into_string();
             assert!(!sc.contains("\"sections\":"), "failed response must omit sections in structuredContent: {sc}");
         }
     }
@@ -1385,7 +1393,7 @@ mod tests {
             let text = r.render(OutputFormat::Text);
             assert_eq!(text, format!("error: toon_validation_failed\nmessage: {message}\nexit_code: 1"));
             assert!(r.render(OutputFormat::Json).contains("\"isError\":true"), "{message}");
-            let result = r.to_call_tool_result();
+            let result = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
             assert!(result.is_error, "{message}");
             assert_eq!(result.content[0].text, text);
             assert!(
@@ -1412,7 +1420,7 @@ mod tests {
                 .error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone")),
         ];
         for r in cases {
-            assert_eq!(r.is_error(), r.to_call_tool_result().is_error, "{r:?}");
+            assert_eq!(r.is_error(), r.to_call_tool_result(crate::mcp::StructuredContent::Include).is_error, "{r:?}");
         }
     }
 
@@ -1538,7 +1546,10 @@ mod tests {
             want.sort_unstable();
             for json in [
                 r.render(OutputFormat::Json),
-                r.to_call_tool_result().structured_content.map(String::from).unwrap_or_default(),
+                r.to_call_tool_result(crate::mcp::StructuredContent::Include)
+                    .structured_content
+                    .map(String::from)
+                    .unwrap_or_default(),
             ] {
                 let parsed: serde_json::Value = serde_json::from_str(&json).expect("valid JSON");
                 let obj = parsed.as_object().expect("top-level object");
@@ -1683,7 +1694,7 @@ mod tests {
         let r = AgentResponse::new("items")
             .items(vec![vec![Value::from("ok")]], &["name"])
             .error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone"));
-        let result = r.to_call_tool_result();
+        let result = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert!(result.is_error);
         assert!(!result.content.is_empty(), "content must not be empty");
         assert!(
@@ -1697,7 +1708,7 @@ mod tests {
     #[test]
     fn call_tool_result_has_exactly_one_assistant_block_matching_render_text() {
         let r = AgentResponse::new("items").items(vec![vec![Value::from("ok")]], &["name"]);
-        let result = r.to_call_tool_result();
+        let result = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert_eq!(result.content.len(), 1);
         assert_eq!(result.content[0].audience, vec![crate::audience::Audience::Assistant]);
         assert_eq!(result.content[0].text, r.render(OutputFormat::Text));
@@ -1708,7 +1719,7 @@ mod tests {
     #[test]
     fn call_tool_result_adds_user_block_when_human_content_set() {
         let r = AgentResponse::new("items").human_content("For humans");
-        let result = r.to_call_tool_result();
+        let result = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert_eq!(result.content.len(), 2);
         assert_eq!(result.content[1].audience, vec![crate::audience::Audience::User]);
         assert_eq!(result.content[1].text, "For humans");
@@ -1719,7 +1730,7 @@ mod tests {
     #[test]
     fn call_tool_result_has_no_user_block_without_human_content() {
         let r = AgentResponse::new("items").items(vec![vec![Value::from("x")]], &["name"]);
-        let result = r.to_call_tool_result();
+        let result = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert_eq!(result.content.len(), 1);
         assert!(!result.content.iter().any(|c| c.audience == vec![crate::audience::Audience::User]));
     }
@@ -1729,12 +1740,12 @@ mod tests {
     #[test]
     fn call_tool_result_structured_content_and_is_error_match_exactly() {
         let r = AgentResponse::new("items").items(vec![vec![Value::from("ok")]], &["name"]);
-        let result = r.to_call_tool_result();
+        let result = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert_eq!(result.structured_content.map(String::from).unwrap_or_default(), r.render(OutputFormat::Json));
         assert!(!result.is_error);
 
         let err = r.error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone"));
-        let err_result = err.to_call_tool_result();
+        let err_result = err.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert_eq!(err_result.structured_content.map(String::from).unwrap_or_default(), err.render(OutputFormat::Json));
         assert!(err_result.is_error);
     }

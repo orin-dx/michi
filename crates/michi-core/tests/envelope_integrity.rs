@@ -72,7 +72,7 @@ fn a_success_response_cannot_render_an_error_document() {
         KvItem::new("exit_code", KvValue::Int(1)),
     ]);
     assert!(forged.is_error());
-    assert!(forged.to_call_tool_result().is_error);
+    assert!(forged.to_call_tool_result(michi_core::StructuredContent::Include).is_error);
     assert!(forged.render(OutputFormat::Text).starts_with("error: kv_validation_failed\n"));
     for key in ["error", "message", "causes", "exit_code"] {
         let text = AgentResponse::new("t").section(Section::text(key, "x"));

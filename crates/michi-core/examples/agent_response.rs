@@ -22,7 +22,7 @@ fn main() {
     println!("{}", response.render(OutputFormat::Text));
 
     println!("=== MCP CallToolResult ===");
-    let mcp_result = response.to_call_tool_result();
+    let mcp_result = response.to_call_tool_result(michi_core::StructuredContent::Include);
     println!("Is error: {}", mcp_result.is_error);
     println!("Content blocks count: {}", mcp_result.content.len());
     for block in &mcp_result.content {

@@ -64,7 +64,7 @@ fn rendering_a_response_does_not_copy_its_rows() {
 
     let (both, _) = allocations(|| {
         let _ = response.is_error();
-        response.to_call_tool_result()
+        response.to_call_tool_result(michi_core::StructuredContent::Include)
     });
     assert!(
         both <= 2 * baseline + 2 * slack,

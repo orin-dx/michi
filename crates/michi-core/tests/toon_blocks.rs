@@ -398,7 +398,7 @@ fn agent_response_kv_duplicate_or_reserved_key_is_a_validation_error() {
         "error: kv_validation_failed\nmessage: \"key \\\"recovery\\\" is a reserved document key (totalCount, help, \
          recovery, truncated, budget, sections, provenance, error, message, causes, exit_code)\"\nexit_code: 1\nhelp[1]: h"
     );
-    assert!(reserved.to_call_tool_result().is_error);
+    assert!(reserved.to_call_tool_result(michi_core::StructuredContent::Include).is_error);
     conformant(&out);
 }
 

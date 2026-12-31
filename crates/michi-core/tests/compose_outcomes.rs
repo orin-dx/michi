@@ -93,7 +93,7 @@ fn the_spec_07_batch_is_one_json_object_with_the_ops_as_a_section() {
     assert_eq!(ops["rows"][2], serde_json::json!([2, "refs", "failed", "symbol not found: RetryPolicy"]));
     assert_eq!(ops["rows"][0], serde_json::json!([0, "symbols", "completed", null]));
     assert_eq!(v["recovery"], serde_json::json!([{"tool": "search", "params": {"query": "RetryPolicy"}}]));
-    let result = r.to_call_tool_result();
+    let result = r.to_call_tool_result(michi_core::StructuredContent::Include);
     assert_eq!(result.content[0].text, r.render(OutputFormat::Text));
     let structured: serde_json::Value =
         serde_json::from_str(result.structured_content.as_ref().map(michi_core::JsonObject::as_str).unwrap_or(""))
@@ -139,7 +139,7 @@ fn a_domain_error_composes_with_sections_into_one_document() {
         })
     );
     assert_eq!(v["isError"], true);
-    assert!(r.to_call_tool_result().is_error);
+    assert!(r.to_call_tool_result(michi_core::StructuredContent::Include).is_error);
 }
 
 #[test]
@@ -149,7 +149,10 @@ fn a_domain_error_renders_the_same_alone_and_in_a_response() {
         for format in [OutputFormat::Text, OutputFormat::Json] {
             assert_eq!(e.render(format), alone.render(format), "{format:?}");
         }
-        assert_eq!(e.to_call_tool_result(), alone.to_call_tool_result());
+        assert_eq!(
+            e.to_call_tool_result(michi_core::StructuredContent::Include),
+            alone.to_call_tool_result(michi_core::StructuredContent::Include)
+        );
     }
 }
 
@@ -469,7 +472,7 @@ proptest! {
             Err(e) => return Err(TestCaseError::fail(format!("invalid JSON: {e}"))),
         };
         prop_assert_eq!(v["isError"].as_bool(), Some(r.is_error()));
-        prop_assert_eq!(r.is_error(), r.to_call_tool_result().is_error);
+        prop_assert_eq!(r.is_error(), r.to_call_tool_result(michi_core::StructuredContent::Include).is_error);
         // One error shape: the caller's error, or else a validation failure, is the `error` object; nothing else sets
         // `isError` here.
         prop_assert_eq!(v.get("error").is_some(), r.is_error());
@@ -486,7 +489,7 @@ proptest! {
             let own: Vec<&str> = e.causes().iter().map(String::as_str).collect();
             prop_assert!(causes.starts_with(&own) && causes.len() <= own.len() + 1, "{:?}", causes);
         }
-        let result = r.to_call_tool_result();
+        let result = r.to_call_tool_result(michi_core::StructuredContent::Include);
         prop_assert_eq!(result.content[0].text.as_str(), text.as_str());
         prop_assert_eq!(v["body"].as_str().map(|b| text.starts_with(b)), Some(true));
         // One `help`, one `recovery`, one `error`: TOON forbids a repeated root key, and the decoder checks it.

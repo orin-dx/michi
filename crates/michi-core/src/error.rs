@@ -473,12 +473,14 @@ impl DomainError {
     /// Build an MCP [`CallToolResult`](crate::mcp::CallToolResult) representing this error: the result of
     /// `AgentResponse::empty().error(self)`.
     ///
-    /// Sets `is_error: true`. Text content is `render(OutputFormat::Text)`; `structured_content` is
-    /// `render(OutputFormat::Json)`. To report the error next to data (a batch where some operations answered), add
+    /// Sets `is_error: true`. Text content is `render(OutputFormat::Text)`; with [`StructuredContent::Include`],
+    /// `structured_content` is `render(OutputFormat::Json)`. To report the error next to data (a batch where some operations answered), add
     /// it to that response with [`AgentResponse::error`](crate::AgentResponse::error) instead.
+    ///
+    /// [`StructuredContent::Include`]: crate::mcp::StructuredContent::Include
     #[must_use]
-    pub fn to_call_tool_result(&self) -> crate::mcp::CallToolResult {
-        self.response().to_call_tool_result()
+    pub fn to_call_tool_result(&self, structured: crate::mcp::StructuredContent) -> crate::mcp::CallToolResult {
+        self.response().to_call_tool_result(structured)
     }
 }
 
@@ -688,7 +690,7 @@ mod tests {
     #[test]
     fn domain_error_to_call_tool_result_is_error() {
         let err = DomainError::new(ErrorCode::Unavailable, "down");
-        let result = err.to_call_tool_result();
+        let result = err.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert!(result.is_error);
         assert!(!result.content.is_empty());
     }
@@ -1206,7 +1208,7 @@ mod tests {
     #[test]
     fn to_call_tool_result_matches_render_outputs_exactly() {
         let err = DomainError::new(ErrorCode::Unavailable, "down").hint("h");
-        let result = err.to_call_tool_result();
+        let result = err.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert!(result.is_error);
         assert_eq!(result.content.len(), 1);
         assert_eq!(result.content[0].text, err.render(OutputFormat::Text));

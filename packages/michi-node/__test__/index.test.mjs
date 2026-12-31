@@ -100,7 +100,7 @@ void describe('an empty AgentResponse', () => {
     for (const name of ['totalCount', 'help', 'recovery']) {
       const r = new AgentResponse(name)
       assert.ok(r.renderText().startsWith('error: toon_validation_failed\n'), name)
-      assert.strictEqual(r.toCallToolResult().isError, true)
+      assert.strictEqual(r.toCallToolResult({ structuredContent: true }).isError, true)
     }
   })
 })
@@ -459,7 +459,7 @@ void describe('AgentResponse', () => {
       build(r)
       assert.ok(!r.renderText().startsWith('error:'), `${label}: ${r.renderText()}`)
       assert.strictEqual(JSON.parse(r.renderJson()).isError, false, label)
-      assert.strictEqual(r.toCallToolResult().isError, false, label)
+      assert.strictEqual(r.toCallToolResult({ structuredContent: true }).isError, false, label)
     }
     const r = new AgentResponse('status')
     r.kvItems(kv)
@@ -493,10 +493,22 @@ void describe('AgentResponse', () => {
 })
 
 void describe('toCallToolResult', () => {
+  void it('omits structuredContent unless asked, so clients that prefer it still read the TOON text', () => {
+    const r = new AgentResponse('issue')
+    r.kvItems([{ key: 'id', value: { type: 'int', intVal: 1 } }])
+    for (const result of [r.toCallToolResult(), r.toCallToolResult({}), r.toCallToolResult({ structuredContent: false })]) {
+      assert.strictEqual('structuredContent' in result && result.structuredContent !== undefined, false)
+      assert.strictEqual(result.content[0].text, r.renderText())
+    }
+    const withJson = r.toCallToolResult({ structuredContent: true })
+    assert.deepStrictEqual(withJson.structuredContent, JSON.parse(r.renderJson()))
+    assert.deepStrictEqual(withJson.content, r.toCallToolResult().content)
+  })
+
   void it('returns MCP-conformant content blocks with type/annotations.audience', () => {
     const r = new AgentResponse('issue')
     r.kvItems([{ key: 'id', value: { type: 'int', intVal: 1 } }])
-    const result = r.toCallToolResult()
+    const result = r.toCallToolResult({ structuredContent: true })
     assert.strictEqual(result.content.length, 1)
     assert.strictEqual(result.content[0].type, 'text')
     assert.deepStrictEqual(result.content[0].annotations.audience, ['assistant'])
@@ -510,7 +522,7 @@ void describe('toCallToolResult', () => {
     r.kvItems([])
     r.error('external_failure', 'boom')
     r.humanContent('friendly summary')
-    const result = r.toCallToolResult()
+    const result = r.toCallToolResult({ structuredContent: true })
     assert.strictEqual(result.isError, true)
     assert.strictEqual(result.structuredContent.isError, true)
     assert.strictEqual(result.content.length, 2)
@@ -521,7 +533,7 @@ void describe('toCallToolResult', () => {
   void it('marks invalid TOON rows as an error on every surface', () => {
     const r = new AgentResponse('issues')
     r.items([[{ type: 'int', intVal: 1 }]], ['id', 'state'])
-    const result = r.toCallToolResult()
+    const result = r.toCallToolResult({ structuredContent: true })
     assert.ok(result.content[0].text.startsWith('error: toon_validation_failed\n'), `got: ${result.content[0].text}`)
     assert.strictEqual(result.isError, true)
     assert.strictEqual(result.structuredContent.isError, true)
@@ -1116,7 +1128,7 @@ void describe('input limits bound the work (capacity limits)', () => {
     const r = new AgentResponse('t')
     r.items([[{ type: 'str', strVal: 'x' }]], ['a'])
     r.truncationHint(hint)
-    const result = r.toCallToolResult()
+    const result = r.toCallToolResult({ structuredContent: true })
     assert.ok(result.content[0].text.startsWith('error: toon_validation_failed\n'), result.content[0].text)
     assert.strictEqual(result.isError, true)
     assert.strictEqual(result.structuredContent.isError, true)
@@ -1417,7 +1429,7 @@ void describe('output size at the render cap', () => {
     small.kvItems([{ key: 'k0', value: { type: 'str', strVal: '\u0001'.repeat(1024) } }])
     assert.ok(small.renderText().length <= MAX_RENDER)
     assert.ok(small.renderJson().length <= MAX_RENDER)
-    assert.deepStrictEqual(Object.keys(small.toCallToolResult().structuredContent), [
+    assert.deepStrictEqual(Object.keys(small.toCallToolResult({ structuredContent: true }).structuredContent), [
       'body',
       'sections',
       'hints',
@@ -1456,7 +1468,7 @@ void describe('output size at the render cap', () => {
     const ok = new AgentResponse('t')
     ok.items(cut(10), [longName])
     assert.ok(ok.renderText().includes('truncated[10]{row,field,removed}:'))
-    assert.strictEqual(ok.toCallToolResult().isError, false)
+    assert.strictEqual(ok.toCallToolResult({ structuredContent: true }).isError, false)
 
     const over = new AgentResponse('t')
     assert.throws(
@@ -1521,7 +1533,7 @@ void describe('outcomes compose into one AgentResponse', () => {
         'help[1]: "the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent"' +
         '\nrecovery[1]{tool,params,reason}:\n  get_charge,"{}",null',
     )
-    const result = r.toCallToolResult()
+    const result = r.toCallToolResult({ structuredContent: true })
     assert.strictEqual(result.isError, true)
     assert.deepStrictEqual(result.structuredContent.error, {
       code: 'timeout',
@@ -1545,7 +1557,7 @@ void describe('outcomes compose into one AgentResponse', () => {
     r.error('not_found', 'gone')
     const text = r.renderText()
     assert.strictEqual(text, `error: not_found\nmessage: gone\ncauses[1]: "${failure}"\nexit_code: 1`)
-    const result = r.toCallToolResult()
+    const result = r.toCallToolResult({ structuredContent: true })
     assert.strictEqual(result.content[0].text, text)
     assert.strictEqual(result.isError, true)
     const want = { code: 'not_found', message: 'gone', causes: [failure], retryable: false }
@@ -1588,7 +1600,7 @@ void describe('outcomes compose into one AgentResponse', () => {
       'error: conflict\nmessage: duplicate key\nexit_code: 1\n' +
         'operation: create_issue\nstatus: already_done\nsummary: created in previous run',
     )
-    const result = r.toCallToolResult()
+    const result = r.toCallToolResult({ structuredContent: true })
     assert.strictEqual(result.isError, true)
     assert.strictEqual(result.structuredContent.error.code, 'conflict')
     assert.strictEqual(result.structuredContent.sections.length, 1)

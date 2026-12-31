@@ -37,7 +37,7 @@ async fn a_failed_run_and_its_error_render_as_one_document() {
     assert!(json["error"]["message"].as_str().is_some_and(|m| m.contains("upload")), "{json}");
     assert_eq!(json["sections"][0]["name"], "step");
     assert_eq!(json["sections"][0]["rows"].as_array().map(Vec::len), Some(3));
-    assert!(r.to_call_tool_result().is_error);
+    assert!(r.to_call_tool_result(michi_core::StructuredContent::Include).is_error);
     // The record's own render is the same table, written by the same writer.
     assert!(text.contains(&record.render()), "{text}");
 }
