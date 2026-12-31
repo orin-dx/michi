@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB6W6E9ERNNTWWK0QCTNJFAD",
+  "strategy": "manual-commit",
+  "branch": "feat/drop-exit-code",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "crates/michi-core/tests/toon_blocks.rs",
+    "docs/spec/02-toon-format.md",
+    "docs/spec/05-scope-and-quality.md",
+    "docs/spec/06-decisions.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 18,
+    "cache_creation_tokens": 100393,
+    "cache_read_tokens": 2911824,
+    "output_tokens": 5094,
+    "api_call_count": 9,
+    "subagent_tokens": {
+      "input_tokens": 66,
+      "cache_creation_tokens": 102256,
+      "cache_read_tokens": 2836898,
+      "output_tokens": 21804,
+      "api_call_count": 33
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 442,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 411,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "7554a4db7ef38058aa73b297c9312656af2a9d4f"
+  ]
+}

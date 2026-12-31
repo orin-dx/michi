@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01Pyf86aB2j9yo6wCPt69aN7",
+  "agent_id": "ae05605d2abe76d62",
+  "subagent_type": "wisp:verifier",
+  "task_description": "Verify exit_code removal",
+  "token_usage": {
+    "input_tokens": 66,
+    "cache_creation_tokens": 102256,
+    "cache_read_tokens": 2836898,
+    "output_tokens": 21804,
+    "api_call_count": 33
+  },
+  "started_at": "2026-12-31T12:13:08.09523-08:00",
+  "completed_at": "2026-12-31T12:20:18.113713-08:00"
+}
