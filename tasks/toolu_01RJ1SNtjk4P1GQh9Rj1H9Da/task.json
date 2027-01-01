@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01RJ1SNtjk4P1GQh9Rj1H9Da",
+  "agent_id": "a4e5926c0b8e58902",
+  "subagent_type": "wisp:verifier",
+  "task_description": "Verify redaction boundary fix",
+  "token_usage": {
+    "input_tokens": 50,
+    "cache_creation_tokens": 94591,
+    "cache_read_tokens": 2111761,
+    "output_tokens": 30250,
+    "api_call_count": 25
+  },
+  "started_at": "2027-01-01T12:48:04.809691-08:00",
+  "completed_at": "2027-01-01T12:53:45.10865-08:00"
+}

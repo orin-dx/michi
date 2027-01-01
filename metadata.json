@@ -1,0 +1,53 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB9GKBTA2N01HD741RZTGGGN",
+  "strategy": "manual-commit",
+  "branch": "fix/redact-boundaries",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "crates/michi-core/src/redact.rs",
+    "crates/michi-core/tests/redact_shapes.rs",
+    "crates/michi-core/tests/scaling.rs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 32836,
+    "cache_read_tokens": 5081566,
+    "output_tokens": 13599,
+    "api_call_count": 15,
+    "subagent_tokens": {
+      "input_tokens": 82,
+      "cache_creation_tokens": 116832,
+      "cache_read_tokens": 3802568,
+      "output_tokens": 49112,
+      "api_call_count": 41
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 714,
+    "layers": {
+      "betterleaks": 59,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 666,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "666d7ce62270718162cad94edb2bc9a3238256dd"
+  ]
+}

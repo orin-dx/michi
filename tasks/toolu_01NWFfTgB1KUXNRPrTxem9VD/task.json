@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01NWFfTgB1KUXNRPrTxem9VD",
+  "agent_id": "ab101e30b89fcab69",
+  "subagent_type": "general-purpose",
+  "task_description": "Fix redaction boundary gaps",
+  "token_usage": {
+    "input_tokens": 56,
+    "cache_creation_tokens": 99201,
+    "cache_read_tokens": 2378754,
+    "output_tokens": 40050,
+    "api_call_count": 28
+  },
+  "started_at": "2027-01-01T12:36:05.643747-08:00",
+  "completed_at": "2027-01-01T12:45:24.839136-08:00"
+}
