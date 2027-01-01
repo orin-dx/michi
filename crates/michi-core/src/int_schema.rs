@@ -26,3 +26,18 @@ pub(crate) fn u64(_: &mut SchemaGenerator) -> Schema {
 pub(crate) fn u8(_: &mut SchemaGenerator) -> Schema {
     json_schema!({ "type": "integer", "format": "uint8", "minimum": 0, "maximum": 255 })
 }
+
+/// A `std::time::Duration` in serde's form, `{"secs": u64, "nanos": u32}`, with both fields required and no others.
+/// `nanos` is bounded to `[0, 10^9)`, the form serde writes. serde also reads a larger `nanos` and carries it into
+/// `secs` (failing on overflow), so the schema is narrower than the deserializer there, never wider.
+pub(crate) fn duration(generator: &mut SchemaGenerator) -> Schema {
+    json_schema!({
+        "type": "object",
+        "properties": {
+            "secs": u64(generator),
+            "nanos": { "type": "integer", "format": "uint32", "minimum": 0, "maximum": 999_999_999 }
+        },
+        "required": ["secs", "nanos"],
+        "additionalProperties": false
+    })
+}

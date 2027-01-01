@@ -170,11 +170,7 @@ fn type_admits(schema: &serde_json::Value, value: &serde_json::Value) -> bool {
     })
 }
 
-/// Integers past i64 with no exact float form: rounding them would change their digits.
-const LOSSY_INTEGERS: [&str; 2] = ["9223372036854775809", "18446744073709551615"];
-
-/// The `params` value schema and the deserializer accept the same values at every numeric boundary, except
-/// [`LOSSY_INTEGERS`].
+/// The `params` value schema and the deserializer accept the same values at every numeric boundary.
 #[test]
 fn recovery_hint_param_schema_and_deserializer_agree() {
     let root = serde_json::to_value(schemars::schema_for!(RecoveryHint)).expect("schema serializes");
@@ -203,14 +199,6 @@ fn recovery_hint_param_schema_and_deserializer_agree() {
         let json = format!(r#"{{"tool":"t","params":{{"x":{param}}}}}"#);
         let value: serde_json::Value = serde_json::from_str(param).expect("valid JSON");
         let parsed = serde_json::from_str::<RecoveryHint>(&json);
-        // The one deliberate gap: JSON Schema cannot say "an integer past i64 only if it has an exact float form",
-        // so the schema admits these and says so in its description, while the deserializer rejects them rather than
-        // rounding (integers keep their exact digits).
-        if LOSSY_INTEGERS.contains(&param) {
-            assert!(type_admits(value_schema, &value), "{param}");
-            assert!(parsed.is_err(), "{param} must be rejected, not rounded: {parsed:?}");
-            continue;
-        }
         assert_eq!(
             type_admits(value_schema, &value),
             parsed.is_ok(),
@@ -233,7 +221,8 @@ fn recovery_hint_param_schema_and_deserializer_agree() {
 }
 
 /// Every float a `RecoveryHint` can hold serializes to JSON its own deserializer accepts, with the same value. A
-/// parameter always reads back as `Float`, so a `Fixed` whose places keep the value reads back equal to its `value`.
+/// parameter reads back as `Float` (or `UInt` for an integral value past i64), so a `Fixed` whose places keep the value
+/// reads back equal to its `value`.
 #[test]
 fn recovery_hint_float_params_round_trip() {
     // Integral values above i64::MAX print as plain integer digits at 0 places; the rest need their places, and the
@@ -254,9 +243,17 @@ fn recovery_hint_float_params_round_trip() {
         let json = serde_json::to_string(&hint).expect("serializes");
         let back: RecoveryHint = serde_json::from_str(&json).unwrap_or_else(|e| panic!("{json} rejected: {e}"));
         for (key, value) in back.params() {
-            let Value::Float(got) = value else { panic!("{key} of {json} read back as {value:?}") };
+            // An integral float past i64 is written as integer digits, so it reads back as the `UInt` with that value.
+            #[allow(clippy::cast_precision_loss)]
+            let got = match value {
+                Value::Float(got) => *got,
+                Value::UInt(u) => *u as f64,
+                other => panic!("{key} of {json} read back as {other:?}"),
+            };
             assert_eq!(got.to_bits(), f.to_bits(), "{key} of {json}");
         }
+        // Either way the hint writes the same JSON again.
+        assert_eq!(serde_json::to_string(&back).expect("serializes"), json, "{json} changes on a second round trip");
     }
 }
 
@@ -658,6 +655,18 @@ fn value_types_validate_against_their_schemas() {
         Value::Null,
     ] {
         assert_valid(&schema, &json(&value));
+    }
+    // A `Duration` the deserializer rejects must not validate: past u64 or u32, a carry that overflows, an unknown field.
+    for bad in [
+        r#"{"Duration":{"secs":18446744073709551615,"nanos":1000000000}}"#,
+        r#"{"Duration":{"secs":18446744073709551616,"nanos":0}}"#,
+        r#"{"Duration":{"secs":1,"nanos":4294967296}}"#,
+        r#"{"Duration":{"secs":1,"nanos":0,"x":1}}"#,
+        r#"{"Duration":{"secs":1}}"#,
+    ] {
+        let instance: serde_json::Value = serde_json::from_str(bad).expect("valid JSON");
+        assert!(serde_json::from_str::<Value>(bad).is_err(), "serde must reject {bad}");
+        assert!(!schema.is_valid(&instance), "the schema must reject {bad}, as serde does");
     }
 
     let budget = validator::<BudgetSummary>();
