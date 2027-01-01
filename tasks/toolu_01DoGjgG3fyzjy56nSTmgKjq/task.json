@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01DoGjgG3fyzjy56nSTmgKjq",
+  "agent_id": "aa090c3092c5d1927",
+  "subagent_type": "wisp:verifier",
+  "task_description": "Verifier round 2 on redaction",
+  "token_usage": {
+    "input_tokens": 54,
+    "cache_creation_tokens": 98181,
+    "cache_read_tokens": 2135605,
+    "output_tokens": 33390,
+    "api_call_count": 27
+  },
+  "started_at": "2027-01-01T12:58:00.920225-08:00",
+  "completed_at": "2027-01-01T13:04:40.911644-08:00"
+}
