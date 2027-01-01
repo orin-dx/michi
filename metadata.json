@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB7ABNB7GVESRNRES4N1AR0D",
+  "strategy": "manual-commit",
+  "branch": "fix/pnpm-ignore-own-platform-packages",
+  "checkpoints_count": 4,
+  "files_touched": [
+    "packages/michi-node/pnpm-lock.yaml",
+    "packages/michi-node/pnpm-workspace.yaml"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 62,
+    "cache_creation_tokens": 29837,
+    "cache_read_tokens": 7464112,
+    "output_tokens": 16730,
+    "api_call_count": 31,
+    "subagent_tokens": {
+      "input_tokens": 42,
+      "cache_creation_tokens": 57109,
+      "cache_read_tokens": 1324745,
+      "output_tokens": 8883,
+      "api_call_count": 21
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 487,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 456,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "c7040e00964610dcfbbba852c99a0ee6612fdb1b"
+  ]
+}

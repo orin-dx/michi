@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_013GDYDuA1t53T5wVB3k3tZR",
+  "agent_id": "a1edd29ec77e919a5",
+  "subagent_type": "wisp:verifier",
+  "task_description": "Verify round 2 of parity corpus",
+  "token_usage": {
+    "input_tokens": 42,
+    "cache_creation_tokens": 57109,
+    "cache_read_tokens": 1324745,
+    "output_tokens": 8883,
+    "api_call_count": 21
+  },
+  "started_at": "2026-12-31T16:02:24.264825-08:00",
+  "completed_at": "2026-12-31T16:05:15.548583-08:00"
+}
