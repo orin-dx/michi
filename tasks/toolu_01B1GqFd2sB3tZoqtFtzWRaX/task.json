@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01B1GqFd2sB3tZoqtFtzWRaX",
+  "agent_id": "ad1fa4e7e7a23d4a4",
+  "subagent_type": "wisp:verifier",
+  "task_description": "Verifier round 2 on two blockers",
+  "token_usage": {
+    "input_tokens": 28,
+    "cache_creation_tokens": 51160,
+    "cache_read_tokens": 786123,
+    "output_tokens": 6211,
+    "api_call_count": 14
+  },
+  "started_at": "2026-12-31T18:14:18.702499-08:00",
+  "completed_at": "2026-12-31T18:16:30.004396-08:00"
+}

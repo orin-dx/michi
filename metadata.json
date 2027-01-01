@@ -1,0 +1,51 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB7R2P5P5WVYG3ZQW694MHZX",
+  "strategy": "manual-commit",
+  "branch": "feat/one-value-enum",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "fuzz/Cargo.lock"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 22,
+    "cache_creation_tokens": 151732,
+    "cache_read_tokens": 1629519,
+    "output_tokens": 4636,
+    "api_call_count": 11,
+    "subagent_tokens": {
+      "input_tokens": 28,
+      "cache_creation_tokens": 51160,
+      "cache_read_tokens": 786123,
+      "output_tokens": 6211,
+      "api_call_count": 14
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 563,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 532,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "49b8cdd47b8176a4694b7bab96c2f6e9d2ab1dc6"
+  ]
+}
