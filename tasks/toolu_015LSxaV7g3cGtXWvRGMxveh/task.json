@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_015LSxaV7g3cGtXWvRGMxveh",
+  "agent_id": "a60e0c45928bee20e",
+  "subagent_type": "wisp:verifier",
+  "task_description": "Verify glued-JWT redaction fix",
+  "token_usage": {
+    "input_tokens": 56,
+    "cache_creation_tokens": 100928,
+    "cache_read_tokens": 2258493,
+    "output_tokens": 35732,
+    "api_call_count": 28
+  },
+  "started_at": "2027-01-01T13:14:14.088088-08:00",
+  "completed_at": "2027-01-01T13:21:03.459027-08:00"
+}
