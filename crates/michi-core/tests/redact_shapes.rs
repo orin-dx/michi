@@ -323,3 +323,136 @@ fn from_error_redacts_the_new_shapes() {
     let rendered = DomainError::from_error(ErrorCode::Unauthorized, &err).render(michi_core::OutputFormat::Text);
     assert!(!rendered.contains("AKIAIOSFODNN7EXAMPLE") && !rendered.contains("eyJ"), "{rendered}");
 }
+
+// JSON-escaped text: `\n` is a backslash and an `n`, so a shape right after an escape follows a letter. These all came
+// back unchanged before the escape counted as a boundary.
+
+#[test]
+fn a_pem_private_key_after_a_json_escaped_newline_is_redacted() {
+    let text = r#"upload failed: {"tls.pem":"-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----\n"}"#;
+    let want = format!(
+        r#"upload failed: {{"tls.pem":"-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n{REDACTED}\n"}}"#
+    );
+    assert_eq!(redact_common_shapes(text), want);
+}
+
+#[test]
+fn a_pem_private_key_glued_to_a_word_is_redacted() {
+    // The header is unmistakable on its own, so it needs no boundary before it.
+    let text = "blob-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY----- sent";
+    assert_eq!(redact_common_shapes(text), format!("blob{REDACTED} sent"));
+}
+
+#[test]
+fn shapes_after_a_json_escape_are_redacted() {
+    let cases = [
+        (r#"{"msg":"bad creds\nAKIAIOSFODNN7EXAMPLE"}"#.to_owned(), format!(r#"{{"msg":"bad creds\n{REDACTED}"}}"#)),
+        (r"a\tAKIAIOSFODNN7EXAMPLE".to_owned(), format!(r"a\t{REDACTED}")),
+        (r"a\rASIAY34FZKBOKMUTVV7A".to_owned(), format!(r"a\r{REDACTED}")),
+        (r"key \u003cAKIAIOSFODNN7EXAMPLE\u003e".to_owned(), format!(r"key \u003c{REDACTED}\u003e")),
+        (format!(r#"{{"m":"token\n{JWT}"}}"#), format!(r#"{{"m":"token\n{REDACTED}"}}"#)),
+        (r#"{"m":"x\nghp_abcdefghijklmnopqrstuvwxyz0123"}"#.to_owned(), format!(r#"{{"m":"x\n{REDACTED}"}}"#)),
+        (r"auth\nBearer abcdefghijklmnopqrstuvwxyz".to_owned(), format!(r"auth\nBearer {REDACTED}")),
+    ];
+    for (text, want) in cases {
+        assert_eq!(redact_common_shapes(&text), want, "{text}");
+    }
+}
+
+#[test]
+fn shapes_next_to_a_non_ascii_letter_are_redacted() {
+    let cases = [
+        ("密钥AKIAIOSFODNN7EXAMPLE".to_owned(), format!("密钥{REDACTED}")),
+        ("AKIAIOSFODNN7EXAMPLE密钥".to_owned(), format!("{REDACTED}密钥")),
+        (format!("令牌{JWT}"), format!("令牌{REDACTED}")),
+        ("clé:ghp_abcdefghijklmnopqrstuvwxyz0123".to_owned(), format!("clé:{REDACTED}")),
+        ("éghp_abcdefghijklmnopqrstuvwxyz0123".to_owned(), format!("é{REDACTED}")),
+    ];
+    for (text, want) in cases {
+        assert_eq!(redact_common_shapes(&text), want, "{text}");
+    }
+}
+
+#[test]
+fn a_shape_glued_to_an_ascii_word_is_still_kept() {
+    for kept in [
+        "myAKIAIOSFODNN7EXAMPLE",
+        "x9AKIAIOSFODNN7EXAMPLE",
+        // An escaped backslash and a plain `n`: the `n` is a letter of the word, not an escape.
+        r"C:\\nAKIAIOSFODNN7EXAMPLE",
+        r"a\\tAKIAIOSFODNN7EXAMPLE",
+        // Only JSON's escape letters count.
+        r"a\xAKIAIOSFODNN7EXAMPLE",
+        r"a\u00AKIAIOSFODNN7EXAMPLE",
+    ] {
+        assert_eq!(redact_common_shapes(kept), kept);
+    }
+}
+
+#[test]
+fn a_jwt_after_a_dash_underscore_or_dot_is_redacted() {
+    for sep in ["-", "_", "."] {
+        let text = format!("id{sep}{JWT} rejected");
+        assert_eq!(redact_common_shapes(&text), format!("id{sep}{REDACTED} rejected"), "{text}");
+    }
+}
+
+#[test]
+fn a_jwt_followed_by_a_dotted_word_keeps_the_word() {
+    let cases = [
+        (format!("saved to {JWT}.txt"), format!("saved to {REDACTED}.txt")),
+        (format!("saved to {JWT}.txt.gz"), format!("saved to {REDACTED}.txt.gz")),
+        (format!("{JWT}.{JWT}"), format!("{REDACTED}.{REDACTED}")),
+        (format!("{JWT}.{JWT}.{JWT}"), format!("{REDACTED}.{REDACTED}.{REDACTED}")),
+    ];
+    for (text, want) in cases {
+        assert_eq!(redact_common_shapes(&text), want, "{text}");
+    }
+    let encrypted =
+        "eyJhbGciOiJSU0EtT0FFUCJ9.aaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbb.cccccccccccccccccccc.dddddddddddddddd";
+    assert_eq!(redact_common_shapes(&format!("{encrypted}.txt")), format!("{REDACTED}.txt"));
+}
+
+#[test]
+fn eyj_text_that_is_not_a_jwt_is_kept() {
+    for kept in [
+        "eyJustKidding",
+        "file-eyJhbGciOiJIUzI1NiJ9.txt",
+        "data.eyJhbGciOiJIUzI1NiJ9.short.sig",
+        "a.eyJ.eyJ.eyJ.eyJ.eyJ",
+        "x_eyJabcdefgh_eyJabcdefgh",
+    ] {
+        assert_eq!(redact_common_shapes(kept), kept);
+    }
+}
+
+#[test]
+fn a_match_never_swallows_a_following_bearer_credential() {
+    // A token tail runs over `=` and letters, so it must stop before a `bearer` credential that begins inside it.
+    for (input, credential) in [
+        (
+            r#"{"env":"HOME=/root\nnpm_config_registry_header=Bearer abcdefghijklmnopqrstuvwxyz"}"#,
+            "abcdefghijklmnopqrstuvwxyz",
+        ),
+        ("日志npm_abcdefghijklmnopqrstu=Bearer zyxwvutsrqponmlkjihg9876", "zyxwvutsrqponmlkjihg9876"),
+        ("HOME=/root npm_config_registry_header=Bearer abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz"),
+    ] {
+        let out = michi_core::redact::redact_common_shapes(input);
+        assert!(!out.contains(credential), "{input:?} leaked the credential: {out:?}");
+        assert!(out.contains("Bearer [REDACTED]"), "{input:?}: {out:?}");
+    }
+}
+
+#[test]
+fn a_pem_private_key_glued_to_a_token_or_jwt_is_redacted() {
+    let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+    for input in [
+        "{\"k\":\"a\\nghp_abcdefghijklmnopqrstuvwxyz0123-----BEGIN RSA PRIVATE KEY-----\\nSECRETBODY\\n-----END RSA PRIVATE KEY-----\"}".to_owned(),
+        format!("x id-{jwt}-----BEGIN RSA PRIVATE KEY-----\nSECRETBODY\n-----END RSA PRIVATE KEY-----"),
+        "密ghp_thexghp_.-----BEGIN RSA PRIVATE KEY-----\nSECRETBODY123\n-----END RSA PRIVATE KEY-----".to_owned(),
+        "Bearer -----BEGIN RSA PRIVATE KEY-----\nSECRETBODY\n-----END RSA PRIVATE KEY-----".to_owned(),
+    ] {
+        let out = michi_core::redact::redact_common_shapes(&input);
+        assert!(!out.contains("SECRETBODY"), "{input:?} leaked the key body: {out:?}");
+    }
+}

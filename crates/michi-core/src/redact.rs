@@ -363,9 +363,14 @@ fn is_url_end(c: char) -> bool {
 /// - `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, `npm_` and `pypi-` followed by at least 16 token
 ///   characters, and `Bearer` (any ASCII case) followed by spaces or tabs and at least 16. A short lookalike
 ///   (`pypi-mirror`) is kept.
-/// - AWS access key ids (`AKIA` or `ASIA` and 16 uppercase letters or digits), JWTs (dot-joined base64url segments
-///   starting `eyJ`) and PEM private key blocks (`-----BEGIN ... PRIVATE KEY-----` through its `-----END` line, or to
-///   the end of the text when unclosed), wherever they appear. Certificates and public keys are kept.
+/// - AWS access key ids (`AKIA` or `ASIA` and 16 uppercase letters or digits), JWTs (three or five dot-joined base64url
+///   segments starting `eyJ`; a `.txt` after one is kept) and PEM private key blocks (`-----BEGIN ... PRIVATE
+///   KEY-----` through its `-----END` line, or to the end of the text when unclosed), wherever they appear.
+///   Certificates and public keys are kept, and so is PGP armor (`-----BEGIN PGP PRIVATE KEY BLOCK-----`), which is
+///   not covered.
+/// - Where a token starts. Every shape but the PEM block must not start inside an ASCII word, so `xAKIA…` in an
+///   identifier is kept. Right after a non-ASCII letter (`密钥AKIA…`) or a JSON escape (`\nAKIA…`, `\t`, `\u003c`)
+///   it is redacted: in the decoded text that is a new word.
 ///
 /// Not covered: see the module docs. A match is a heuristic; this never makes text safe to show, it removes the
 /// shapes that leaked in practice.
@@ -420,6 +425,22 @@ fn token_tail_len(s: &str) -> usize {
     s.find(|c: char| !is_token_char(c)).unwrap_or(s.len())
 }
 
+/// Where a match over `text[from..to]` must stop so it does not swallow the start of another secret: before a PEM
+/// header, or before a `bearer` credential that starts after a non-alphanumeric byte inside it. Token tails and JWT
+/// segments run over `-`, `=` and letters, so without this `npm_x=Bearer <credential>` or `<token>-----BEGIN … KEY`
+/// would end the match inside the next shape and leave that secret in the output. Returns `to` when nothing starts
+/// inside. Matches never overlap, so over a whole scan this reads each byte a bounded number of times.
+fn cut_before_next_shape(text: &str, from: usize, to: usize) -> usize {
+    let bytes = text.as_bytes();
+    (from + 1..to)
+        .find(|&j| {
+            text.is_char_boundary(j)
+                && (text[j..].starts_with("-----BEGIN ")
+                    || (!bytes[j - 1].is_ascii_alphanumeric() && match_bearer_prefix(&text[j..]).is_some()))
+        })
+        .unwrap_or(to)
+}
+
 /// Length of an ASCII-case-insensitive `bearer` prefix plus one or more spaces or tabs, if `rest` starts with one.
 fn match_bearer_prefix(rest: &str) -> Option<usize> {
     const BEARER: &str = "bearer";
@@ -430,7 +451,7 @@ fn match_bearer_prefix(rest: &str) -> Option<usize> {
 }
 
 /// Length of an AWS access key id (`AKIA` or `ASIA` and 16 uppercase letters or digits) at the start of `rest`, when no
-/// letter or digit follows it.
+/// ASCII letter or digit follows it.
 fn aws_key_id_len(rest: &str) -> Option<usize> {
     const LEN: usize = 20;
     if !(rest.starts_with("AKIA") || rest.starts_with("ASIA")) {
@@ -438,44 +459,84 @@ fn aws_key_id_len(rest: &str) -> Option<usize> {
     }
     let body = rest.as_bytes().get(4..LEN)?;
     let whole = body.iter().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
-        && !rest[LEN..].starts_with(char::is_alphanumeric);
+        && !rest.as_bytes().get(LEN).is_some_and(u8::is_ascii_alphanumeric);
     whole.then_some(LEN)
 }
 
-fn is_jwt_byte(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')
+/// A byte inside one base64url segment of a JWT.
+fn is_segment_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')
 }
 
-/// Length of a JWT at the start of `rest`: three or five base64url segments joined by `.` (signed or encrypted), the
-/// first starting `eyJ` (base64 of `{"`) and the first two at least 8 characters long. The last may be empty (`alg:
-/// none`). The caller only tries this where the previous character cannot be part of a JWT, so each run of JWT
-/// characters is scanned once: `-eyJ…-eyJ…` would otherwise rescan the rest of the run from every `-`.
-fn jwt_len(rest: &str) -> Option<usize> {
-    const MIN_SEGMENT: usize = 8;
-    if !rest.starts_with("eyJ") {
-        return None;
+/// The ends of the next few base64url segments, shared by every JWT candidate in a run of JWT characters.
+///
+/// Where a segment ends depends only on the text, not on where the candidate started, so a later candidate reuses the
+/// ends an earlier one found and only scans past them. Candidates only move forward, so each byte is scanned once:
+/// trying every `eyJ` in `-eyJ…-eyJ…` or `.eyJ….eyJ…` stays linear.
+struct JwtSegments {
+    /// Any candidate from here up to `ends[0]` is in the segment that ends at `ends[0]`.
+    from: usize,
+    /// Offsets of the `.` (or the first other non-segment byte, or the text's end) closing each segment. All but the
+    /// last are `.`.
+    ends: [usize; 5],
+    len: usize,
+}
+
+impl JwtSegments {
+    const fn new() -> Self {
+        Self { from: 0, ends: [0; 5], len: 0 }
     }
-    let mut segments = [0usize; 5];
-    let mut dots = 0;
-    let mut end = rest.len();
-    for (i, b) in rest.bytes().enumerate() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_') {
-            segments[dots] += 1;
-        } else if b == b'.' && dots < 4 {
-            dots += 1;
+
+    /// Length of a JWT at offset `at` of `text`: three or five base64url segments joined by `.` (signed or encrypted),
+    /// the first starting `eyJ` (base64 of `{"`) and the first two at least 8 characters long. The last of three may
+    /// be empty (`alg: none`).
+    ///
+    /// Where more segments follow, the token is the first three or five and the rest is kept: a `.txt` after it is a
+    /// file name, a `.` a sentence's end, and a fourth segment starting `eyJ` the next token (`<jwt>.<jwt>`). Five
+    /// segments are read as one encrypted token only when the fourth does not start `eyJ` and the third and fifth (IV
+    /// and tag, 16 or more characters in practice) have at least 8, so `<jwt>.txt.gz` keeps its `.txt.gz`.
+    fn jwt_len(&mut self, text: &str, at: usize) -> Option<usize> {
+        const MIN_SEGMENT: usize = 8;
+        let bytes = text.as_bytes();
+        if !bytes[at..].starts_with(b"eyJ") {
+            return None;
+        }
+        let is_dot = |end: usize| bytes.get(end) == Some(&b'.');
+        // Drop the segments that end before `at`. A dropped end that is not a `.` closed the run: start afresh.
+        while self.len > 0 && self.ends[0] < at {
+            let gone = self.ends[0];
+            self.ends.copy_within(1.., 0);
+            self.len -= 1;
+            self.from = gone + 1;
+            if !is_dot(gone) {
+                self.len = 0;
+            }
+        }
+        if self.len == 0 {
+            self.from = at;
+        }
+        while self.len < self.ends.len() && (self.len == 0 || is_dot(self.ends[self.len - 1])) {
+            let start = if self.len == 0 { self.from } else { self.ends[self.len - 1] + 1 };
+            let run = bytes[start..].iter().position(|&b| !is_segment_byte(b)).unwrap_or(bytes.len() - start);
+            self.ends[self.len] = start + run;
+            self.len += 1;
+        }
+        let ends = &self.ends[..self.len];
+        let dots = ends.iter().take_while(|&&end| is_dot(end)).count();
+        let segment = |k: usize| ends[k] - if k == 0 { at } else { ends[k - 1] + 1 };
+        let signed = dots >= 2 && segment(0) >= MIN_SEGMENT && segment(1) >= MIN_SEGMENT;
+        let encrypted = signed
+            && dots >= 4
+            && segment(2) >= MIN_SEGMENT
+            && segment(3) > 0
+            && !bytes[ends[2] + 1..].starts_with(b"eyJ")
+            && segment(4) >= MIN_SEGMENT;
+        if encrypted {
+            Some(ends[4] - at)
         } else {
-            end = i;
-            break;
+            signed.then(|| ends[2] - at)
         }
     }
-    // A `.` after a whole three-segment token is the sentence's, not a fourth segment's (`... token eyJ….eyJ….sig.`).
-    // A five-segment token's trailing `.` already stops the scan above.
-    if dots == 3 && segments[3] == 0 {
-        dots = 2;
-        end -= 1;
-    }
-    let shaped = matches!(dots, 2 | 4) && segments[0] >= MIN_SEGMENT && segments[1] >= MIN_SEGMENT;
-    shaped.then_some(end)
 }
 
 /// Length of a PEM private key block at the start of `rest`: from `-----BEGIN <label>PRIVATE KEY-----` through the
@@ -501,34 +562,54 @@ fn pem_private_key_len(rest: &str) -> Option<usize> {
     Some(rest[footer..].find(DASHES).map_or(rest.len(), |close| footer + close + DASHES.len()))
 }
 
+/// Letters that end a JSON string escape (`\n`, `\t`, `\r`, `\b`, `\f`).
+const ESCAPE_LETTERS: [char; 5] = ['n', 't', 'r', 'b', 'f'];
+
 fn redact_token_shapes(text: &str) -> Cow<'_, str> {
     let mut out: Option<String> = None;
     let mut pos = 0;
-    let mut prev_alnum = false;
-    let mut prev_jwt = false;
+    // The ASCII-prefixed shapes (`ghp_`, `Bearer`, `AKIA`, `eyJ`) must not start inside a word, so `xAKIA…` in an
+    // identifier is kept. Only an ASCII letter or digit glues to them: a CJK or accented letter is never part of an
+    // ASCII token, and text such as `密钥AKIA…` has no space to separate them. The letter of a JSON escape (`\n`, `\t`,
+    // `\u003c`) does not glue either, because in the decoded text it is a newline, a tab or a `<`. A backslash counts
+    // only when the run of backslashes before the letter is odd: `\\n` is an escaped backslash and a plain `n`.
+    let mut prev_glues = false;
+    let mut odd_backslashes = false;
+    // Offset just past a `\uXXXX` escape, where a shape may start after its last hex digit.
+    let mut escape_end = usize::MAX;
+    let mut jwt = JwtSegments::new();
     for (i, c) in text.char_indices() {
-        let at_boundary = !prev_alnum;
-        let jwt_may_start = !prev_jwt;
-        prev_alnum = c.is_alphanumeric();
-        prev_jwt = u8::try_from(c).is_ok_and(is_jwt_byte);
-        if i < pos || !at_boundary {
+        let at_boundary = !prev_glues || i == escape_end;
+        let escaped = odd_backslashes;
+        prev_glues = c.is_ascii_alphanumeric() && !(escaped && ESCAPE_LETTERS.contains(&c));
+        if escaped && c == 'u' && text.as_bytes().get(i + 1..i + 5).is_some_and(|h| h.iter().all(u8::is_ascii_hexdigit))
+        {
+            escape_end = i + 5;
+        }
+        odd_backslashes = c == '\\' && !odd_backslashes;
+        if i < pos {
             continue;
         }
         let rest = &text[i..];
         // `(redact from, redact to)`: Bearer keeps its word and whitespace, the other shapes are redacted whole.
-        let hit = match_bearer_prefix(rest)
-            .map(|len| (i + len, i + len))
-            .or_else(|| TOKEN_PREFIXES.iter().find(|p| rest.starts_with(**p)).map(|p| (i, i + p.len())))
-            .and_then(|(from, tail_start)| {
-                let tail = token_tail_len(&text[tail_start..]);
-                (tail >= MIN_TOKEN_TAIL).then_some((from, tail_start + tail))
+        let hit = at_boundary
+            .then(|| {
+                match_bearer_prefix(rest)
+                    .map(|len| (i + len, i + len))
+                    .or_else(|| TOKEN_PREFIXES.iter().find(|p| rest.starts_with(**p)).map(|p| (i, i + p.len())))
+                    .and_then(|(from, tail_start)| {
+                        let end = cut_before_next_shape(text, from, tail_start + token_tail_len(&text[tail_start..]));
+                        (end >= tail_start + MIN_TOKEN_TAIL).then_some((from, end))
+                    })
+                    .or_else(|| {
+                        aws_key_id_len(rest)
+                            .or_else(|| jwt.jwt_len(text, i))
+                            .map(|len| (i, cut_before_next_shape(text, i, i + len)))
+                    })
             })
-            .or_else(|| {
-                aws_key_id_len(rest)
-                    .or_else(|| jwt_may_start.then(|| jwt_len(rest)).flatten())
-                    .or_else(|| pem_private_key_len(rest))
-                    .map(|len| (i, i + len))
-            });
+            .flatten()
+            // A PEM header is unmistakable, so it needs no boundary: `blob-----BEGIN RSA PRIVATE KEY-----` is a key.
+            .or_else(|| pem_private_key_len(rest).map(|len| (i, i + len)));
         let Some((redact_from, redact_to)) = hit else { continue };
         let buf = out.get_or_insert_with(|| String::with_capacity(text.len()));
         buf.push_str(&text[pos..redact_from]);
