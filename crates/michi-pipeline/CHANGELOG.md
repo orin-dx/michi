@@ -1,5 +1,19 @@
 # michi-pipeline
 
+## 0.15.0
+
+_2027-01-01 · [compare](https://github.com/orin-dx/michi/compare/michi-pipeline@0.14.0...michi-pipeline@0.15.0)_
+
+### Minor Changes
+
+- Released together with the `michi` fixed group.
+
+### Patch Changes
+
+- Dependency updates
+  - `michi-core` → `0.15.0`
+  - `michi-graph` → `0.15.0`
+
 ## 0.14.0
 
 _2027-01-01 · [compare](https://github.com/orin-dx/michi/compare/michi-pipeline@0.13.0...michi-pipeline@0.14.0)_
