@@ -1,22 +1,22 @@
-use crate::kv::KvValue;
+use crate::toon::Value;
 
 /// A structured recovery hint for an agent encountering an error.
 ///
 /// With the `serde` feature it serializes to the same JSON as the structured companions of `AgentResponse` and
 /// `DomainError`: `{"tool": ..., "params": {key: value, ...}, "reason": ...}`, with `reason` omitted when absent and
-/// each parameter as a plain JSON value. Deserializing maps strings to `Text`, integers that fit `i64` to `Int`, every
-/// other number to `Float` with enough decimal places to reproduce its f64 reading exactly (the value `JSON.parse`
-/// and serde_json give it; [`KvValue::FULL_PRECISION`] when that needs more than 254 places), booleans to `Bool` and
-/// `null` to `Missing`. Arrays and objects are rejected. The JSON Schema admits exactly these values.
+/// each parameter as a plain JSON value. Deserializing maps strings to [`Value::Str`], integers that fit `i64` to
+/// [`Value::Int`], every other number to [`Value::Float`] (its f64 reading, the value `JSON.parse` and serde_json
+/// give it, which renders with its shortest round-trip digits), booleans to [`Value::Bool`] and `null` to
+/// [`Value::Null`]. Arrays and objects are rejected. The JSON Schema admits exactly these values.
 ///
 /// `#[non_exhaustive]`: build it with [`RecoveryHint::new`] and its builder methods, and read its fields with
 /// [`tool`](Self::tool), [`params`](Self::params) and [`get_reason`](Self::get_reason). The fields are private so
 /// parameter keys stay unique by construction:
 ///
 /// ```compile_fail,E0616
-/// use michi_core::{KvValue, RecoveryHint};
+/// use michi_core::{RecoveryHint, Value};
 /// let mut r = RecoveryHint::new("retry");
-/// r.params.push(("k".into(), KvValue::Int(1)));
+/// r.params.push(("k".into(), Value::Int(1)));
 /// ```
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -26,7 +26,7 @@ pub struct RecoveryHint {
     /// The tool/operation name the agent should call to recover.
     tool: String,
     /// Ordered, unique key-value parameters to call `tool` with.
-    params: Vec<(String, KvValue)>,
+    params: Vec<(String, Value)>,
     /// Optional human-readable reason this recovery path applies.
     reason: Option<String>,
 }
@@ -45,8 +45,9 @@ impl RecoveryHint {
     /// the position of its first insertion). Parameters render as a JSON object, which cannot repeat a key. Keys and
     /// values are tool-author text, never data.
     #[must_use]
-    pub fn param(mut self, key: impl Into<String>, value: KvValue) -> Self {
+    pub fn param(mut self, key: impl Into<String>, value: impl Into<Value>) -> Self {
         let key = key.into();
+        let value = value.into();
         match self.params.iter_mut().find(|(k, _)| *k == key) {
             Some(slot) => slot.1 = value,
             None => self.params.push((key, value)),
@@ -69,7 +70,7 @@ impl RecoveryHint {
 
     /// Ordered, unique key-value parameters to pass to [`tool`](Self::tool).
     #[must_use]
-    pub fn params(&self) -> &[(String, KvValue)] {
+    pub fn params(&self) -> &[(String, Value)] {
         &self.params
     }
 
@@ -101,7 +102,7 @@ impl From<RecoveryHint> for RecoveryHintWire {
             .map(|(k, v)| {
                 // Same writer as the hand-built companions, so the two shapes cannot drift.
                 let mut json = String::new();
-                crate::json::push_kv_value(&mut json, v);
+                crate::json::push_value(&mut json, v);
                 (k.clone(), serde_json::from_str(&json).unwrap_or(serde_json::Value::String(json)))
             })
             .collect();
@@ -109,7 +110,7 @@ impl From<RecoveryHint> for RecoveryHintWire {
     }
 }
 
-/// Schema for parameter values: the scalar JSON types `json_to_kv_value` accepts. Every JSON number is accepted, so
+/// Schema for parameter values: the scalar JSON types `json_to_value` accepts. Every JSON number is accepted, so
 /// the schema needs no numeric bounds.
 #[cfg(feature = "schemars")]
 fn param_values_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
@@ -138,27 +139,27 @@ fn exact_u64_as_f64(u: u64) -> Option<f64> {
 }
 
 #[cfg(feature = "serde")]
-fn json_to_kv_value(key: &str, v: serde_json::Value) -> Result<KvValue, String> {
+fn json_to_value(key: &str, v: serde_json::Value) -> Result<Value, String> {
     match v {
-        serde_json::Value::Null => Ok(KvValue::Missing),
-        serde_json::Value::Bool(b) => Ok(KvValue::Bool(b)),
-        serde_json::Value::String(s) => Ok(KvValue::Text(s)),
+        serde_json::Value::Null => Ok(Value::Null),
+        serde_json::Value::Bool(b) => Ok(Value::Bool(b)),
+        serde_json::Value::String(s) => Ok(Value::from(s)),
         serde_json::Value::Number(n) => {
             // Integers keep their exact digits: one past i64::MAX becomes a `Float` only when an f64 holds it exactly
             // (a `Float` michi wrote, such as `1e19`, prints as `10000000000000000000` and reads back), and is
             // rejected rather than rounded otherwise. An integer past u64::MAX or below i64::MIN reaches michi already
             // read as an f64 by serde_json, so its original digits cannot be checked.
             if let Some(i) = n.as_i64() {
-                Ok(KvValue::Int(i))
+                Ok(Value::Int(i))
             } else if let Some(u) = n.as_u64() {
                 match exact_u64_as_f64(u) {
-                    Some(f) => Ok(KvValue::Float(f, crate::kv::exact_decimals(f))),
+                    Some(f) => Ok(Value::Float(f)),
                     None => Err(format!(
                         "parameter `{key}`: integer {u} is past i64 and has no exact float form; send it as a string"
                     )),
                 }
             } else if let Some(f) = n.as_f64() {
-                Ok(KvValue::Float(f, crate::kv::exact_decimals(f)))
+                Ok(Value::Float(f))
             } else {
                 Err(format!("parameter `{key}`: number {n} is not representable as f64"))
             }
@@ -177,7 +178,7 @@ impl TryFrom<RecoveryHintWire> for RecoveryHint {
         let params = w
             .params
             .into_iter()
-            .map(|(k, v)| json_to_kv_value(&k, v).map(|value| (k, value)))
+            .map(|(k, v)| json_to_value(&k, v).map(|value| (k, value)))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self { tool: w.tool, params, reason: w.reason })
     }
@@ -236,7 +237,7 @@ pub fn append_recovery(out: &mut String, hints: &[RecoveryHint]) {
 }
 
 /// The parameters as a compact JSON object, written by the same writer as the JSON companions.
-pub(crate) fn params_json(params: &[(String, KvValue)]) -> String {
+pub(crate) fn params_json(params: &[(String, Value)]) -> String {
     let mut json = String::with_capacity(2 + params.iter().map(|(k, _)| k.len() + 16).sum::<usize>());
     crate::json::push_params(&mut json, params);
     json
@@ -250,7 +251,7 @@ mod tests {
 
     #[test]
     fn hint_with_params_renders_them_as_quoted_compact_json() {
-        let hints = [RecoveryHint::new("assign_user").param("user", KvValue::Text("alice".to_string()))];
+        let hints = [RecoveryHint::new("assign_user").param("user", Value::from("alice"))];
         assert_eq!(render_recovery(&hints), format!("{HEADER}assign_user,\"{{\\\"user\\\":\\\"alice\\\"}}\",null"));
     }
 
@@ -296,9 +297,9 @@ mod tests {
 
     #[test]
     fn builder_methods_produce_expected_fields() {
-        let hint = RecoveryHint::new("tool_name").param("a", KvValue::Int(1)).param("b", KvValue::Int(2)).reason("why");
+        let hint = RecoveryHint::new("tool_name").param("a", Value::Int(1)).param("b", Value::Int(2)).reason("why");
         assert_eq!(hint.tool, "tool_name");
-        assert_eq!(hint.params, vec![("a".to_string(), KvValue::Int(1)), ("b".to_string(), KvValue::Int(2))]);
+        assert_eq!(hint.params, vec![("a".to_string(), Value::Int(1)), ("b".to_string(), Value::Int(2))]);
         assert_eq!(hint.reason, Some("why".to_string()));
 
         let bare = RecoveryHint::new("tool_name");
@@ -310,8 +311,8 @@ mod tests {
     #[test]
     fn multiple_params_keep_insertion_order() {
         let hints = [RecoveryHint::new("assign_user")
-            .param("user", KvValue::Text("alice".to_string()))
-            .param("team", KvValue::Text("backend".to_string()))];
+            .param("user", Value::from("alice"))
+            .param("team", Value::from("backend"))];
         assert_eq!(
             render_recovery(&hints),
             format!("{HEADER}assign_user,\"{{\\\"user\\\":\\\"alice\\\",\\\"team\\\":\\\"backend\\\"}}\",null")
@@ -320,7 +321,7 @@ mod tests {
 
     #[test]
     fn params_and_reason_appear_together_params_first() {
-        let hints = [RecoveryHint::new("retry").param("attempt", KvValue::Int(2)).reason("transient network error")];
+        let hints = [RecoveryHint::new("retry").param("attempt", Value::Int(2)).reason("transient network error")];
         assert_eq!(render_recovery(&hints), format!("{HEADER}retry,\"{{\\\"attempt\\\":2}}\",transient network error"));
     }
 
@@ -361,7 +362,7 @@ mod tests {
     // A line break in a param key is escaped twice: once by JSON (`\n`), then that backslash by TOON (`\\n`).
     #[test]
     fn newline_in_param_key_is_escaped() {
-        let hints = [RecoveryHint::new("t").param("k\nz", KvValue::Text("v".to_string()))];
+        let hints = [RecoveryHint::new("t").param("k\nz", Value::from("v"))];
         let out = render_recovery(&hints);
         assert_eq!(out, format!("{HEADER}t,\"{{\\\"k\\\\nz\\\":\\\"v\\\"}}\",null"));
         assert_eq!(out.lines().count(), 2, "the escaped \\n in the param key adds no line");
@@ -369,7 +370,7 @@ mod tests {
 
     #[test]
     fn carriage_return_in_param_key_is_escaped() {
-        let hints = [RecoveryHint::new("t").param("k\rz", KvValue::Text("v".to_string()))];
+        let hints = [RecoveryHint::new("t").param("k\rz", Value::from("v"))];
         let out = render_recovery(&hints);
         assert_eq!(out, format!("{HEADER}t,\"{{\\\"k\\\\rz\\\":\\\"v\\\"}}\",null"));
         assert!(!out.contains('\r'), "no raw CR may survive, got: {out:?}");
@@ -378,16 +379,15 @@ mod tests {
     // A JSON object cannot repeat a key, so `param` with an existing key replaces that value in place.
     #[test]
     fn param_with_an_existing_key_replaces_the_value_in_place() {
-        let hint =
-            RecoveryHint::new("t").param("x", KvValue::Int(1)).param("y", KvValue::Int(2)).param("x", KvValue::Int(3));
-        assert_eq!(hint.params(), &[("x".to_string(), KvValue::Int(3)), ("y".to_string(), KvValue::Int(2))]);
+        let hint = RecoveryHint::new("t").param("x", Value::Int(1)).param("y", Value::Int(2)).param("x", Value::Int(3));
+        assert_eq!(hint.params(), &[("x".to_string(), Value::Int(3)), ("y".to_string(), Value::Int(2))]);
         assert_eq!(params_json(hint.params()), "{\"x\":3,\"y\":2}");
     }
 
     // Rendering many params stays linear (no O(P^2) rescan).
     #[test]
     fn rendering_many_params_is_linear() {
-        let params: Vec<(String, KvValue)> = (0..50_000).map(|i| (format!("k{i}"), KvValue::Int(i))).collect();
+        let params: Vec<(String, Value)> = (0..50_000).map(|i| (format!("k{i}"), Value::Int(i))).collect();
         let start = std::time::Instant::now();
         let json = params_json(&params);
         let elapsed = start.elapsed();
@@ -399,7 +399,7 @@ mod tests {
     #[test]
     #[cfg(feature = "serde")]
     fn duplicate_params_serialize_losslessly() {
-        let hint = RecoveryHint::new("t").param("x", KvValue::Int(1)).param("x", KvValue::Int(2));
+        let hint = RecoveryHint::new("t").param("x", Value::Int(1)).param("x", Value::Int(2));
         let back: RecoveryHint = serde_json::from_str(&serde_json::to_string(&hint).unwrap()).unwrap();
         assert_eq!(back, hint);
         assert_eq!(serde_json::to_string(&hint).unwrap(), "{\"tool\":\"t\",\"params\":{\"x\":2}}");

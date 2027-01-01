@@ -212,7 +212,7 @@ Each export converts its arguments through `input` and then calls a private func
 Every JavaScript number that crosses into a rendering or resilience call is validated at the boundary through a newtype in `crates/michi-core/src/napi/num.rs` before any michi code runs; an out-of-domain value throws a JS `Error` instead of being narrowed. `napi_get_value_double` (a non-coercing read) is used for every converted position, so `napi_get_value_int32`'s `ToInt32` wraparound is never in the path.
 
 - `totalCount` (the optional argument of `AgentResponse.items` and `kvItems`) is rejected unless it is a finite, non-negative integer no greater than `Number.MAX_SAFE_INTEGER` (2^53 - 1).
-- `decimalsVal` is rejected unless it is a finite integer in `[0, 20]`. When it is absent, a KV or status float keeps every digit it needs (the rule `RecoveryHint` deserialization uses), so `1e-7` renders `1e-7` and `5e-324` renders `5e-324`. When it is given, the float rounds to that many places, as asked: `1e-7` with `decimalsVal: 2` renders `0`.
+- `decimalsVal` is rejected unless it is a finite integer in `[0, 20]`. It applies to a list cell, a KV value and a status value alike (the cell becomes `Value::Float` without it and `Value::Fixed` with it). When it is absent, the float keeps every digit it needs (the rule `RecoveryHint` deserialization uses), so `1e-7` renders `1e-7` and `5e-324` renders `5e-324`. When it is given, the float rounds to that many places, as asked, and never pads: `3.14159` with `decimalsVal: 2` renders `3.14`, `1e-7` with `decimalsVal: 2` renders `0`.
 - `maxChars` (`truncate`'s parameter) is rejected unless it is a finite, non-negative integer no greater than `Number.MAX_SAFE_INTEGER`.
 - `intVal` is rejected unless it is a finite integer in `[-9007199254740991, 9007199254740991]` — the range over which a JS number and an `i64` agree exactly.
 - `floatVal` is rejected unless it is finite; `NaN`, `Infinity`, and `-Infinity` are all rejected.
@@ -275,7 +275,7 @@ export interface ToonValue {
   intVal?: number;
   floatVal?: number;
   boolVal?: boolean;
-  /** Decimal places when `type` is `"float"` (KV and status render only). Rejected if outside [0, 20].
+  /** Decimal places when `type` is `"float"`, in a list, a KV block or a status item. Rejected if outside [0, 20].
    * Defaults to the value's shortest exact decimals, so `1e-7` renders `1e-7` rather than `0`. */
   decimalsVal?: number;
 }

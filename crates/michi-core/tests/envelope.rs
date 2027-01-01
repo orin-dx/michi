@@ -1,6 +1,6 @@
 //! The envelope wired into `AgentResponse`: sections, `budget:` and `provenance:` together (spec 07, slice 5).
 
-use michi_core::kv::{KvItem, KvValue};
+use michi_core::kv::KvItem;
 use michi_core::toon::Value;
 use michi_core::{AgentResponse, BudgetSummary, OutputFormat, ProvenanceBlock, RecoveryHint, Section};
 use proptest::prelude::*;
@@ -143,7 +143,7 @@ fn several_totals_share_one_valid_table() {
 fn json_carries_sections_budget_and_provenance_in_camel_case() {
     let r = AgentResponse::new("t")
         .section(symbols())
-        .section(Section::kv("receipt", vec![KvItem::new("id", KvValue::Int(7))]))
+        .section(Section::kv("receipt", vec![KvItem::new("id", Value::Int(7))]))
         .section(Section::text("note", "hi"))
         .budget(BudgetSummary::new().max_tokens(8))
         .provenance(ProvenanceBlock::new().entry("analyzer", "ra").fingerprint("fp"));
@@ -172,7 +172,7 @@ fn json_carries_sections_budget_and_provenance_in_camel_case() {
 
 #[test]
 fn structured_content_has_the_four_keys_and_gains_sections_only_with_a_section() {
-    let kv = AgentResponse::new("t").kv_items(vec![KvItem::new("k", KvValue::Int(1))]);
+    let kv = AgentResponse::new("t").kv_items(vec![KvItem::new("k", Value::Int(1))]);
     let keys_of = |r: &AgentResponse| {
         let v: serde_json::Value = serde_json::from_str(
             r.to_call_tool_result(michi_core::StructuredContent::Include).structured_content.unwrap().as_str(),
@@ -252,7 +252,7 @@ proptest! {
                 ),
                 1 => Section::kv(
                     name.clone(),
-                    cells.iter().enumerate().map(|(j, c)| KvItem::new(format!("k{i}_{j}{c}"), KvValue::Text(c.clone()))).collect(),
+                    cells.iter().enumerate().map(|(j, c)| KvItem::new(format!("k{i}_{j}{c}"), c.as_str())).collect(),
                 ),
                 _ => Section::text(name.clone(), format!("note{i}: ok")),
             };

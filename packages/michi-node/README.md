@@ -105,7 +105,7 @@ These features are **Rust-only** (available in `michi-core`, `michi-pipeline`, a
 - Async pipeline execution (`michi-pipeline`) and dependency graphs (`michi-graph`).
 - On `AgentResponse`: `is_error()` (JS reads it from `toCallToolResult().isError` or `renderJson()`), `hints()` (JS adds them one at a time with `.hint()`), `truncate_cells_at()`, recovery hints with `params`, and an error's own hints, recovery and `retry_after` (`.error()` takes the code, message, causes and `retryable`; add hints and recovery with `.hint()` and `.recoveryHint()`).
 
-Some spellings differ without a gap: `new AgentResponse('')` is Rust's `AgentResponse::empty()`, and a KV `float` without `decimalsVal` is `KvValue::Float(x, KvValue::FULL_PRECISION)`.
+Some spellings differ without a gap: `new AgentResponse('')` is Rust's `AgentResponse::empty()`, and a `float` is `Value::Float(x)` without `decimalsVal` and `Value::fixed(x, decimalsVal)` with it, in a list, a KV block and a status item alike.
 
 ## Input and output limits
 

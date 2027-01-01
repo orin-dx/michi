@@ -8,14 +8,13 @@ This guide explains how to build agent-readable errors with `DomainError`, class
 
 ```rust
 use std::time::Duration;
-use michi_core::kv::KvValue;
 use michi_core::{DomainError, ErrorCode, OutputFormat, RecoveryHint};
 
 let err = DomainError::new(ErrorCode::RateLimited, "GitHub API rate limit reached")
     .cause("x-ratelimit-remaining: 0")
     .retry_after(Some(Duration::from_secs(60)))
     .hint("Wait 60 seconds or narrow the query with `state=open`")
-    .recovery(RecoveryHint::new("list_issues").param("state", KvValue::Text("open".into())));
+    .recovery(RecoveryHint::new("list_issues").param("state", "open"));
 
 let text = err.render(OutputFormat::Text);
 let json = err.render(OutputFormat::Json);

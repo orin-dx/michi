@@ -5,7 +5,6 @@
 
 use std::fmt::Write as _;
 
-use crate::kv::KvValue;
 use crate::recovery::RecoveryHint;
 use crate::toon::Value;
 
@@ -45,23 +44,8 @@ pub(crate) fn push_str_array<'a>(out: &mut String, items: impl IntoIterator<Item
     push_array(out, items, push_str);
 }
 
-/// Append a KV value. Non-finite floats are `null`, the token the TOON body uses (§3), so the surfaces agree.
-pub(crate) fn push_kv_value(out: &mut String, value: &KvValue) {
-    match value {
-        KvValue::Text(s) => push_str(out, s),
-        KvValue::Int(n) => {
-            let _ = write!(out, "{n}");
-        }
-        KvValue::Float(f, decimals) => crate::toon::push_f64(out, crate::kv::round_to_decimals(*f, *decimals)),
-        KvValue::Bool(b) => push_bool(out, *b),
-        KvValue::Duration(d) => {
-            let _ = write!(out, "\"{:.1}s\"", d.as_secs_f64());
-        }
-        KvValue::Missing => out.push_str("null"),
-    }
-}
-
-/// Append a TOON cell value. Non-finite floats are `null`, as in the text render.
+/// Append a value: the JSON value matching the TOON token. Non-finite floats are `null`, the token the TOON body uses
+/// (§3), so the surfaces agree; a `Fixed` is the rounded number and a duration the string `"1.5s"`.
 pub(crate) fn push_value(out: &mut String, v: &Value) {
     match v {
         Value::Str(s) => push_str(out, s),
@@ -70,6 +54,14 @@ pub(crate) fn push_value(out: &mut String, v: &Value) {
         }
         Value::UInt(n) => push_uint(out, *n),
         Value::Float(f) => crate::toon::push_f64(out, *f),
+        Value::Fixed { value, places } => {
+            crate::toon::push_f64(out, crate::toon::render::round_to_places(*value, *places));
+        }
+        Value::Duration(d) => {
+            out.push('"');
+            crate::toon::render::push_duration(out, *d);
+            out.push('"');
+        }
         Value::Bool(b) => push_bool(out, *b),
         Value::Null => out.push_str("null"),
     }
@@ -77,7 +69,7 @@ pub(crate) fn push_value(out: &mut String, v: &Value) {
 
 /// Append recovery parameters as a JSON object. [`RecoveryHint::param`] and deserialization guarantee unique keys in
 /// insertion order, so this writes them directly with no intermediate map.
-pub(crate) fn push_params(out: &mut String, params: &[(String, KvValue)]) {
+pub(crate) fn push_params(out: &mut String, params: &[(String, Value)]) {
     out.push('{');
     for (i, (k, v)) in params.iter().enumerate() {
         if i > 0 {
@@ -85,7 +77,7 @@ pub(crate) fn push_params(out: &mut String, params: &[(String, KvValue)]) {
         }
         push_str(out, k);
         out.push(':');
-        push_kv_value(out, v);
+        push_value(out, v);
     }
     out.push('}');
 }
@@ -132,7 +124,7 @@ mod tests {
     #[test]
     fn recovery_omits_an_absent_reason() {
         let mut out = String::new();
-        push_recovery(&mut out, &RecoveryHint::new("t").param("n", KvValue::Int(1)));
+        push_recovery(&mut out, &RecoveryHint::new("t").param("n", 1));
         assert_eq!(out, r#"{"tool":"t","params":{"n":1}}"#);
         out.clear();
         push_recovery(&mut out, &RecoveryHint::new("t").reason("why"));
@@ -140,24 +132,24 @@ mod tests {
     }
 
     #[test]
-    fn kv_floats_match_toon_canonical_form() {
-        for (f, decimals, expected) in
+    fn fixed_floats_match_toon_canonical_form() {
+        for (f, places, expected) in
             [(1.5, 3u8, "1.5"), (-0.001, 2, "0"), (1e300, 0, "1e+300"), (2.0, 2, "2"), (1e-7, 10, "1e-7")]
         {
-            let v = KvValue::Float(f, decimals);
+            let v = Value::fixed(f, places);
             let mut json_out = String::new();
-            push_kv_value(&mut json_out, &v);
+            push_value(&mut json_out, &v);
             let mut toon_out = String::new();
-            crate::kv::push_kv_value(&mut toon_out, &v);
-            assert_eq!(json_out, expected, "JSON for Float({f}, {decimals})");
-            assert_eq!(json_out, toon_out, "JSON and TOON must agree for Float({f}, {decimals})");
+            crate::toon::render::push_value(&mut toon_out, &v);
+            assert_eq!(json_out, expected, "JSON for fixed({f}, {places})");
+            assert_eq!(json_out, toon_out, "JSON and TOON must agree for fixed({f}, {places})");
         }
     }
 
     #[cfg(feature = "serde")]
     #[test]
     fn recovery_matches_the_serde_wire_form() {
-        let r = RecoveryHint::new("q\"t").param("k", KvValue::Float(f64::NAN, 2)).reason("r\n");
+        let r = RecoveryHint::new("q\"t").param("k", Value::fixed(f64::NAN, 2)).reason("r\n");
         let mut out = String::new();
         push_recovery(&mut out, &r);
         let hand: serde_json::Value = serde_json::from_str(&out).expect("valid JSON");

@@ -7,7 +7,7 @@
 //! The corpus speaks the JS API (method names, `ToonValue` cells), so this file is the Rust reading of each step.
 //! `MICHI_BLESS_PARITY=1` rewrites the expectations from Rust; review the diff, because both sides then check it.
 
-use michi_core::kv::{KvItem, KvValue};
+use michi_core::kv::KvItem;
 use michi_core::pipeline::{Pipeline, PipelineStep, StepStatus};
 use michi_core::toon::Value;
 use michi_core::{
@@ -35,32 +35,21 @@ fn index(v: &Json) -> usize {
     usize::try_from(v["index"].as_u64().expect("index is a count")).expect("index fits usize")
 }
 
-/// A `ToonValue` cell as a list cell, as `Cell -> toon::Value` does in the napi layer.
-fn toon_cell(c: &Json) -> Value {
+/// A `ToonValue` cell as a michi value, as `Cell -> Value` does in the napi layer, for a list cell, a KV value and a
+/// status value alike: a float without `decimalsVal` keeps its shortest digits, one with it rounds.
+fn cell(c: &Json) -> Value {
     match str_of(c, "type") {
-        "str" => Value::Str(str_of(c, "strVal").into()),
+        "str" => Value::from(str_of(c, "strVal")),
         "int" => Value::Int(c["intVal"].as_i64().expect("intVal")),
-        "float" => Value::Float(c["floatVal"].as_f64().expect("floatVal")),
+        "float" => {
+            let f = c["floatVal"].as_f64().expect("floatVal");
+            match c["decimalsVal"].as_u64() {
+                Some(places) => Value::fixed(f, u8::try_from(places).expect("decimals fit u8")),
+                None => Value::Float(f),
+            }
+        }
         "bool" => Value::Bool(c["boolVal"].as_bool().expect("boolVal")),
         "null" => Value::Null,
-        other => panic!("unknown cell type {other}"),
-    }
-}
-
-/// A `ToonValue` cell as a KV value. A float without `decimalsVal` is full precision in JS; Rust spells that
-/// `KvValue::FULL_PRECISION`.
-fn kv_cell(c: &Json) -> KvValue {
-    match str_of(c, "type") {
-        "str" => KvValue::Text(str_of(c, "strVal").into()),
-        "int" => KvValue::Int(c["intVal"].as_i64().expect("intVal")),
-        "float" => {
-            let decimals = c["decimalsVal"]
-                .as_u64()
-                .map_or(KvValue::FULL_PRECISION, |d| u8::try_from(d).expect("decimals fit u8"));
-            KvValue::Float(c["floatVal"].as_f64().expect("floatVal"), decimals)
-        }
-        "bool" => KvValue::Bool(c["boolVal"].as_bool().expect("boolVal")),
-        "null" => KvValue::Missing,
         other => panic!("unknown cell type {other}"),
     }
 }
@@ -89,8 +78,7 @@ fn apply(r: AgentResponse, type_name: &str, step: &Json) -> AgentResponse {
     match str_of(step, "op") {
         "items" => {
             let fields = strings(step, "fields");
-            let rows =
-                list(step, "rows").iter().map(|row| row.as_array().expect("a row").iter().map(toon_cell).collect());
+            let rows = list(step, "rows").iter().map(|row| row.as_array().expect("a row").iter().map(cell).collect());
             let rows: Vec<Vec<Value>> = rows.collect();
             match step["totalCount"].as_u64() {
                 // Rust's `items()` takes no total; its docs say to build the section and set one.
@@ -104,8 +92,7 @@ fn apply(r: AgentResponse, type_name: &str, step: &Json) -> AgentResponse {
         "kvItems" => {
             // JS routes a KV total through its own sugar; add a Rust mirror here before a case sets one.
             assert!(step["totalCount"].is_null(), "kvItems totalCount is not mirrored yet");
-            let items =
-                list(step, "items").iter().map(|i| KvItem::new(str_of(i, "key"), kv_cell(&i["value"]))).collect();
+            let items = list(step, "items").iter().map(|i| KvItem::new(str_of(i, "key"), cell(&i["value"]))).collect();
             r.kv_items(items)
         }
         "error" => {
@@ -155,7 +142,7 @@ fn apply(r: AgentResponse, type_name: &str, step: &Json) -> AgentResponse {
         }
         "status" => {
             let items = list(step, "items").iter().map(|i| {
-                let item = StatusItem::new(str_of(i, "key"), kv_cell(&i["value"]));
+                let item = StatusItem::new(str_of(i, "key"), cell(&i["value"]));
                 match i["health"].as_str() {
                     Some(h) => item.health(health(h)),
                     None => item,

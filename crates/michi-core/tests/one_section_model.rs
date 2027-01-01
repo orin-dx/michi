@@ -1,11 +1,11 @@
 //! One storage model: `items()` and `kv_items()` append sections, so mixing them never drops a body.
 
-use michi_core::kv::{KvItem, KvValue};
+use michi_core::kv::KvItem;
 use michi_core::toon::Value;
 use michi_core::{AgentResponse, OutputFormat};
 
 fn kv(key: &str, n: i64) -> KvItem {
-    KvItem::new(key, KvValue::Int(n))
+    KvItem::new(key, Value::Int(n))
 }
 
 fn rows(n: i64) -> Vec<Vec<Value>> {

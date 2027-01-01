@@ -12,7 +12,7 @@ use libfuzzer_sys::fuzz_target;
 use michi_core::pipeline::{NotRunReason, SkipReason, StepStatus, UnknownCause};
 use michi_core::toon::Value;
 use michi_core::{
-    render_kv, render_recovery, Audience, CallToolResult, ContentBlock, Hint, KvItem, KvValue, RecoveryHint,
+    render_kv, render_recovery, Audience, CallToolResult, ContentBlock, Hint, KvItem, RecoveryHint,
 };
 use michi_pipeline::{
     AttemptRecord, Effect, ExecutionError, PlanFingerprint, ReplayClass, RunId, RunRecord, StepId, StepRecord,
@@ -46,7 +46,6 @@ struct WireResult {
 fuzz_target!(|data: &[u8]| {
     // Raw bytes into every wire type.
     round_trip::<Value>(data);
-    round_trip::<KvValue>(data);
     round_trip::<Hint>(data);
     round_trip::<Audience>(data);
     round_trip::<StepStatus>(data);
@@ -79,7 +78,7 @@ fuzz_target!(|data: &[u8]| {
     }
 
     // Accepted wire values go through the renderers: line breaks in caller text must not make lines.
-    if let Some(value) = round_trip::<KvValue>(data) {
+    if let Some(value) = round_trip::<Value>(data) {
         if let Ok(out) = render_kv(&[KvItem::new("k", value)]) {
             assert!(!out.contains('\r'), "raw CR in {out:?}");
             assert_eq!(out.matches('\n').count(), 0, "one field is one line: {out:?}");

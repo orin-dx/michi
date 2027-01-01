@@ -110,7 +110,7 @@ totalCount: 1
 help[1]: Call update_issue with id=<id>
 ```
 
-`KvValue::Text` is a string; `Int` and `Bool` are literals; `Float(f, decimals)` is `f` rounded to `decimals` places, written in canonical form (`Float(1.5, 3)` → `1.5`, NaN → `null`); `Duration` is the string `1.5s`; `Missing` is `null`.
+Each value is a `Value`, the same type a list cell holds, and renders the same token as in a list: `Str` is a string; `Int`, `UInt` and `Bool` are literals; `Float(f)` is `f` in canonical form with its shortest round-trip digits; `Value::fixed(f, places)` is `f` rounded to `places` places, written in canonical form (`fixed(1.5, 3)` → `1.5`, NaN → `null`); `Duration` is the string `1.5s`; `Null` is `null`.
 
 **Recovery hints (`recovery::render_recovery`, appended by `AgentResponse`, `DomainError` and `PartialSuccess`)** — a tabular array (§9.3) with three primitive columns. `params` is the string holding the parameters' compact JSON object, exactly the `params` object of the JSON companions (`"{}"` when empty); `reason` is `null` when absent:
 
@@ -250,6 +250,7 @@ A string cell longer than `max_cell_len` chars (default 200) is cut, and the cut
 
 - Integers render with their exact digits, including `u64`/`usize` values above `i64::MAX` (`Value::UInt`, also produced by serde `list()`). Numeric cells are never truncated.
 - Floats use the shortest digits that round-trip, without exponent for `1e-6 <= |n| < 1e21` and without trailing fractional zeros (`1.0` → `1`, `1e6` → `1000000`); outside that range they use a lowercase, signed exponent (`1e+21`, `2.5e-7`). `-0` renders as `0`; NaN and ±Infinity render as `null`.
+- `Value::fixed(f, places)` rounds first, then writes the rounded float the same way, never padded (`fixed(3.14159, 2)` → `3.14`, `fixed(3.0, 2)` → `3`). `Value::Duration` is the string `1.5s`, never quoted. Neither is truncated.
 - Booleans: `true` / `false`. `Value::Null` and a missing serde field render as `null`, distinct from the empty string `""`.
 
 ## Out of scope

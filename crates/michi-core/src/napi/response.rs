@@ -157,7 +157,7 @@ impl JsAgentResponse {
     fn add_kv_items(&mut self, items: Vec<JsKvItem>, total_count: Option<JsCount>) -> napi::Result<()> {
         let converted = items
             .into_iter()
-            .map(|i| Ok(crate::kv::KvItem::new(i.key, i.value.into_cell()?.into())))
+            .map(|i| Ok(crate::kv::KvItem::new(i.key, crate::toon::Value::from(i.value.into_cell()?))))
             .collect::<napi::Result<Vec<_>>>()?;
         let (section, next_seq) = self.inner.next_kv_sugar_section(converted, total_count.map(JsCount::get));
         let mut next = self.tracker;

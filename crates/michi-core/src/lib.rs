@@ -117,7 +117,7 @@ pub use audience::Audience;
 pub use budget::BudgetSummary;
 pub use error::{DomainError, ErrorClass, ErrorCode, MAY_HAVE_TAKEN_EFFECT_HINT};
 pub use hints::{append_hints, render_hints, Hint};
-pub use kv::{render_kv, KvError, KvItem, KvValue};
+pub use kv::{render_kv, KvError, KvItem};
 pub use mcp::{CallToolResult, ContentBlock, JsonObject, StructuredContent, StructuredContentError};
 pub use partial_success::{CompletedOp, DuplicateOpIndex, FailedOp, PartialSuccess, SkippedOp};
 pub use provenance::{ProvenanceBlock, ProvenanceEntry};
@@ -125,6 +125,7 @@ pub use recovery::{append_recovery, render_recovery, RecoveryHint};
 pub use response::{AgentResponse, OutputFormat};
 pub use section::{Section, SectionBody};
 pub use status::{Health, StatusItem, StatusResponse};
+pub use toon::Value;
 
 // Explicit lists, not globs: a glob would silently re-export every item later added to these modules at the crate
 // root, and could shadow or clash with another root name in a minor release.
@@ -204,7 +205,7 @@ mod tests {
         assert_send_sync_static::<ErrorCode>();
         assert_send_sync_static::<Hint>();
         assert_send_sync_static::<KvItem>();
-        assert_send_sync_static::<KvValue>();
+        assert_send_sync_static::<Value>();
         assert_send_sync_static::<ContentBlock>();
         assert_send_sync_static::<CallToolResult>();
         assert_send_sync_static::<RecoveryHint>();

@@ -151,7 +151,7 @@ napi = ["dep:napi", "dep:napi-derive", "serde"]
 Default features add no runtime dependency beyond `compact_str`. `thiserror` stays a workspace dependency for `michi-pipeline`.
 
 - `serde` and `serde_json` only enter `michi-core`'s tree through the `serde` feature, which `schemars` and `napi` (typed `structuredContent`, wire-conformant MCP types) turn on — never unconditionally. `compact_str`'s own `serde` feature is enabled by michi-core's `serde` feature only, and `serde_json/float_roundtrip` keeps parsed floats correctly rounded.
-- `kv::KvValue` fills the role `serde_json::Value` would have for every consumer who doesn't opt in, at zero dependency cost.
+- `Value` (`toon::Value`, also at the crate root) fills the role `serde_json::Value` would have for every consumer who doesn't opt in, at zero dependency cost: one scalar type for list cells, KV values, status values and recovery parameters.
 - `preserve_order` keeps `toon::list()`'s field order matching each struct's declared order instead of alphabetizing it.
 - `schemars` (1.x, implies `serde`) derives `JsonSchema` on the types serde serializes, generating JSON Schema 2020-12; `miette` implements `miette::Diagnostic` for `DomainError`.
 
@@ -187,7 +187,7 @@ michi/                           (workspace root — virtual manifest, no packag
                                   # is a known, tracked naming staleness)
         int_schema.rs            # integer JSON Schemas (schemars feature, private)
         json.rs                  # the hand-built JSON writers every structured companion shares (private)
-        kv/mod.rs                # render_kv(), KvItem, KvValue, KvError
+        kv/mod.rs                # render_kv(), KvItem, KvError
         mcp.rs                   # ContentBlock, JsonObject, CallToolResult, StructuredContentError — always compiled
         napi.rs                  # NAPI module root: docs, lints, module list (napi feature only)
         napi/

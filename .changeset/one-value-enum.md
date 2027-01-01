@@ -1,0 +1,30 @@
+---
+michi-core: minor
+michi-node: minor
+---
+
+**One value type for every cell: list cells, KV items, status items and recovery-hint parameters now all take `Value`.** A fixed-decimal number or a duration renders the same token wherever you put it, instead of only where the old KV type allowed it.
+
+- Why it matters: precision and duration used to work in KV items only, so a value moved between a list and a KV block could render differently. One type removes that gap.
+- Limits: rendered output for every existing Rust call is unchanged. In JS, only list cells change (below).
+
+**Rust (`michi-core`)**
+
+**Breaking:** `kv::KvValue` is removed. `toon::Value` (also `michi_core::Value`) replaces it in `KvItem`, `StatusItem` and `RecoveryHint` parameters. `RecoveryHint::params()` now returns `&[(String, Value)]`. Replace each variant:
+
+- `KvValue::Text(s)` -> `Value::Str(s.into())`, or pass the string directly.
+- `KvValue::Int(n)` -> `Value::Int(n)`; `KvValue::Bool(b)` -> `Value::Bool(b)`; `KvValue::Missing` -> `Value::Null`.
+- `KvValue::Float(f, KvValue::FULL_PRECISION)` -> `Value::Float(f)`. `KvValue::FULL_PRECISION` is gone.
+- `KvValue::Float(f, d)` -> `Value::fixed(f, d)` (the variant is `Value::Fixed { value, places }`).
+- `KvValue::Duration(d)` -> `Value::Duration(d)`, or `d.into()`.
+
+`KvItem::new`, `StatusItem::new` and `RecoveryHint::param` now take `impl Into<Value>`, so `.param("state", "open")` works without wrapping.
+
+- New: `Value::UInt` is accepted in KV items, status items and recovery-hint parameters. `Value::Fixed` and `Value::Duration` are accepted in list cells.
+- `Value` is `#[non_exhaustive]`: an exhaustive `match` on it gains arms for `Fixed` and `Duration`.
+
+**Breaking:** with the `serde` feature, `KvValue`'s serialized forms (`Text`, `Missing`, the `[f64, u8]` tuple) are gone. Serialized `KvValue` JSON you stored no longer deserializes; rewrite it to the `Value` form. `Value` gains `{"Fixed":{"value":...,"places":...}}` and `{"Duration":{"secs":...,"nanos":...}}`. A non-finite `value` is written as `"NaN"`, `"Infinity"` or `"-Infinity"`.
+
+**JS (`@orin-dx/michi`)**
+
+**Breaking:** a list cell (`items()` rows and `renderToon`) with `decimalsVal` now rounds to it: `3.14159` with `decimalsVal: 2` renders `3.14`. Before, lists ignored `decimalsVal` and rendered the full value. Drop `decimalsVal` from list cells where you want the full number. KV and status values are unchanged, and no API shapes change.

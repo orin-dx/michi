@@ -9,7 +9,7 @@
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
-use michi_core::kv::{render_kv, KvItem, KvValue};
+use michi_core::kv::{render_kv, KvItem};
 use michi_core::toon::{render_toon, ToonOptions, Value};
 use michi_core::truncate::truncate;
 use michi_core::truncation::truncate_by_size;
@@ -81,7 +81,7 @@ fn render_kv_is_linear_in_items() {
     assert_linear(
         "render_kv items",
         1_000,
-        |n| (0..n).map(|i| KvItem::new(format!("key{i}"), KvValue::Text(format!("value {i}")))).collect::<Vec<_>>(),
+        |n| (0..n).map(|i| KvItem::new(format!("key{i}"), Value::from(format!("value {i}")))).collect::<Vec<_>>(),
         |items| {
             black_box(render_kv(items).expect("valid items"));
         },
@@ -228,7 +228,7 @@ fn status(n: usize) -> michi_core::StatusResponse {
     use michi_core::{Health, StatusItem, StatusResponse};
     let items = (0..n)
         .map(|i| {
-            StatusItem::new(format!("check{i}"), KvValue::Float(i as f64 / 7.0, 2))
+            StatusItem::new(format!("check{i}"), Value::fixed(i as f64 / 7.0, 2))
                 .health(Health::Degraded(format!("slow {i}")))
         })
         .collect();

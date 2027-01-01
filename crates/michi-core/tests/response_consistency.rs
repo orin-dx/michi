@@ -2,7 +2,7 @@
 //! never hidden by a validation failure, a validation failure is the one `error` object shape, a section's
 //! `totalCount` comes from one rule, and no hint source drops another's hints.
 
-use michi_core::kv::{KvItem, KvValue};
+use michi_core::kv::KvItem;
 use michi_core::toon::Value;
 use michi_core::{
     truncate_by_count, AgentResponse, Audience, BudgetSummary, DomainError, ErrorCode, Hint, OutputFormat, Section,
@@ -160,7 +160,7 @@ fn an_error_and_a_root_key_collision_report_both_and_keep_the_errors_causes_hint
 
 #[test]
 fn an_error_and_an_invalid_kv_section_name_the_kv_code() {
-    let dup = vec![KvItem::new("k", KvValue::Int(1)), KvItem::new("k", KvValue::Int(2))];
+    let dup = vec![KvItem::new("k", Value::Int(1)), KvItem::new("k", Value::Int(2))];
     let r = AgentResponse::new("t").kv_items(dup).error(DomainError::new(ErrorCode::Conflict, "stale"));
     let (text, v) = assert_same_on_every_surface(&r);
     assert!(text.starts_with("error: conflict\nmessage: stale\ncauses[1]: \"kv_validation_failed: "), "{text}");
@@ -172,7 +172,7 @@ fn an_error_and_an_invalid_kv_section_name_the_kv_code() {
 
 #[test]
 fn a_validation_failure_is_an_error_object_with_the_same_keys() {
-    let dup = vec![KvItem::new("k", KvValue::Int(1)), KvItem::new("k", KvValue::Int(2))];
+    let dup = vec![KvItem::new("k", Value::Int(1)), KvItem::new("k", Value::Int(2))];
     let cases = [
         (
             AgentResponse::new("t").section(bad_list()),
@@ -206,7 +206,7 @@ fn text_total(text: &str) -> Option<u64> {
 #[test]
 fn text_and_json_report_the_same_total_for_every_section_kind() {
     let row = || vec![Value::Int(1)];
-    let kv = |n: usize| (0..n).map(|i| KvItem::new(format!("k{i}"), KvValue::Int(1))).collect::<Vec<_>>();
+    let kv = |n: usize| (0..n).map(|i| KvItem::new(format!("k{i}"), Value::Int(1))).collect::<Vec<_>>();
     let mut cases = Vec::new();
     for total in [None, Some(0), Some(1), Some(2), Some(5)] {
         for n in [0usize, 1, 2] {

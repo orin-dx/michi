@@ -10,17 +10,20 @@ use std::time::Duration;
 use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
 use michi_core::audience::Audience;
-use michi_core::kv::{KvItem, KvValue};
+use michi_core::kv::KvItem;
 use michi_core::recovery::RecoveryHint;
 use michi_core::toon::Value;
 use michi_core::{AgentResponse, BudgetSummary, DomainError, ErrorCode, OutputFormat, ProvenanceBlock, Section};
 
+/// Every `Value` variant, for list cells, KV values and recovery parameters alike.
 #[derive(Arbitrary, Debug)]
 enum FuzzValue {
     Str(String),
     Int(i64),
     UInt(u64),
     Float(u64),
+    Fixed(u64, u8),
+    Duration(u64, u32),
     Bool(bool),
     Null,
 }
@@ -32,6 +35,8 @@ impl FuzzValue {
             Self::Int(n) => Value::Int(n),
             Self::UInt(n) => Value::UInt(n),
             Self::Float(bits) => Value::Float(f64::from_bits(bits)),
+            Self::Fixed(bits, places) => Value::fixed(f64::from_bits(bits), places),
+            Self::Duration(secs, nanos) => Value::Duration(Duration::new(secs, nanos % 1_000_000_000)),
             Self::Bool(b) => Value::Bool(b),
             Self::Null => Value::Null,
         }
@@ -39,32 +44,9 @@ impl FuzzValue {
 }
 
 #[derive(Arbitrary, Debug)]
-enum FuzzKvValue {
-    Text(String),
-    Int(i64),
-    Float(u64, u8),
-    Bool(bool),
-    Duration(u64, u32),
-    Missing,
-}
-
-impl FuzzKvValue {
-    fn into_kv(self) -> KvValue {
-        match self {
-            Self::Text(s) => KvValue::Text(s),
-            Self::Int(n) => KvValue::Int(n),
-            Self::Float(bits, d) => KvValue::Float(f64::from_bits(bits), d),
-            Self::Bool(b) => KvValue::Bool(b),
-            Self::Duration(secs, nanos) => KvValue::Duration(Duration::new(secs, nanos % 1_000_000_000)),
-            Self::Missing => KvValue::Missing,
-        }
-    }
-}
-
-#[derive(Arbitrary, Debug)]
 struct FuzzRecovery {
     tool: String,
-    params: Vec<(String, FuzzKvValue)>,
+    params: Vec<(String, FuzzValue)>,
     reason: Option<String>,
 }
 
@@ -72,7 +54,7 @@ impl FuzzRecovery {
     fn into_recovery(self) -> RecoveryHint {
         let mut r = RecoveryHint::new(self.tool);
         for (k, v) in self.params.into_iter().take(8) {
-            r = r.param(k, v.into_kv());
+            r = r.param(k, v.into_value());
         }
         if let Some(reason) = self.reason {
             r = r.reason(reason);
@@ -91,7 +73,7 @@ enum FuzzSection {
     },
     Kv {
         name: String,
-        items: Vec<(String, FuzzKvValue)>,
+        items: Vec<(String, FuzzValue)>,
         total: Option<u16>,
     },
     Text {
@@ -143,7 +125,7 @@ fuzz_target!(|input: Input| {
                 Section::toon(name, fields, rows).total_count(total.map(usize::from))
             }
             FuzzSection::Kv { name, items, total } => {
-                let items = items.into_iter().take(8).map(|(k, v)| KvItem::new(k, v.into_kv())).collect();
+                let items = items.into_iter().take(8).map(|(k, v)| KvItem::new(k, v.into_value())).collect();
                 Section::kv(name, items).total_count(total.map(usize::from))
             }
             FuzzSection::Text { name, body, count, total } => {

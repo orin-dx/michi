@@ -646,7 +646,7 @@ mod tests {
     fn michi_writers_produce_checked_objects() {
         let err = crate::DomainError::new(crate::ErrorCode::Timeout, "a \"q\"\n")
             .hint("h")
-            .recovery(crate::RecoveryHint::new("t").param("k", crate::KvValue::Int(-1)));
+            .recovery(crate::RecoveryHint::new("t").param("k", crate::Value::Int(-1)));
         let resp = crate::AgentResponse::new("t").hint("h").recovery_hint(crate::RecoveryHint::new("r"));
         for result in [
             err.to_call_tool_result(crate::mcp::StructuredContent::Include),

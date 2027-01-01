@@ -1,7 +1,7 @@
 //! Root-key collisions and text sections: every response is valid TOON whatever the caller's data (spec 07, review
 //! findings). A collision renders the visible `toon_validation_failed` error naming the key, on every surface.
 
-use michi_core::kv::{KvItem, KvValue};
+use michi_core::kv::KvItem;
 use michi_core::toon::Value;
 use michi_core::{AgentResponse, BudgetSummary, OutputFormat, ProvenanceBlock, Section};
 
@@ -17,7 +17,7 @@ fn list(name: &str) -> Section {
 }
 
 fn kv(key: &str) -> KvItem {
-    KvItem::new(key, KvValue::Int(1))
+    KvItem::new(key, Value::Int(1))
 }
 
 /// Every surface agrees: error flag set, the visible error body names `key`, and the text is valid TOON. A KV key
@@ -185,7 +185,7 @@ mod report_sections_named_like_the_type {
     use michi_core::{StatusItem, StatusResponse};
 
     fn status() -> StatusResponse {
-        StatusResponse::new("tool", "desc", vec![StatusItem::new("db", KvValue::Text("ok".into()))])
+        StatusResponse::new("tool", "desc", vec![StatusItem::new("db", Value::from("ok"))])
     }
 
     fn assert_valid(r: &AgentResponse) {

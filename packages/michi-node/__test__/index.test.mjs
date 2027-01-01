@@ -699,6 +699,16 @@ void describe('rejection instead of coercion', () => {
     assert.strictEqual(rounded, 'score: 1.234568', 'an explicit decimalsVal still rounds')
   })
 
+  void it('a list cell rounds to decimalsVal like a KV value, and keeps its digits without it', () => {
+    const cell = (floatVal, decimalsVal) => ({ type: 'float', floatVal, decimalsVal })
+    const out = renderToon({
+      typeName: 'prices',
+      fields: ['pi', 'whole', 'exact'],
+      rows: [[cell(3.14159, 2), cell(3, 2), { type: 'float', floatVal: 3.14159 }]],
+    })
+    assert.strictEqual(out, 'prices[1]{pi,whole,exact}:\n  3.14,3,3.14159')
+  })
+
   void it('renderKv keeps floats that need more than 255 decimal places', () => {
     // These rendered `score: 0`: the default decimals were capped at 255 and then rounded.
     const kv = (floatVal) => renderKv([{ key: 'score', value: { type: 'float', floatVal } }])
