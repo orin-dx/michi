@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB80M9YPGS6066D1RBAZY0JD",
+  "strategy": "manual-commit",
+  "branch": "feat/one-value-enum",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "crates/michi-core/src/toon/render.rs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 38,
+    "cache_creation_tokens": 223255,
+    "cache_read_tokens": 4207402,
+    "output_tokens": 10043,
+    "api_call_count": 19
+  },
+  "redaction": {
+    "replacements": 581,
+    "layers": {
+      "betterleaks": 27,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 548,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "ba22f473480cbc0ef9103f7d50cec820782d57fd"
+  ]
+}
