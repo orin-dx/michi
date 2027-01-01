@@ -239,6 +239,22 @@ mod tests {
     // The items table writes a status value's own token, the one a KV line writes: a `Fixed` rounded, a duration as
     // `1.5s`, a whole string quoted only as §7.2 requires.
     #[test]
+    fn a_duration_in_the_items_table_is_never_cut_by_the_cell_cap() {
+        // Only a string cell is cut; a duration is a value like a number, so `1.5s` stays whole even under a cap of 3.
+        let r = crate::AgentResponse::new("s")
+            .status(StatusResponse::new(
+                "tool",
+                "desc",
+                vec![StatusItem::new("x", std::time::Duration::from_millis(1500))
+                    .health(Health::Degraded("slow".into()))],
+            ))
+            .truncate_cells_at(3);
+        let text = r.render(crate::OutputFormat::Text);
+        assert!(text.contains("x,1.5s,de\u{2026},sl\u{2026}"), "{text}");
+        assert!(!text.contains("0,value,"), "the duration must not be reported as cut: {text}");
+    }
+
+    #[test]
     fn fixed_duration_and_uint_values_render_their_kv_token_in_the_items_table() {
         for (value, token) in [
             (Value::fixed(0.126, 2), "0.13"),
