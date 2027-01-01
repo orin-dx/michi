@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB9F1BMD23QJT887NMVP55RZ",
+  "strategy": "manual-commit",
+  "branch": "docs/mit-family-stale-refs",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "AGENTS.md",
+    "ARCHITECTURE.md",
+    "CHANGELOG.md",
+    "README.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 12,
+    "cache_creation_tokens": 12418,
+    "cache_read_tokens": 1614200,
+    "output_tokens": 3394,
+    "api_call_count": 6,
+    "subagent_tokens": {
+      "input_tokens": 56,
+      "cache_creation_tokens": 77388,
+      "cache_read_tokens": 3027674,
+      "output_tokens": 23415,
+      "api_call_count": 28
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 609,
+    "layers": {
+      "betterleaks": 27,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 576,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "99ae8241f358e16e47e649e86b0d8914e51ad7f2"
+  ]
+}

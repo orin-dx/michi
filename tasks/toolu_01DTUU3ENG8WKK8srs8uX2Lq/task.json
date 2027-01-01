@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01DTUU3ENG8WKK8srs8uX2Lq",
+  "agent_id": "abd23a91b807178b2",
+  "subagent_type": "general-purpose",
+  "task_description": "Audit 1.0 readiness per ADR 9",
+  "token_usage": {
+    "input_tokens": 62,
+    "cache_creation_tokens": 98810,
+    "cache_read_tokens": 2621308,
+    "output_tokens": 14660,
+    "api_call_count": 31
+  },
+  "started_at": "2027-01-01T12:24:35.880502-08:00",
+  "completed_at": "2027-01-01T12:28:03.755879-08:00"
+}
