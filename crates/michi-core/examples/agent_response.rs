@@ -5,15 +5,16 @@
 // println! is scoped to library code, not demonstration binaries.
 #![allow(clippy::disallowed_macros)]
 
-use michi_core::kv::{KvItem, KvValue};
+use michi_core::kv::KvItem;
 use michi_core::response::{AgentResponse, OutputFormat};
+use michi_core::Value;
 
 fn main() {
     let response = AgentResponse::new("issue")
         .kv_items(vec![
-            KvItem::new("id", KvValue::Text("issue-51815".into())),
-            KvItem::new("title", KvValue::Text("[Bug]: Telegram plugin".into())),
-            KvItem::new("state", KvValue::Text("open".into())),
+            KvItem::new("id", Value::from("issue-51815")),
+            KvItem::new("title", Value::from("[Bug]: Telegram plugin")),
+            KvItem::new("state", Value::from("open")),
         ])
         .hint("Run `gh-axi issue view <number>` to view an issue")
         .human_content("Issue #51815 is currently open in the Telegram plugin module.");

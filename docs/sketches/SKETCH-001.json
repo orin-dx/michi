@@ -1,0 +1,97 @@
+{
+  "id": "SKETCH-001",
+  "title": "Decision 1: one value type or two",
+  "brief": {
+    "problem": "michi-core has two value enums, toon::Value for list cells and kv::KvValue for KV items, recovery params and status values. They overlap in four kinds and differ in five (string type, UInt, float precision, Duration, Null vs Missing); the napi layer already merges them into one Cell. Settle the model before 1.0.",
+    "audience": "michi's owner, deciding the public value model before 1.0",
+    "constraints": [
+      "Pre-1.0 breakage is fine; no compat shims or legacy surface kept for 1.0",
+      "michi-core's default build depends only on compact_str",
+      "Rendered bytes of every existing output stay identical unless an option says why not",
+      "The Rust/JS parity corpus keeps passing"
+    ],
+    "non_goals": [
+      "Building or benchmarking any option",
+      "Changing the TOON format"
+    ]
+  },
+  "status": "decided",
+  "round": 1,
+  "options": [
+    {
+      "id": "OPT-two-closed",
+      "title": "Keep two enums, close the gaps",
+      "summary": "toon::Value and KvValue stay; KvValue gains UInt, Missing is renamed Null, one float printer is shared.",
+      "structure": "Two types, one per renderer; precision stays on KvValue::Float.",
+      "status": "rejected",
+      "assumptions": [
+        "The status conversion from KvValue to list cells stays"
+      ],
+      "open_questions": [],
+      "renders": [
+        {
+          "kind": "file",
+          "location": ".scratch/SKETCH-001/board.html",
+          "viewport": "1440x900",
+          "theme": "light"
+        }
+      ],
+      "reason": "Owner chose OPT-one-value-variants."
+    },
+    {
+      "id": "OPT-precision-on-item",
+      "title": "One Value; precision lives on the container",
+      "summary": "One Value enum; display decimals move to KvItem (and StatusItem and recovery params); Duration becomes a formatted string.",
+      "structure": "One type for data; display precision is a property of each container, not the value.",
+      "status": "rejected",
+      "assumptions": [
+        "JS decimalsVal moves from ToonValue to KvItem"
+      ],
+      "open_questions": [
+        "Is the serde form of a value used as a data contract anywhere?"
+      ],
+      "renders": [
+        {
+          "kind": "file",
+          "location": ".scratch/SKETCH-001/board.html",
+          "viewport": "1440x900",
+          "theme": "light"
+        }
+      ],
+      "reason": "Owner chose OPT-one-value-variants."
+    },
+    {
+      "id": "OPT-one-value-variants",
+      "title": "One Value with fixed-precision and duration variants",
+      "summary": "One Value enum: Str, Int, UInt, Float (shortest digits), Fixed { value, places }, Duration, Bool, Null. FULL_PRECISION and the KV-to-cell conversion go away.",
+      "structure": "One type everywhere; precision and duration are kinds of value, so they travel with it into any container.",
+      "status": "chosen",
+      "assumptions": [
+        "A list cell with decimalsVal starts rounding in JS (opt-in, the one rendered change)"
+      ],
+      "open_questions": [
+        "Keep CompactString for KV text too?",
+        "Name the variant Fixed or Decimal?"
+      ],
+      "renders": [
+        {
+          "kind": "file",
+          "location": ".scratch/SKETCH-001/board.html",
+          "viewport": "1440x900",
+          "theme": "light"
+        }
+      ],
+      "reason": "Precision and duration travel with the value into every container; matches the napi Cell; no consumer uses Float decimals or Duration, so migration is renames."
+    }
+  ],
+  "decisions": [
+    {
+      "option_id": "OPT-one-value-variants",
+      "decision": "chosen",
+      "reason": "Owner picked the recommended option: one Value enum with Fixed and Duration variants, before 1.0.",
+      "date": "2027-01-01"
+    }
+  ],
+  "fidelity": "sketch",
+  "reasoning": "Non-visual API exploration, so no direction step; the three options differ in where precision lives (on one of two types, on the container, or on the value). Consumer usage at origin/main (firkin 18 KvValue uses: Int, Text, Bool only; monokl 1) keeps any merge cheap. Recommendation given on request: OPT-one-value-variants."
+}

@@ -114,7 +114,7 @@
     },
     {
       "name": "list_cell_types",
-      "note": "every cell type; a list ignores decimalsVal",
+      "note": "every cell type; a float with decimalsVal rounds to that many places, without it keeps its shortest digits",
       "typeName": "cells",
       "steps": [
         {
@@ -185,6 +185,37 @@
       "text": "cells[2]{s,n,x,y,ok,none}:\n  a,-7,1.5,0.1,true,null\n  b,9007199254740991,0,100,false,null",
       "json": "{\"body\":\"cells[2]{s,n,x,y,ok,none}:\\n  a,-7,1.5,0.1,true,null\\n  b,9007199254740991,0,100,false,null\",\"sections\":[{\"name\":\"cells\",\"kind\":\"toon\",\"fields\":[\"s\",\"n\",\"x\",\"y\",\"ok\",\"none\"],\"rows\":[[\"a\",-7,1.5,0.1,true,null],[\"b\",9007199254740991,0,100,false,null]],\"returnedCount\":2,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
       "user": "cells[2]{s,n,x,y,ok,none}:\n  a,-7,1.5,0.1,true,null\n  b,9007199254740991,0,100,false,null"
+    },
+    {
+      "name": "list_cell_decimals",
+      "note": "decimalsVal rounds a list cell as it does a KV value, and never pads",
+      "typeName": "prices",
+      "steps": [
+        {
+          "op": "items",
+          "fields": [
+            "pi",
+            "whole"
+          ],
+          "rows": [
+            [
+              {
+                "type": "float",
+                "floatVal": 3.14159,
+                "decimalsVal": 2
+              },
+              {
+                "type": "float",
+                "floatVal": 3.0,
+                "decimalsVal": 2
+              }
+            ]
+          ]
+        }
+      ],
+      "text": "prices[1]{pi,whole}:\n  3.14,3",
+      "json": "{\"body\":\"prices[1]{pi,whole}:\\n  3.14,3\",\"sections\":[{\"name\":\"prices\",\"kind\":\"toon\",\"fields\":[\"pi\",\"whole\"],\"rows\":[[3.14,3]],\"returnedCount\":1,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
+      "user": "prices[1]{pi,whole}:\n  3.14,3"
     },
     {
       "name": "list_empty",

@@ -9,7 +9,7 @@ pub use audience::Audience;
 pub use budget::BudgetSummary;
 pub use error::{DomainError, ErrorClass, ErrorCode, MAY_HAVE_TAKEN_EFFECT_HINT};
 pub use hints::{append_hints, render_hints, Hint};
-pub use kv::{render_kv, KvError, KvItem, KvValue};
+pub use kv::{render_kv, KvError, KvItem};
 pub use mcp::{CallToolResult, ContentBlock, JsonObject, StructuredContentError};
 pub use partial_success::{CompletedOp, DuplicateOpIndex, FailedOp, PartialSuccess, SkippedOp};
 pub use provenance::{ProvenanceBlock, ProvenanceEntry};
@@ -17,6 +17,7 @@ pub use recovery::{append_recovery, render_recovery, RecoveryHint};
 pub use response::{AgentResponse, OutputFormat};
 pub use section::{Section, SectionBody};
 pub use status::{Health, StatusItem, StatusResponse};
+pub use toon::Value;
 pub use resilience::{
     is_retryable_status, next_retry_delay, parse_retry_after, parse_retry_after_at, IdempotencyKey, RetryBudget,
     RetryConfig, RetryConfigError,
@@ -91,16 +92,20 @@ pub const MAX_FIELDS: usize = 1_000;
 pub const MAX_CELLS: usize = 1_000_000;
 pub const MAX_TRUNCATION_HINT_CHARS: usize = 256;
 
+/// The one value type: a list cell, a KV value, a status value and a recovery parameter. Also `michi_core::Value`.
 #[non_exhaustive]
 pub enum Value {
     Str(compact_str::CompactString),
     Int(i64),
     UInt(u64),  // From<u64>/From<usize> above i64::MAX; always an exact unquoted number
-    Float(f64), // NaN/±Infinity render as null; serde writes them as "NaN"/"Infinity"/"-Infinity" and reads them back
+    Float(f64), // shortest round-trip digits; NaN/±Infinity render as null; serde writes them as "NaN"/"Infinity"/"-Infinity"
+    Fixed { value: f64, places: u8 }, // rounded to `places`, then canonical form, never padded: fixed(1.5, 3) is 1.5
+    Duration(std::time::Duration),    // the string 1.5s (`{secs:.1}s`) in TOON and JSON alike; never cut
     Bool(bool),
     Null,
 }
 
+impl Value { pub const fn fixed(value: f64, places: u8) -> Self; }
 impl From<&str> for Value { ... }    // also &String, String, CompactString, Cow<str>
 impl From<Option<String>> for Value { ... } // None is Null
 impl From<i32> for Value { ... }     // also u32, i64
@@ -108,6 +113,7 @@ impl From<u64> for Value { ... }     // also usize: Int when it fits i64, otherw
 impl From<f32> for Value { ... }     // keeps the f32's shortest digits: 0.1f32 renders 0.1
 impl From<f64> for Value { ... }
 impl From<bool> for Value { ... }
+impl From<std::time::Duration> for Value { ... }
 impl Display for Value { ... }       // content without TOON quoting; numbers in canonical form
 
 #[non_exhaustive]
@@ -491,11 +497,8 @@ Every block renderer returns a finished TOON 4.4 document with no trailing newli
 ```rust
 // michi_core::kv
 #[non_exhaustive]
-pub struct KvItem { pub key: String, pub value: KvValue }
-impl KvItem { pub fn new(key: impl Into<String>, value: KvValue) -> Self; }
-#[non_exhaustive]
-pub enum KvValue { Text(String), Int(i64), Float(f64, u8), Bool(bool), Duration(Duration), Missing }
-impl KvValue { pub const FULL_PRECISION: u8 = u8::MAX; }
+pub struct KvItem { pub key: String, pub value: Value }
+impl KvItem { pub fn new(key: impl Into<String>, value: impl Into<Value>) -> Self; }
 #[non_exhaustive]
 pub enum KvError { ReservedKey { key: String }, DuplicateKey { key: String } }
 /// `key: value` lines. Err for a repeated key (§14.3) or a key michi writes itself (the reserved list, e.g.
@@ -517,10 +520,10 @@ pub fn append_hints(out: &mut String, hints: &[Hint]);
 pub struct RecoveryHint { /* private: tool, params, reason */ }
 impl RecoveryHint {
     pub fn new(tool: impl Into<String>) -> Self;
-    pub fn param(self, key: impl Into<String>, value: KvValue) -> Self;
+    pub fn param(self, key: impl Into<String>, value: impl Into<Value>) -> Self;
     pub fn reason(self, reason: impl Into<String>) -> Self;
     pub fn tool(&self) -> &str;
-    pub fn params(&self) -> &[(String, KvValue)];
+    pub fn params(&self) -> &[(String, Value)];
     pub fn get_reason(&self) -> Option<&str>;
 }
 pub fn render_recovery(hints: &[RecoveryHint]) -> String;    // recovery[N]{tool,params,reason}:
@@ -530,9 +533,9 @@ pub fn append_recovery(out: &mut String, hints: &[RecoveryHint]);
 #[non_exhaustive]
 pub enum Health { Ok, Degraded(String), Error(String) } // reason in the String
 #[non_exhaustive]
-pub struct StatusItem { pub key: String, pub value: KvValue, pub health: Option<Health> }
+pub struct StatusItem { pub key: String, pub value: Value, pub health: Option<Health> }
 impl StatusItem {
-    pub fn new(key: impl Into<String>, value: KvValue) -> Self;   // health: None
+    pub fn new(key: impl Into<String>, value: impl Into<Value>) -> Self;   // health: None
     pub fn health(self, health: Health) -> Self;
 }
 #[non_exhaustive]
@@ -584,9 +587,9 @@ impl Pipeline {
 pub enum Audience { Assistant, User } // serde: "assistant" / "user"
 ```
 
-The structs above are `#[non_exhaustive]` from 0.4.0: build them with their constructors, then read or assign their public fields as before (`PartialSuccess` is read through its getters). Struct literals and exhaustive destructuring work only inside michi-core, so adding a field later is not a breaking change. `Value`, `KvValue`, `RetryConfigError` and the other enums marked `#[non_exhaustive]` above need a `_` arm in a `match` outside michi-core.
+The structs above are `#[non_exhaustive]` from 0.4.0: build them with their constructors, then read or assign their public fields as before (`PartialSuccess` is read through its getters). Struct literals and exhaustive destructuring work only inside michi-core, so adding a field later is not a breaking change. `Value`, `RetryConfigError` and the other enums marked `#[non_exhaustive]` above need a `_` arm in a `match` outside michi-core.
 
-`KvValue::Float(f, decimals)` rounds `f` to `decimals` places and writes the rounded value in canonical TOON number form, so `Float(1.5, 3)` is `1.5`, not `1.500`; `KvValue::FULL_PRECISION` (255) never rounds, so `Float(5e-324, KvValue::FULL_PRECISION)` is `5e-324` in TOON and in the JSON companions, while a smaller count rounds as asked (`Float(1e-300, 2)` is `0`); `Missing` is `null`; `Duration` is the string `1.5s`. `AgentResponse`'s KV path turns a `KvError` into a `kv_validation_failed` error body and sets `is_error`, like `toon_validation_failed` on the TOON path.
+A `Value` renders the same token in every container: a KV line, the status head and items, a list cell and a recovery parameter. `Value::Float(f)` keeps its shortest round-trip digits, so `Float(5e-324)` is `5e-324` in TOON and in the JSON companions; `Value::fixed(f, places)` rounds `f` to `places` and writes the rounded value in canonical TOON number form, so `fixed(1.5, 3)` is `1.5`, not `1.500`, and `fixed(1e-300, 2)` is `0`; `Null` is `null`; `Duration` is the string `1.5s`. Only a `Str` list cell is cut to the cell cap. `AgentResponse`'s KV path turns a `KvError` into a `kv_validation_failed` error body and sets `is_error`, like `toon_validation_failed` on the TOON path.
 
 ## `truncate` — Char-Boundary Truncation
 

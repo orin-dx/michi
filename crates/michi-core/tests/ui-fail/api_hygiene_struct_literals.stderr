@@ -25,14 +25,14 @@ error[E0639]: cannot create non-exhaustive struct using struct expression
 error[E0639]: cannot create non-exhaustive struct using struct expression
  --> tests/ui-fail/api_hygiene_struct_literals.rs:8:13
   |
-8 |     let _ = michi_core::KvItem { key: "k".to_string(), value: michi_core::KvValue::Int(1) };
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+8 |     let _ = michi_core::KvItem { key: "k".to_string(), value: michi_core::Value::Int(1) };
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0639]: cannot create non-exhaustive struct using struct expression
  --> tests/ui-fail/api_hygiene_struct_literals.rs:9:13
   |
-9 |     let _ = michi_core::StatusItem { key: "k".to_string(), value: michi_core::KvValue::Int(1), health: None };
-  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+9 |     let _ = michi_core::StatusItem { key: "k".to_string(), value: michi_core::Value::Int(1), health: None };
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E0639]: cannot create non-exhaustive struct using struct expression
   --> tests/ui-fail/api_hygiene_struct_literals.rs:10:13

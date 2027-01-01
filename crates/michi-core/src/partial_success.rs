@@ -243,8 +243,8 @@ impl PartialSuccess {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kv::KvValue;
     use crate::recovery::RecoveryHint;
+    use crate::toon::Value;
 
     const HEAD: &str = "{index,operation,status,reason}:";
 
@@ -261,7 +261,7 @@ mod tests {
         let ps = ps(
             vec![CompletedOp::new(0, "create_issue"), CompletedOp::new(1, "add_label")],
             vec![fail(2, "assign_user", "User 'ghost' not found")
-                .recovery(RecoveryHint::new("assign_user").param("user", KvValue::Text("alice".into())))],
+                .recovery(RecoveryHint::new("assign_user").param("user", Value::from("alice")))],
             vec![SkippedOp::new(3, "notify_team").reason("budget_exhausted")],
         );
         assert_eq!(

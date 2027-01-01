@@ -7,7 +7,7 @@ use crate::audience::Audience;
 use crate::budget::BudgetSummary;
 use crate::error::{DomainError, ErrorCode};
 use crate::hints::Hint;
-use crate::kv::{KvItem, KvValue};
+use crate::kv::KvItem;
 use crate::provenance::ProvenanceBlock;
 use crate::recovery::RecoveryHint;
 use crate::response::{AgentResponse, OutputFormat, DEFAULT_TRUNCATE_CELLS};
@@ -70,21 +70,38 @@ fn empty_response_and_reserved_name_stay_within_footprint() {
 #[test]
 fn extreme_floats_and_durations_stay_within_footprint() {
     let kv = vec![
-        KvItem::new("max_254", KvValue::Float(f64::MAX, 254)),
-        KvItem::new("neg_max_254", KvValue::Float(-f64::MAX, 254)),
-        KvItem::new("full_subnormal", KvValue::Float(-5e-324, KvValue::FULL_PRECISION)),
-        KvItem::new("near_e6", KvValue::Float(-1.000_000_000_000_000_2e-6, KvValue::FULL_PRECISION)),
-        KvItem::new("nan", KvValue::Float(f64::NAN, 10)),
-        KvItem::new("inf", KvValue::Float(f64::INFINITY, 0)),
-        KvItem::new("dur", KvValue::Duration(Duration::MAX)),
+        KvItem::new("max_254", Value::fixed(f64::MAX, 254)),
+        KvItem::new("neg_max_254", Value::fixed(-f64::MAX, 254)),
+        KvItem::new("full_subnormal", Value::Float(-5e-324)),
+        KvItem::new("near_e6", Value::Float(-1.000_000_000_000_000_2e-6)),
+        KvItem::new("nan", Value::fixed(f64::NAN, 10)),
+        KvItem::new("inf", Value::fixed(f64::INFINITY, 0)),
+        KvItem::new("dur", Value::Duration(Duration::MAX)),
     ];
     let rec = RecoveryHint::new("retry")
-        .param("f", KvValue::Float(-f64::MAX, 254))
-        .param("d", KvValue::Duration(Duration::MAX))
-        .param("s", KvValue::Text("\u{0001}\"\n\\".into()))
+        .param("f", Value::fixed(-f64::MAX, 254))
+        .param("d", Value::Duration(Duration::MAX))
+        .param("s", Value::from("\u{0001}\"\n\\"))
         .reason("because \u{0001}\"\n\\");
+    let cells = vec![
+        Value::fixed(f64::MAX, 254),
+        Value::fixed(-f64::MAX, 255),
+        Value::fixed(-1.000_000_000_000_000_2e-6, 20),
+        Value::Float(-5e-324),
+        Value::Duration(Duration::MAX),
+    ];
+    let fields: Vec<String> = (0..cells.len()).map(|i| format!("f{i}")).collect();
     let r = AgentResponse::new("nums").kv_items(kv).recovery_hint(rec);
     assert_response_within_footprint(&r, "extreme floats and durations");
+    // List cells write the same tokens, and are never cut: a cap of 1 must not shrink the bound below them.
+    for cap in [1, DEFAULT_TRUNCATE_CELLS] {
+        let list = AgentResponse::new("nums").truncate_cells_at(cap).section(Section::toon(
+            "cells",
+            fields.clone(),
+            vec![cells.clone(); 3],
+        ));
+        assert_response_within_footprint(&list, "extreme floats and durations in a list");
+    }
 }
 
 #[test]
@@ -111,7 +128,7 @@ fn validation_failures_and_root_collisions_stay_within_footprint() {
     let r_combined = AgentResponse::new("t")
         .error(DomainError::new(ErrorCode::ExternalFailure, "top \u{0001}").cause("c1").hint("eh"))
         .section(Section::toon("a", vec!["x".into(), "x".into()], vec![]))
-        .section(Section::kv("b", vec![KvItem::new("k", KvValue::Int(1)), KvItem::new("k", KvValue::Int(2))]))
+        .section(Section::kv("b", vec![KvItem::new("k", Value::Int(1)), KvItem::new("k", Value::Int(2))]))
         .section(Section::text("dup", "1"))
         .section(Section::text("dup", "2"));
     assert_response_within_footprint(&r_combined, "caller error + failures + collision");
@@ -193,56 +210,41 @@ fn hostile_string() -> impl Strategy<Value = String> {
     ]
 }
 
+fn float_strategy() -> impl Strategy<Value = f64> {
+    prop_oneof![
+        Just(0.0),
+        Just(-0.0),
+        Just(f64::NAN),
+        Just(f64::INFINITY),
+        Just(f64::NEG_INFINITY),
+        Just(f64::MAX),
+        Just(-f64::MAX),
+        Just(5e-324),
+        Just(1e-300),
+        any::<f64>(),
+    ]
+}
+
+/// Every `Value` variant, for list cells, KV values and recovery parameters alike.
 fn value_strategy() -> impl Strategy<Value = Value> {
     prop_oneof![
         hostile_string().prop_map(Value::from),
         any::<i64>().prop_map(Value::Int),
         any::<u64>().prop_map(Value::UInt),
-        prop_oneof![
-            Just(0.0),
-            Just(-0.0),
-            Just(f64::NAN),
-            Just(f64::INFINITY),
-            Just(f64::NEG_INFINITY),
-            Just(f64::MAX),
-            Just(-f64::MAX),
-            Just(5e-324),
-            any::<f64>(),
-        ]
-        .prop_map(Value::Float),
+        float_strategy().prop_map(Value::Float),
+        (float_strategy(), prop_oneof![0u8..=20, Just(254u8), Just(u8::MAX)])
+            .prop_map(|(f, places)| Value::fixed(f, places)),
+        prop_oneof![Just(Duration::ZERO), Just(Duration::from_millis(1500)), Just(Duration::MAX), any::<Duration>()]
+            .prop_map(Value::Duration),
         any::<bool>().prop_map(Value::Bool),
         Just(Value::Null),
-    ]
-}
-
-fn kv_value_strategy() -> impl Strategy<Value = KvValue> {
-    prop_oneof![
-        hostile_string().prop_map(KvValue::Text),
-        any::<i64>().prop_map(KvValue::Int),
-        (
-            prop_oneof![
-                Just(0.0),
-                Just(f64::NAN),
-                Just(f64::INFINITY),
-                Just(f64::MAX),
-                Just(-f64::MAX),
-                Just(1e-300),
-                any::<f64>(),
-            ],
-            prop_oneof![0u8..=20, Just(254u8), Just(KvValue::FULL_PRECISION)],
-        )
-            .prop_map(|(f, d)| KvValue::Float(f, d)),
-        any::<bool>().prop_map(KvValue::Bool),
-        prop_oneof![Just(Duration::ZERO), Just(Duration::from_millis(1500)), Just(Duration::MAX)]
-            .prop_map(KvValue::Duration),
-        Just(KvValue::Missing),
     ]
 }
 
 fn recovery_strategy() -> impl Strategy<Value = RecoveryHint> {
     (
         hostile_string(),
-        proptest::collection::vec((hostile_string(), kv_value_strategy()), 0..4),
+        proptest::collection::vec((hostile_string(), value_strategy()), 0..4),
         proptest::option::of(hostile_string()),
     )
         .prop_map(|(tool, params, reason)| {
@@ -294,7 +296,7 @@ fn section_strategy() -> impl Strategy<Value = Section> {
 
     let kv = (
         hostile_string(),
-        proptest::collection::vec((hostile_string(), kv_value_strategy()), 0..4),
+        proptest::collection::vec((hostile_string(), value_strategy()), 0..4),
         proptest::option::of(0usize..1000),
     )
         .prop_map(|(name, items, total)| {

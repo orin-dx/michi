@@ -8,7 +8,7 @@ use std::mem::size_of;
 use crate::budget::BudgetSummary;
 use crate::error::DomainError;
 use crate::hints::Hint;
-use crate::kv::{KvItem, KvValue};
+use crate::kv::KvItem;
 use crate::provenance::{ProvenanceBlock, ProvenanceEntry};
 use crate::recovery::RecoveryHint;
 use crate::response::AgentResponse;
@@ -130,64 +130,73 @@ const fn i64_digits(n: i64) -> usize {
     }
 }
 
-/// Upper bound on bytes `json::push_kv_value` writes for `KvValue::Float(f, decimals)`.
-fn json_kv_float_bound(f: f64, _decimals: u8) -> usize {
-    if !f.is_finite() {
-        4 // "null"
-    } else {
-        // `json::push_kv_value` delegates to `toon::push_f64` after rounding, matching TOON's canonical form.
-        MAX_PUSH_F64_BYTES
-    }
-}
-
-/// Byte bounds for one [`KvValue`] across TOON text, JSON `"body"`, and raw JSON.
-fn kv_value_bounds(v: &KvValue) -> (usize, usize, usize, usize) {
+/// Byte bounds for one [`Value`] as a KV value across TOON text, JSON `"body"`, and raw JSON.
+fn kv_value_bounds(v: &Value) -> (usize, usize, usize, usize) {
     // Returns (held_extra, text, json_body, json_raw).
     match v {
-        KvValue::Text(s) => {
+        Value::Str(s) => {
             let c = StrCost::of(s);
-            (s.len(), c.escaped, c.double_escaped, c.escaped)
+            (str_held(s), c.escaped, c.double_escaped, c.escaped)
         }
-        KvValue::Int(n) => {
-            let d = i64_digits(*n);
-            (0, d, d, d)
+        // Every other variant writes the same bounded token wherever it appears.
+        _ => {
+            let (text, json_body, json_raw) = scalar_bounds(v);
+            (0, text, json_body, json_raw)
         }
-        KvValue::Float(f, decimals) => {
-            let json = json_kv_float_bound(*f, *decimals);
-            (0, MAX_PUSH_F64_BYTES, MAX_PUSH_F64_BYTES, json)
-        }
-        KvValue::Bool(b) => {
-            let d = if *b { 4 } else { 5 };
-            (0, d, d, d)
-        }
-        KvValue::Duration(_) => (0, MAX_DURATION_TEXT_BYTES, MAX_DURATION_TEXT_BYTES + 2, MAX_DURATION_JSON_BYTES),
-        KvValue::Missing => (0, 4, 4, 4),
     }
 }
 
-/// Byte bounds for one [`KvValue`] inside a `recovery[].params` JSON object (both in TOON text and in JSON).
-fn recovery_param_value_bounds(v: &KvValue) -> (usize, usize, usize) {
+/// Heap bytes a string value holds beyond the `Value` itself: none when `CompactString` keeps it inline.
+fn str_held(s: &compact_str::CompactString) -> usize {
+    if s.is_heap_allocated() {
+        s.len()
+    } else {
+        0
+    }
+}
+
+/// Byte bounds for one whole [`Value`] token: (TOON text, TOON text inside the JSON `"body"` string, raw JSON). A list
+/// cell that was cut and a string inside the recovery params text cost differently, so callers handle those.
+fn scalar_bounds(v: &Value) -> (usize, usize, usize) {
+    match v {
+        Value::Int(n) => {
+            let d = i64_digits(*n);
+            (d, d, d)
+        }
+        Value::UInt(n) => {
+            let d = u64_digits(*n);
+            (d, d, d)
+        }
+        // A `Fixed` is rounded to another f64 first, so `push_f64`'s bound covers it too; non-finite is `null`.
+        Value::Float(_) | Value::Fixed { .. } => (MAX_PUSH_F64_BYTES, MAX_PUSH_F64_BYTES, MAX_PUSH_F64_BYTES),
+        Value::Bool(b) => {
+            let d = if *b { 4 } else { 5 };
+            (d, d, d)
+        }
+        // TOON writes `1.5s` bare; JSON writes `"1.5s"`.
+        Value::Duration(_) => (MAX_DURATION_TEXT_BYTES, MAX_DURATION_TEXT_BYTES + 2, MAX_DURATION_JSON_BYTES),
+        Value::Null => (4, 4, 4),
+        Value::Str(s) => {
+            let c = StrCost::of(s);
+            (c.escaped, c.double_escaped, c.escaped)
+        }
+    }
+}
+
+/// Byte bounds for one [`Value`] inside a `recovery[].params` JSON object (both in TOON text and in JSON).
+fn recovery_param_value_bounds(v: &Value) -> (usize, usize, usize) {
     // Returns (held_extra, in_toon_params, in_json_params).
     match v {
-        KvValue::Text(s) => {
+        Value::Str(s) => {
             let c = StrCost::of(s);
-            (s.len(), c.double_escaped, c.escaped)
+            (str_held(s), c.double_escaped, c.escaped)
         }
-        KvValue::Int(n) => {
-            let d = i64_digits(*n);
-            (0, d, d)
+        // The params text is JSON, quoted once more as a TOON cell: `"1.5s"` gains two escapes there.
+        Value::Duration(_) => (0, MAX_DURATION_JSON_BYTES + 2, MAX_DURATION_JSON_BYTES),
+        _ => {
+            let (_, _, json) = scalar_bounds(v);
+            (0, json, json)
         }
-        KvValue::Float(f, decimals) => {
-            let d = json_kv_float_bound(*f, *decimals);
-            (0, d, d)
-        }
-        KvValue::Bool(b) => {
-            let d = if *b { 4 } else { 5 };
-            (0, d, d)
-        }
-        // JSON writes `"1.5s"`; TOON escapes the two inner quotes as `\"`.
-        KvValue::Duration(_) => (0, MAX_DURATION_JSON_BYTES + 2, MAX_DURATION_JSON_BYTES),
-        KvValue::Missing => (0, 4, 4),
     }
 }
 
@@ -222,7 +231,7 @@ impl RecoveryStats {
         let mut held = size_of::<RecoveryHint>()
             .saturating_add(r.tool().len())
             .saturating_add(r.get_reason().map_or(0, str::len))
-            .saturating_add(r.params().len().saturating_mul(size_of::<(String, KvValue)>()));
+            .saturating_add(r.params().len().saturating_mul(size_of::<(String, Value)>()));
 
         // `params` as compact JSON: `{` + pairs + `}`, then wrapped in TOON quotes (`"..."`).
         let mut params_toon = 4usize; // `"{}"`
@@ -534,42 +543,12 @@ fn scan_toon(name: &str, name_cost: StrCost, fields: &[String], rows: &[Vec<Valu
                         }
                     }
                 }
-                Value::Int(n) => {
-                    let d = i64_digits(*n);
-                    json_rows = json_rows.saturating_add(d);
+                _ => {
+                    let (t, jb, jr) = scalar_bounds(cell);
+                    json_rows = json_rows.saturating_add(jr);
                     if write_tabular_row {
-                        text = text.saturating_add(d);
-                        json_body = json_body.saturating_add(d);
-                    }
-                }
-                Value::UInt(n) => {
-                    let d = u64_digits(*n);
-                    json_rows = json_rows.saturating_add(d);
-                    if write_tabular_row {
-                        text = text.saturating_add(d);
-                        json_body = json_body.saturating_add(d);
-                    }
-                }
-                Value::Float(_) => {
-                    json_rows = json_rows.saturating_add(MAX_PUSH_F64_BYTES);
-                    if write_tabular_row {
-                        text = text.saturating_add(MAX_PUSH_F64_BYTES);
-                        json_body = json_body.saturating_add(MAX_PUSH_F64_BYTES);
-                    }
-                }
-                Value::Bool(b) => {
-                    let d = if *b { 4 } else { 5 };
-                    json_rows = json_rows.saturating_add(d);
-                    if write_tabular_row {
-                        text = text.saturating_add(d);
-                        json_body = json_body.saturating_add(d);
-                    }
-                }
-                Value::Null => {
-                    json_rows = json_rows.saturating_add(4);
-                    if write_tabular_row {
-                        text = text.saturating_add(4);
-                        json_body = json_body.saturating_add(4);
+                        text = text.saturating_add(t);
+                        json_body = json_body.saturating_add(jb);
                     }
                 }
             }

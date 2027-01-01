@@ -7,24 +7,24 @@
 //! module.
 
 use michi_core::pipeline::{Pipeline, PipelineStep, StepStatus};
-use michi_core::{CompletedOp, FailedOp, Health, KvItem, KvValue, PartialSuccess, RecoveryHint, SkippedOp, StatusItem};
+use michi_core::{CompletedOp, FailedOp, Health, KvItem, PartialSuccess, RecoveryHint, SkippedOp, StatusItem, Value};
 
 #[test]
 fn status_item_constructor_builds_it_from_outside_the_crate() {
-    let item = StatusItem::new("index", KvValue::Int(1)).health(Health::Ok);
+    let item = StatusItem::new("index", Value::Int(1)).health(Health::Ok);
     assert_eq!(item.key, "index");
-    assert_eq!(item.value, KvValue::Int(1));
+    assert_eq!(item.value, Value::Int(1));
     assert_eq!(item.health, Some(Health::Ok));
-    assert_eq!(StatusItem::new("cache", KvValue::Missing).health, None);
+    assert_eq!(StatusItem::new("cache", Value::Null).health, None);
 }
 
 #[test]
 fn kv_item_constructor_builds_it_from_outside_the_crate() {
-    let mut item = KvItem::new("name", KvValue::Text("michi".into()));
+    let mut item = KvItem::new("name", Value::from("michi"));
     assert_eq!(item.key, "name");
-    assert_eq!(item.value, KvValue::Text("michi".into()));
-    item.value = KvValue::Bool(true);
-    assert_eq!(item.value, KvValue::Bool(true));
+    assert_eq!(item.value, Value::from("michi"));
+    item.value = Value::Bool(true);
+    assert_eq!(item.value, Value::Bool(true));
 }
 
 #[test]

@@ -95,7 +95,7 @@ pub fn render_kv(items: Unknown<'_>) -> napi::Result<String> {
 fn kv_document(items: Vec<JsKvItem>) -> napi::Result<String> {
     let converted = items
         .into_iter()
-        .map(|i| Ok(crate::kv::KvItem::new(i.key, i.value.into_cell()?.into())))
+        .map(|i| Ok(crate::kv::KvItem::new(i.key, crate::toon::Value::from(i.value.into_cell()?))))
         .collect::<napi::Result<Vec<_>>>()?;
     crate::kv::render_kv(&converted).map_err(|e| napi::Error::from_reason(format!("kv_validation_failed: {e}")))
 }
@@ -142,7 +142,7 @@ pub(super) fn build_status(
     let status_items = items
         .into_iter()
         .map(|i| {
-            let mut item = crate::status::StatusItem::new(i.key, i.value.into_cell()?.into());
+            let mut item = crate::status::StatusItem::new(i.key, crate::toon::Value::from(i.value.into_cell()?));
             if let Some(health) = parse_health(i.health.as_deref())? {
                 item = item.health(health);
             }

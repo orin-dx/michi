@@ -1113,7 +1113,7 @@ fn push_section_json(out: &mut String, s: &Section) {
                 out.push_str("{\"key\":");
                 json::push_str(out, &item.key);
                 out.push_str(",\"value\":");
-                json::push_kv_value(out, &item.value);
+                json::push_value(out, &item.value);
                 out.push('}');
             });
         }
@@ -1196,7 +1196,7 @@ mod wire_schema {
     struct KvSectionItemWire {
         /// Field name.
         key: String,
-        /// Scalar JSON value (`Duration` renders as a string, `Missing` and non-finite floats as `null`).
+        /// Scalar JSON value (`Duration` renders as a string, `Null` and non-finite floats as `null`).
         #[schemars(schema_with = "scalar_schema")]
         value: serde_json::Value,
     }
@@ -1321,8 +1321,9 @@ mod tests {
 
     #[test]
     fn duplicate_section_names_including_kv_are_rejected_while_sugar_stays_distinct() {
-        use crate::kv::{KvItem, KvValue};
-        let kv = |k: &str| KvItem::new(k, KvValue::Int(1));
+        use crate::kv::KvItem;
+        use crate::toon::Value;
+        let kv = |k: &str| KvItem::new(k, Value::Int(1));
 
         // Explicit Section::kv sharing a name with Section::toon / Section::text / Section::kv must collide.
         let kv_and_toon = AgentResponse::new("t").section(Section::kv("dup", vec![kv("a")])).section(Section::toon(
@@ -1404,8 +1405,9 @@ mod tests {
 
     #[test]
     fn is_error_agrees_with_the_rendered_flag_for_every_target() {
-        use crate::kv::{KvItem, KvValue};
-        let kv = |key: &str| KvItem { key: key.into(), value: KvValue::Int(1) };
+        use crate::kv::KvItem;
+        use crate::toon::Value;
+        let kv = |key: &str| KvItem { key: key.into(), value: Value::Int(1) };
         let cases = [
             AgentResponse::new("t"),
             AgentResponse::new("help"),
@@ -1477,8 +1479,9 @@ mod tests {
     // for the same items, not TOON list structure.
     #[test]
     fn kv_items_path_matches_direct_render_kv_call() {
-        use crate::kv::{KvItem, KvValue};
-        let items = vec![KvItem { key: "id".into(), value: KvValue::Int(1) }];
+        use crate::kv::KvItem;
+        use crate::toon::Value;
+        let items = vec![KvItem { key: "id".into(), value: Value::Int(1) }];
         let r = AgentResponse::new("t").kv_items(items.clone());
         // Without hints or recovery the composed text is exactly the KV document.
         assert_eq!(Ok(r.render(OutputFormat::Text)), crate::kv::render_kv(&items));
@@ -1521,7 +1524,7 @@ mod tests {
     #[cfg(feature = "serde")]
     fn render_json_top_level_keys_are_the_four_plus_the_envelope_keys_that_were_set() {
         use crate::{BudgetSummary, ProvenanceBlock, Section};
-        let kv_item = || crate::kv::KvItem { key: "k".into(), value: crate::kv::KvValue::Int(1) };
+        let kv_item = || crate::kv::KvItem { key: "k".into(), value: crate::toon::Value::Int(1) };
         let section = || Section::text("note", "x");
         let base = ["body", "hints", "isError", "recovery"];
         let cases: Vec<(AgentResponse, Vec<&str>)> = vec![
@@ -1564,9 +1567,9 @@ mod tests {
     #[test]
     #[cfg(feature = "serde")]
     fn recovery_json_entry_shape_and_reason_presence() {
-        use crate::kv::KvValue;
         use crate::recovery::RecoveryHint;
-        let with_reason = RecoveryHint::new("retry").param("n", KvValue::Int(1)).reason("why");
+        use crate::toon::Value;
+        let with_reason = RecoveryHint::new("retry").param("n", Value::Int(1)).reason("why");
         let without_reason = RecoveryHint::new("retry2");
         let r = AgentResponse::new("t").recovery_hint(with_reason).recovery_hint(without_reason);
         let parsed: serde_json::Value = serde_json::from_str(&r.render_json()).expect("valid JSON");
@@ -1581,9 +1584,9 @@ mod tests {
 
     #[test]
     fn render_json_recovery_int_param_is_numeric_not_string() {
-        use crate::kv::KvValue;
         use crate::recovery::RecoveryHint;
-        let recovery = RecoveryHint::new("retry").param("limit", KvValue::Int(10));
+        use crate::toon::Value;
+        let recovery = RecoveryHint::new("retry").param("limit", Value::Int(10));
         let r =
             AgentResponse::new("items").items(vec![vec![Value::from("hit limit")]], &["name"]).recovery_hint(recovery);
         let json = r.render_json();
@@ -1604,7 +1607,7 @@ mod tests {
     #[cfg(feature = "serde")]
     fn hint_and_body_with_quote_backslash_newline_produce_valid_json() {
         let r = AgentResponse::new("items").hint("has \"quotes\" and \\backslash\nand newline").kv_items(vec![
-            crate::kv::KvItem { key: "k".into(), value: crate::kv::KvValue::Text("body \"quoted\" \\slash".into()) },
+            crate::kv::KvItem { key: "k".into(), value: crate::toon::Value::from("body \"quoted\" \\slash") },
         ]);
         let raw = r.render_json();
         let parsed: serde_json::Value = serde_json::from_str(&raw).expect("must be valid JSON");
@@ -1616,19 +1619,21 @@ mod tests {
     // Render(Text) for a lone kv_items() section is exactly the kv document.
     #[test]
     fn render_text_for_kv_items_is_the_kv_document() {
-        use crate::kv::{KvItem, KvValue};
-        let items = vec![KvItem { key: "id".into(), value: KvValue::Int(1) }];
+        use crate::kv::KvItem;
+        use crate::toon::Value;
+        let items = vec![KvItem { key: "id".into(), value: Value::Int(1) }];
         let r = AgentResponse::new("t").kv_items(items.clone());
         assert_eq!(Ok(r.render(OutputFormat::Text)), crate::kv::render_kv(&items));
     }
 
-    // Missing rendered via the AgentResponse Json body is the TOON
+    // Null rendered via the AgentResponse Json body is the TOON
     // `null` literal embedded in the body string, not a nested JSON null.
     #[test]
     #[cfg(feature = "serde")]
-    fn missing_in_kv_items_json_body_is_embedded_null_literal() {
-        use crate::kv::{KvItem, KvValue};
-        let r = AgentResponse::new("t").kv_items(vec![KvItem { key: "k".into(), value: KvValue::Missing }]);
+    fn null_in_kv_items_json_body_is_embedded_null_literal() {
+        use crate::kv::KvItem;
+        use crate::toon::Value;
+        let r = AgentResponse::new("t").kv_items(vec![KvItem { key: "k".into(), value: Value::Null }]);
         let parsed: serde_json::Value = serde_json::from_str(&r.render_json()).expect("valid JSON");
         assert_eq!(parsed["body"].as_str().unwrap(), "k: null");
     }
@@ -1638,11 +1643,12 @@ mod tests {
     #[test]
     #[cfg(feature = "serde")]
     fn float_special_values_in_kv_items_json_body_are_embedded_null() {
-        use crate::kv::{KvItem, KvValue};
+        use crate::kv::KvItem;
+        use crate::toon::Value;
         for (value, token) in [
-            (KvValue::Float(f64::NAN, 2), "null"),
-            (KvValue::Float(f64::INFINITY, 0), "null"),
-            (KvValue::Float(f64::NEG_INFINITY, 0), "null"),
+            (Value::fixed(f64::NAN, 2), "null"),
+            (Value::fixed(f64::INFINITY, 0), "null"),
+            (Value::fixed(f64::NEG_INFINITY, 0), "null"),
         ] {
             let r = AgentResponse::new("t").kv_items(vec![KvItem { key: "k".into(), value }]);
             let parsed: serde_json::Value = serde_json::from_str(&r.render_json()).expect("valid JSON");
@@ -1655,30 +1661,29 @@ mod tests {
     #[test]
     #[cfg(feature = "serde")]
     fn duration_in_kv_items_json_body_is_embedded_token() {
-        use crate::kv::{KvItem, KvValue};
-        let r = AgentResponse::new("t").kv_items(vec![KvItem {
-            key: "k".into(),
-            value: KvValue::Duration(std::time::Duration::from_millis(1500)),
-        }]);
+        use crate::kv::KvItem;
+        use crate::toon::Value;
+        let r = AgentResponse::new("t")
+            .kv_items(vec![KvItem { key: "k".into(), value: Value::Duration(std::time::Duration::from_millis(1500)) }]);
         let parsed: serde_json::Value = serde_json::from_str(&r.render_json()).expect("valid JSON");
         assert_eq!(parsed["body"].as_str().unwrap(), "k: 1.5s");
     }
 
     // RecoveryHint params through AgentResponse's Json
-    // path use json::push_kv_value (bare null for missing and non-finite floats, bare bool), in
+    // path use json::push_value (bare null for null and non-finite floats, bare bool), in
     // contrast to kv_items' plain-text body rendering above.
     #[test]
     #[cfg(feature = "serde")]
-    fn to_ac045_recovery_params_use_json_kv_value_typing() {
-        use crate::kv::KvValue;
+    fn to_ac045_recovery_params_use_json_value_typing() {
         use crate::recovery::RecoveryHint;
-        let cases: Vec<(KvValue, serde_json::Value)> = vec![
-            (KvValue::Missing, serde_json::Value::Null),
-            (KvValue::Float(f64::NAN, 2), serde_json::Value::Null),
-            (KvValue::Float(f64::INFINITY, 0), serde_json::Value::Null),
-            (KvValue::Float(f64::NEG_INFINITY, 0), serde_json::Value::Null),
-            (KvValue::Duration(std::time::Duration::from_millis(1500)), serde_json::json!("1.5s")),
-            (KvValue::Bool(true), serde_json::json!(true)),
+        use crate::toon::Value;
+        let cases: Vec<(Value, serde_json::Value)> = vec![
+            (Value::Null, serde_json::Value::Null),
+            (Value::fixed(f64::NAN, 2), serde_json::Value::Null),
+            (Value::fixed(f64::INFINITY, 0), serde_json::Value::Null),
+            (Value::fixed(f64::NEG_INFINITY, 0), serde_json::Value::Null),
+            (Value::Duration(std::time::Duration::from_millis(1500)), serde_json::json!("1.5s")),
+            (Value::Bool(true), serde_json::json!(true)),
         ];
         for (value, expected) in cases {
             let recovery = RecoveryHint::new("x").param("p", value.clone());
@@ -1859,11 +1864,12 @@ mod tests {
     // Truncate_cells_at has no observable effect on the KV path.
     #[test]
     fn truncate_cells_at_does_not_affect_kv_path() {
-        use crate::kv::{KvItem, KvValue};
+        use crate::kv::KvItem;
+        use crate::toon::Value;
         let long_value = "x".repeat(50);
         let r = AgentResponse::new("t")
             .truncate_cells_at(5)
-            .kv_items(vec![KvItem { key: "k".into(), value: KvValue::Text(long_value.clone()) }]);
+            .kv_items(vec![KvItem { key: "k".into(), value: Value::from(long_value.clone()) }]);
         let out = r.render(OutputFormat::Text);
         assert!(out.contains(&long_value), "value must be untruncated, got: {out}");
     }
@@ -1872,8 +1878,9 @@ mod tests {
     // the rows returned.
     #[test]
     fn section_total_count_is_rendered_on_both_paths_only_when_larger() {
-        use crate::kv::{KvItem, KvValue};
-        let kv = |total| Section::kv("k", vec![KvItem { key: "k".into(), value: KvValue::Int(1) }]).total_count(total);
+        use crate::kv::KvItem;
+        use crate::toon::Value;
+        let kv = |total| Section::kv("k", vec![KvItem { key: "k".into(), value: Value::Int(1) }]).total_count(total);
         let toon = |total| Section::toon("t", vec!["c".into()], vec![vec![Value::from("x")]]).total_count(total);
         let text = |s: Section| AgentResponse::new("t").section(s).render(OutputFormat::Text);
         assert_eq!(text(kv(Some(3))), "k: 1\ntotalCount: 3");

@@ -1,5 +1,5 @@
-//! Serde form of a float that may be NaN or infinite, shared by `KvValue::Float` and `toon::Value::Float`: a JSON
-//! number when finite, else one of the strings `"NaN"`, `"Infinity"` or `"-Infinity"`, which JSON numbers cannot
+//! Serde form of a float that may be NaN or infinite, shared by `Value::Float` and the `value` of `Value::Fixed`: a
+//! JSON number when finite, else one of the strings `"NaN"`, `"Infinity"` or `"-Infinity"`, which JSON numbers cannot
 //! express. Rendered output (TOON and the JSON companions) still writes `null` for a non-finite float; this form is
 //! only for persisting the value itself, so it round-trips exactly.
 

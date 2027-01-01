@@ -21,7 +21,6 @@ michi = { package = "michi-core", version = "0.11" }
 ## Quick start
 
 ```rust
-use michi_core::kv::KvValue;
 use michi_core::toon::Value;
 use michi_core::{AgentResponse, DomainError, ErrorCode, OutputFormat, RecoveryHint, Section, StructuredContent};
 
@@ -45,7 +44,7 @@ let mcp_result = response.to_call_tool_result(StructuredContent::Omit); // conte
 
 let err = DomainError::new(ErrorCode::NotFound, "Issue #9999 was not found")
     .hint("Call `issue list` to see open issues")
-    .recovery(RecoveryHint::new("issue_list").param("state", KvValue::Text("open".into())));
+    .recovery(RecoveryHint::new("issue_list").param("state", "open"));
 let err_mcp = err.to_call_tool_result(StructuredContent::Omit);
 ```
 
@@ -55,7 +54,7 @@ let err_mcp = err.to_call_tool_result(StructuredContent::Omit);
 | --- | --- |
 | Compose lists, KV blocks, text, hints, recovery, budget, provenance, and errors into one reply | `AgentResponse` + `Section` (`response`, `section`) |
 | Render a uniform table of 5+ rows (or serialize `Serialize` structs with `serde`) | `toon::render_toon` / `toon::list` |
-| Render a single item or small set of labelled scalars | `kv::render_kv` (`KvItem`, `KvValue`) |
+| Render a single item or small set of labelled scalars | `kv::render_kv` (`KvItem`, `Value`) |
 | Return a classified error with causes, hints, recovery, and retryability | `DomainError`, `ErrorCode`, `ErrorClass` (`error`) |
 | Report a tool health/orientation check or mixed batch outcome | `StatusResponse` (`status`), `PartialSuccess` (`partial_success`) |
 | Assemble an MCP `tools/call` result with assistant/user audience blocks | `AgentResponse::to_call_tool_result` (`mcp`, `audience`) |

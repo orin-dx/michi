@@ -1,5 +1,5 @@
 use michi_core::error::{DomainError, ErrorCode};
-use michi_core::kv::{render_kv, KvItem, KvValue};
+use michi_core::kv::{render_kv, KvItem};
 use michi_core::partial_success::{CompletedOp, FailedOp, PartialSuccess, SkippedOp};
 use michi_core::recovery::RecoveryHint;
 use michi_core::response::{AgentResponse, OutputFormat};
@@ -35,10 +35,10 @@ fn snapshot_toon_empty_state() {
 #[test]
 fn snapshot_kv_single_item() {
     let items = vec![
-        KvItem::new("id", KvValue::Text("abc-123".into())),
-        KvItem::new("title", KvValue::Text("Fix login".into())),
-        KvItem::new("state", KvValue::Text("open".into())),
-        KvItem::new("count", KvValue::Int(3)),
+        KvItem::new("id", Value::from("abc-123")),
+        KvItem::new("title", Value::from("Fix login")),
+        KvItem::new("state", Value::from("open")),
+        KvItem::new("count", Value::Int(3)),
     ];
     insta::assert_snapshot!(render_kv(&items).expect("valid items"));
 }
@@ -46,9 +46,9 @@ fn snapshot_kv_single_item() {
 #[test]
 fn snapshot_kv_mixed_values() {
     let items = vec![
-        KvItem::new("id", KvValue::Int(1)),
-        KvItem::new("description", KvValue::Text("A longer field value".into())),
-        KvItem::new("x", KvValue::Bool(true)),
+        KvItem::new("id", Value::Int(1)),
+        KvItem::new("description", Value::from("A longer field value")),
+        KvItem::new("x", Value::Bool(true)),
     ];
     insta::assert_snapshot!(render_kv(&items).expect("valid items"));
 }
@@ -59,9 +59,9 @@ fn snapshot_status_mixed_health() {
         "my-tool",
         "does things",
         vec![
-            StatusItem::new("index", KvValue::Text("ready".into())).health(Health::Ok),
-            StatusItem::new("cache", KvValue::Text("warm".into())).health(Health::Degraded("near limit".into())),
-            StatusItem::new("queue", KvValue::Text("down".into())).health(Health::Error("disconnected".into())),
+            StatusItem::new("index", Value::from("ready")).health(Health::Ok),
+            StatusItem::new("cache", Value::from("warm")).health(Health::Degraded("near limit".into())),
+            StatusItem::new("queue", Value::from("down")).health(Health::Error("disconnected".into())),
         ],
     );
     insta::assert_snapshot!(resp.render());
@@ -80,10 +80,7 @@ fn snapshot_agent_response_full() {
 #[test]
 fn snapshot_call_tool_result_kv() {
     let r = AgentResponse::new("issue")
-        .kv_items(vec![
-            KvItem::new("id", KvValue::Text("abc-123".into())),
-            KvItem::new("state", KvValue::Text("open".into())),
-        ])
+        .kv_items(vec![KvItem::new("id", Value::from("abc-123")), KvItem::new("state", Value::from("open"))])
         .human_content("Issue abc-123 is currently open.");
     let result = r.to_call_tool_result(michi_core::StructuredContent::Include);
     insta::assert_debug_snapshot!(result);
@@ -94,7 +91,7 @@ fn snapshot_partial_success_full() {
     let ps = PartialSuccess::try_new(
         vec![CompletedOp::new(0, "create_issue"), CompletedOp::new(1, "add_label")],
         vec![FailedOp::new(2, "assign_user", "User 'ghost' not found")
-            .recovery(RecoveryHint::new("assign_user").param("user", KvValue::Text("alice".into())))],
+            .recovery(RecoveryHint::new("assign_user").param("user", Value::from("alice")))],
         vec![SkippedOp::new(3, "notify_team").reason("budget_exhausted")],
     )
     .expect("distinct indices");

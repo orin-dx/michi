@@ -25,9 +25,10 @@ pub struct JsToonValue {
     /// The value when `type` is `"bool"`.
     #[napi(js_name = "boolVal")]
     pub bool_val: Option<bool>,
-    /// Decimal places when `type` is `"float"` (KV and status render only). Rejected if outside [0, 20]. Omitted, the
-    /// value keeps every digit it needs, so `1e-7` renders `1e-7` and `5e-324` renders `5e-324`. Given, it rounds as
-    /// asked: `1e-7` with `decimalsVal: 2` renders `0`.
+    /// Decimal places when `type` is `"float"`, in a list cell, a KV value or a status value alike. Rejected if
+    /// outside [0, 20]. Omitted, the value keeps every digit it needs, so `1e-7` renders `1e-7` and `5e-324` renders
+    /// `5e-324`. Given, it rounds as asked and never pads: `3.14159` with `decimalsVal: 2` renders `3.14`, `1e-7` with
+    /// `decimalsVal: 2` renders `0`.
     #[napi(js_name = "decimalsVal", ts_type = "number")]
     pub decimals_val: Option<JsDecimals>,
 }
@@ -43,7 +44,7 @@ pub struct JsKvItem {
 }
 
 /// A [`JsToonValue`] checked against its `type` tag: the payload that tag names is present, and no other is read.
-/// Both document families (TOON tables and KV lines) build their value from this, so a tag is validated in one place.
+/// Every value (TOON table cells, KV lines, status items) is built from this, so a tag is validated in one place.
 pub(crate) enum Cell {
     Str(String),
     Int(JsInt),
@@ -75,31 +76,17 @@ impl JsToonValue {
 }
 
 impl From<Cell> for crate::toon::Value {
-    /// A TOON table cell. `decimalsVal` does not apply to tables.
+    /// The one michi value for a cell, in a list, a KV line or a status item alike. Without `decimalsVal` a float keeps
+    /// its shortest round-trip digits ([`Value::Float`](crate::toon::Value::Float)); with it, it rounds to that many
+    /// places ([`Value::Fixed`](crate::toon::Value::Fixed)).
     fn from(cell: Cell) -> Self {
         match cell {
             Cell::Str(s) => Self::Str(s.into()),
             Cell::Int(n) => Self::Int(n.get()),
-            Cell::Float(f, _) => Self::Float(f.get()),
+            Cell::Float(f, None) => Self::Float(f.get()),
+            Cell::Float(f, Some(places)) => Self::fixed(f.get(), places.get_u8()),
             Cell::Bool(b) => Self::Bool(b),
             Cell::Null => Self::Null,
-        }
-    }
-}
-
-impl From<Cell> for crate::kv::KvValue {
-    /// A KV line or status value. Without `decimalsVal` a float keeps the number exact: its shortest decimals, as
-    /// `RecoveryHint` deserialization does, or `FULL_PRECISION` (never rounds) for a value below about 1e-254.
-    fn from(cell: Cell) -> Self {
-        match cell {
-            Cell::Str(s) => Self::Text(s),
-            Cell::Int(n) => Self::Int(n.get()),
-            Cell::Float(f, decimals) => {
-                let decimals = decimals.map_or_else(|| crate::kv::exact_decimals(f.get()), JsDecimals::get_u8);
-                Self::Float(f.get(), decimals)
-            }
-            Cell::Bool(b) => Self::Bool(b),
-            Cell::Null => Self::Missing,
         }
     }
 }

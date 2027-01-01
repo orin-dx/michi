@@ -1,7 +1,7 @@
 //! Generated JSON Schemas must describe what serde actually puts on the wire, checked against real serialized values.
 #![cfg(all(feature = "serde", feature = "schemars"))]
 
-use michi_core::kv::KvValue;
+use michi_core::Value;
 use michi_core::{Audience, CallToolResult, ContentBlock, DomainError, ErrorCode, RecoveryHint};
 use std::collections::BTreeSet;
 
@@ -81,11 +81,11 @@ fn domain_errors() -> Vec<DomainError> {
             .retry_after(std::time::Duration::from_secs(3))
             .recovery(
                 RecoveryHint::new("list_items")
-                    .param("limit", KvValue::Int(10))
-                    .param("ratio", KvValue::Float(0.25, 2))
-                    .param("nan", KvValue::Float(f64::NAN, 2))
-                    .param("d", KvValue::Duration(std::time::Duration::from_millis(1500)))
-                    .param("m", KvValue::Missing)
+                    .param("limit", Value::Int(10))
+                    .param("ratio", Value::fixed(0.25, 2))
+                    .param("nan", Value::fixed(f64::NAN, 2))
+                    .param("d", Value::Duration(std::time::Duration::from_millis(1500)))
+                    .param("m", Value::Null)
                     .reason("why"),
             ),
     ]
@@ -122,7 +122,7 @@ fn domain_error_schema_matches_render_json() {
 /// Serializing a `DomainError` and calling `render(OutputFormat::Json)` produce the same JSON, so one schema covers both.
 #[test]
 fn domain_error_serializes_to_its_render_json_form() {
-    let dup = RecoveryHint::new("t").param("x", KvValue::Int(1)).param("x", KvValue::Int(2));
+    let dup = RecoveryHint::new("t").param("x", Value::Int(1)).param("x", Value::Int(2));
     let mut errors = domain_errors();
     errors.push(DomainError::new(ErrorCode::Conflict, "a\nb \"q\"").retryable(true).recovery(dup));
     for err in errors {
@@ -232,26 +232,29 @@ fn recovery_hint_param_schema_and_deserializer_agree() {
     }
 }
 
-/// Every float a `RecoveryHint` can hold serializes to JSON its own deserializer accepts, with the same value.
+/// Every float a `RecoveryHint` can hold serializes to JSON its own deserializer accepts, with the same value. A
+/// parameter always reads back as `Float`, so a `Fixed` whose places keep the value reads back equal to its `value`.
 #[test]
 fn recovery_hint_float_params_round_trip() {
-    // Integral values above i64::MAX print as plain integer digits at 0 decimals; the rest need their places.
-    for (f, decimals) in [
-        (1e19, 0),
-        (9_223_372_036_854_775_808.0, 0),
-        (1.5e300, 0),
-        (-2.5, 1),
-        (0.25, 2),
-        (1e-300, KvValue::FULL_PRECISION),
-        (5e-324, KvValue::FULL_PRECISION),
+    // Integral values above i64::MAX print as plain integer digits at 0 places; the rest need their places, and the
+    // tiny values need more places than a u8 counts, so only `Float` holds them.
+    for (f, places) in [
+        (1e19, Some(0)),
+        (9_223_372_036_854_775_808.0, Some(0)),
+        (1.5e300, Some(0)),
+        (-2.5, Some(1)),
+        (0.25, Some(2)),
+        (1e-300, None),
+        (5e-324, None),
     ] {
-        let hint = RecoveryHint::new("t")
-            .param("x", KvValue::Float(f, decimals))
-            .param("y", KvValue::Float(f, KvValue::FULL_PRECISION));
+        let mut hint = RecoveryHint::new("t").param("y", Value::Float(f));
+        if let Some(places) = places {
+            hint = hint.param("x", Value::fixed(f, places));
+        }
         let json = serde_json::to_string(&hint).expect("serializes");
         let back: RecoveryHint = serde_json::from_str(&json).unwrap_or_else(|e| panic!("{json} rejected: {e}"));
         for (key, value) in back.params() {
-            let KvValue::Float(got, _) = value else { panic!("{key} of {json} read back as {value:?}") };
+            let Value::Float(got) = value else { panic!("{key} of {json} read back as {value:?}") };
             assert_eq!(got.to_bits(), f.to_bits(), "{key} of {json}");
         }
     }
@@ -290,32 +293,22 @@ fn bounds_admit(schema: &serde_json::Value, n: &str) -> bool {
 }
 
 /// Integer bounds in the schema are exactly the ones serde enforces: the bounds pass, one past them fails, in both
-/// the schema and serde. Without bounds, the schema admitted `{"Int": 9223372036854775808}` and a decimals value of
+/// the schema and serde. Without bounds, the schema admitted `{"Int": 9223372036854775808}` and a `places` value of
 /// 256, which serde rejects.
 #[test]
 fn integer_schemas_carry_the_bounds_serde_enforces() {
-    let kv = serde_json::to_value(schemars::schema_for!(KvValue)).expect("schema serializes");
-    let value = serde_json::to_value(schemars::schema_for!(michi_core::toon::Value)).expect("schema serializes");
+    let value = serde_json::to_value(schemars::schema_for!(Value)).expect("schema serializes");
     let (i64_min, i64_max) = ("-9223372036854775808", "9223372036854775807");
     let (i64_below, i64_above) = ("-9223372036854775809", "9223372036854775808");
     let cases = [
         IntCase {
-            root: &kv,
-            schema: variant(&kv, "Int"),
-            min: i64_min,
-            max: i64_max,
-            below: i64_below,
-            above: i64_above,
-            accepts: |n| serde_json::from_str::<KvValue>(&format!(r#"{{"Int":{n}}}"#)).is_ok(),
-        },
-        IntCase {
-            root: &kv,
-            schema: &variant(&kv, "Float")["prefixItems"][1],
+            root: &value,
+            schema: &variant(&value, "Fixed")["properties"]["places"],
             min: "0",
             max: "255",
             below: "-1",
             above: "256",
-            accepts: |n| serde_json::from_str::<KvValue>(&format!(r#"{{"Float":[1.5,{n}]}}"#)).is_ok(),
+            accepts: |n| serde_json::from_str::<Value>(&format!(r#"{{"Fixed":{{"value":1.5,"places":{n}}}}}"#)).is_ok(),
         },
         IntCase {
             root: &value,
@@ -324,7 +317,7 @@ fn integer_schemas_carry_the_bounds_serde_enforces() {
             max: i64_max,
             below: i64_below,
             above: i64_above,
-            accepts: |n| serde_json::from_str::<michi_core::toon::Value>(&format!(r#"{{"Int":{n}}}"#)).is_ok(),
+            accepts: |n| serde_json::from_str::<Value>(&format!(r#"{{"Int":{n}}}"#)).is_ok(),
         },
         IntCase {
             root: &value,
@@ -333,7 +326,7 @@ fn integer_schemas_carry_the_bounds_serde_enforces() {
             max: "18446744073709551615",
             below: "-1",
             above: "18446744073709551616",
-            accepts: |n| serde_json::from_str::<michi_core::toon::Value>(&format!(r#"{{"UInt":{n}}}"#)).is_ok(),
+            accepts: |n| serde_json::from_str::<Value>(&format!(r#"{{"UInt":{n}}}"#)).is_ok(),
         },
     ];
     for c in cases {
@@ -351,7 +344,6 @@ fn integer_schemas_carry_the_bounds_serde_enforces() {
 #[test]
 fn agent_response_output_schema_matches_render_json() {
     use michi_core::kv::KvItem;
-    use michi_core::toon::Value;
     use michi_core::{AgentResponse, BudgetSummary, OutputFormat, ProvenanceBlock, Section};
 
     let root = serde_json::to_value(schemars::schema_for!(AgentResponse)).expect("schema serializes");
@@ -391,10 +383,10 @@ fn agent_response_output_schema_matches_render_json() {
             Section::kv(
                 "meta",
                 vec![
-                    KvItem::new("k", KvValue::Text("v".into())),
-                    KvItem::new("dur", KvValue::Duration(std::time::Duration::from_millis(1500))),
-                    KvItem::new("missing", KvValue::Missing),
-                    KvItem::new("nan", KvValue::Float(f64::NAN, 2)),
+                    KvItem::new("k", Value::from("v")),
+                    KvItem::new("dur", Value::Duration(std::time::Duration::from_millis(1500))),
+                    KvItem::new("missing", Value::Null),
+                    KvItem::new("nan", Value::fixed(f64::NAN, 2)),
                 ],
             )
             .total_count(Some(10)),
@@ -403,11 +395,11 @@ fn agent_response_output_schema_matches_render_json() {
         .budget(BudgetSummary::new().tokens_used(812).max_tokens(1000))
         .provenance(ProvenanceBlock::new().entry("analyzer", "ra").fingerprint("abc123"))
         .hint("narrow query")
-        .recovery_hint(RecoveryHint::new("search").param("limit", KvValue::Int(5)).reason("smaller page"));
+        .recovery_hint(RecoveryHint::new("search").param("limit", Value::Int(5)).reason("smaller page"));
 
     let validation_failure = AgentResponse::new("help");
     let kv_failure =
-        AgentResponse::new("t").kv_items(vec![KvItem::new("a", KvValue::Int(1)), KvItem::new("a", KvValue::Int(2))]);
+        AgentResponse::new("t").kv_items(vec![KvItem::new("a", Value::Int(1)), KvItem::new("a", Value::Int(2))]);
     let minimal = AgentResponse::new("items");
 
     let section_schema = resolve(&root, &root["properties"]["sections"]["items"]);
@@ -529,7 +521,6 @@ fn json<T: serde::Serialize>(value: &T) -> serde_json::Value {
 /// Responses covering every top-level block, every section kind and every failure path that still renders JSON.
 fn responses() -> Vec<michi_core::AgentResponse> {
     use michi_core::kv::KvItem;
-    use michi_core::toon::Value;
     use michi_core::{
         AgentResponse, BudgetSummary, CompletedOp, FailedOp, PartialSuccess, ProvenanceBlock, Section, SkippedOp,
         StatusItem, StatusResponse,
@@ -555,18 +546,18 @@ fn responses() -> Vec<michi_core::AgentResponse> {
         .section(Section::kv(
             "meta",
             vec![
-                KvItem::new("k", KvValue::Text("v".into())),
-                KvItem::new("dur", KvValue::Duration(std::time::Duration::from_millis(1500))),
-                KvItem::new("missing", KvValue::Missing),
-                KvItem::new("nan", KvValue::Float(f64::NAN, 2)),
-                KvItem::new("on", KvValue::Bool(false)),
+                KvItem::new("k", Value::from("v")),
+                KvItem::new("dur", Value::Duration(std::time::Duration::from_millis(1500))),
+                KvItem::new("missing", Value::Null),
+                KvItem::new("nan", Value::fixed(f64::NAN, 2)),
+                KvItem::new("on", Value::Bool(false)),
             ],
         ))
         .section(Section::text("summary", "all good"))
         .budget(BudgetSummary::new().tokens_used(812).max_tokens(1000).bytes_used(3).max_bytes(9).max_items(2))
         .provenance(ProvenanceBlock::new().entry("analyzer", "ra").fingerprint("abc123"))
         .hint("narrow query")
-        .recovery_hint(RecoveryHint::new("search").param("limit", KvValue::Int(5)).reason("smaller page"));
+        .recovery_hint(RecoveryHint::new("search").param("limit", Value::Int(5)).reason("smaller page"));
     let partial = PartialSuccess::try_new(
         vec![CompletedOp::new(0, "a")],
         vec![FailedOp::new(1, "b", "boom").recovery(RecoveryHint::new("retry_b"))],
@@ -577,18 +568,18 @@ fn responses() -> Vec<michi_core::AgentResponse> {
         AgentResponse::new("items"),
         full,
         AgentResponse::new("t").items(vec![vec![Value::from("x"), Value::Int(1)]], &["name", "n"]),
-        AgentResponse::new("t").kv_items(vec![KvItem::new("a", KvValue::Int(1))]),
+        AgentResponse::new("t").kv_items(vec![KvItem::new("a", Value::Int(1))]),
         AgentResponse::new("t").status(StatusResponse::new(
             "tool",
             "desc",
-            vec![StatusItem::new("up", KvValue::Bool(true))],
+            vec![StatusItem::new("up", Value::Bool(true))],
         )),
         AgentResponse::new("t").already_done("deploy", "deployed earlier"),
         AgentResponse::new("t").partial_success("batch", partial),
         AgentResponse::new("t").truncation_hint("ask for fewer"),
         // Validation failures still render a JSON document; it must match the schema too.
         AgentResponse::new("help"),
-        AgentResponse::new("t").kv_items(vec![KvItem::new("a", KvValue::Int(1)), KvItem::new("a", KvValue::Int(2))]),
+        AgentResponse::new("t").kv_items(vec![KvItem::new("a", Value::Int(1)), KvItem::new("a", Value::Int(2))]),
         AgentResponse::new("t").section(Section::toon("error", vec!["a".into()], vec![vec![Value::from("x")]])),
     ]
 }
@@ -649,35 +640,24 @@ fn domain_error_and_recovery_hint_validate_against_their_schemas() {
 
 #[test]
 fn value_types_validate_against_their_schemas() {
-    use michi_core::toon::Value;
     use michi_core::{BudgetSummary, Hint, ProvenanceBlock, ProvenanceEntry};
 
-    let kv = validator::<KvValue>();
+    let schema = validator::<Value>();
     for value in [
-        KvValue::Text("t\n\"q\"".into()),
-        KvValue::Int(i64::MIN),
-        KvValue::Int(i64::MAX),
-        KvValue::Float(0.25, 2),
-        KvValue::Float(f64::NAN, 0),
-        KvValue::Float(f64::INFINITY, 255),
-        KvValue::Bool(true),
-        KvValue::Duration(std::time::Duration::new(u64::MAX, 999_999_999)),
-        KvValue::Missing,
-    ] {
-        assert_valid(&kv, &json(&value));
-    }
-
-    let toon = validator::<Value>();
-    for value in [
-        Value::from("s"),
+        Value::from("t\n\"q\""),
         Value::Int(i64::MIN),
+        Value::Int(i64::MAX),
         Value::UInt(u64::MAX),
         Value::Float(f64::NEG_INFINITY),
         Value::Float(-0.5),
-        Value::Bool(false),
+        Value::fixed(0.25, 2),
+        Value::fixed(f64::NAN, 0),
+        Value::fixed(f64::INFINITY, 255),
+        Value::Bool(true),
+        Value::Duration(std::time::Duration::new(u64::MAX, 999_999_999)),
         Value::Null,
     ] {
-        assert_valid(&toon, &json(&value));
+        assert_valid(&schema, &json(&value));
     }
 
     let budget = validator::<BudgetSummary>();
@@ -719,7 +699,6 @@ fn step_status_and_its_reasons_validate_against_their_schemas() {
 #[test]
 fn schemas_reject_values_that_are_not_the_wire_form() {
     use michi_core::pipeline::StepStatus;
-    use michi_core::toon::Value;
     use serde_json::json as j;
 
     let response = validator::<michi_core::AgentResponse>();
@@ -751,8 +730,8 @@ fn schemas_reject_values_that_are_not_the_wire_form() {
     assert_invalid(&validator::<ContentBlock>(), &j!({"type": "text"}));
     assert_invalid(&validator::<Audience>(), &j!("robot"));
     assert_invalid(&validator::<RecoveryHint>(), &j!({"params": {}}));
-    assert_invalid(&validator::<KvValue>(), &j!({"Int": 1.5}));
-    assert_invalid(&validator::<KvValue>(), &j!({"Float": [1.5, 256]}));
+    assert_invalid(&validator::<Value>(), &j!({"Int": 1.5}));
+    assert_invalid(&validator::<Value>(), &j!({"Float": [1.5, 256]}));
     assert_invalid(&validator::<Value>(), &j!({"UInt": -1}));
     assert_invalid(&validator::<Value>(), &j!({"Int": 9_223_372_036_854_775_808_u64}));
     assert_invalid(&validator::<michi_core::BudgetSummary>(), &j!({"maxTokens": 1}));

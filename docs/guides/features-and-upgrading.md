@@ -15,7 +15,7 @@ With `default = []`, `michi-core` depends only on `compact_str`. You still get:
 
 - All sync primitives (`AgentResponse`, `Section`, `BudgetSummary`, `ProvenanceBlock`, `toon::render_toon`, `kv::render_kv`, `DomainError`, `StatusResponse`, `PartialSuccess`, `Pipeline`, `truncate`, `truncation`, `redact`, `resilience`).
 - `AgentResponse::render(OutputFormat::Json)` and `AgentResponse::to_call_tool_result` — michi's JSON writer and `JsonObject::try_new` RFC 8259 validator are hand-built and require neither `serde` nor `serde_json`.
-- `KvValue` for typed key-value cells without pulling in `serde_json::Value`.
+- `Value`, one typed scalar for list cells, KV values, status values and recovery parameters, without pulling in `serde_json::Value`.
 
 ### Adding `serde`, `schemars`, or `miette`
 

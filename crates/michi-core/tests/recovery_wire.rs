@@ -1,11 +1,11 @@
 //! `RecoveryHint` has one JSON shape: serde, the schema and both hand-written structured companions agree.
 #![cfg(feature = "serde")]
 
-use michi_core::{AgentResponse, DomainError, ErrorCode, KvValue, OutputFormat, RecoveryHint};
+use michi_core::{AgentResponse, DomainError, ErrorCode, OutputFormat, RecoveryHint, Value};
 
 fn hints() -> Vec<RecoveryHint> {
     vec![
-        RecoveryHint::new("create_item").param("project", KvValue::Text("PROJ".into())).param("count", KvValue::Int(3)),
+        RecoveryHint::new("create_item").param("project", Value::from("PROJ")).param("count", Value::Int(3)),
         RecoveryHint::new("list_items").reason("item may have moved"),
     ]
 }
@@ -36,12 +36,12 @@ fn serde_matches_the_domain_error_companion() {
 }
 
 #[test]
-fn wire_form_round_trips_text_int_bool_and_missing() {
+fn wire_form_round_trips_str_int_bool_and_null() {
     let hint = RecoveryHint::new("t")
-        .param("s", KvValue::Text("x".into()))
-        .param("n", KvValue::Int(-4))
-        .param("b", KvValue::Bool(true))
-        .param("m", KvValue::Missing)
+        .param("s", Value::from("x"))
+        .param("n", Value::Int(-4))
+        .param("b", Value::Bool(true))
+        .param("m", Value::Null)
         .reason("r");
     let json = serde_json::to_string(&hint).expect("serializes");
     assert_eq!(serde_json::from_str::<RecoveryHint>(&json).expect("deserializes"), hint);
@@ -79,7 +79,7 @@ fn numbers_outside_i64_and_tiny_floats_keep_their_value() {
         (r#"{"tool":"t","params":{"x":5e-324}}"#, 5e-324),
     ] {
         let hint: RecoveryHint = serde_json::from_str(json).unwrap_or_else(|e| panic!("{json}: {e}"));
-        let KvValue::Float(f, _) = hint.params()[0].1 else { panic!("{json} read as {:?}", hint.params()[0].1) };
+        let Value::Float(f) = hint.params()[0].1 else { panic!("{json} read as {:?}", hint.params()[0].1) };
         assert_eq!(f.to_bits(), expected.to_bits(), "{json}");
     }
 }

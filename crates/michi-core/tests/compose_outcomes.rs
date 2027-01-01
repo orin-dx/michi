@@ -3,7 +3,7 @@
 //! the error block of the response, and render through its one writer on every surface. Each probe below was
 //! impossible before: the type had its own document, and two documents could not be joined into one valid one.
 
-use michi_core::kv::{KvItem, KvValue};
+use michi_core::kv::KvItem;
 use michi_core::pipeline::{Pipeline, PipelineStep, SkipReason, StepStatus};
 use michi_core::toon::Value;
 use michi_core::{
@@ -37,7 +37,7 @@ fn batch_ops() -> PartialSuccess {
     PartialSuccess::try_new(
         vec![CompletedOp::new(1, "dependents"), CompletedOp::new(0, "symbols")],
         vec![FailedOp::new(2, "refs", "symbol not found: RetryPolicy")
-            .recovery(RecoveryHint::new("search").param("query", KvValue::Text("RetryPolicy".into())))],
+            .recovery(RecoveryHint::new("search").param("query", Value::from("RetryPolicy")))],
         vec![SkippedOp::new(3, "search").reason("budget_exhausted")],
     )
     .expect("one outcome per index")
@@ -107,13 +107,13 @@ fn the_spec_07_batch_is_one_json_object_with_the_ops_as_a_section() {
 fn timeout() -> DomainError {
     DomainError::new(ErrorCode::Timeout, "POST /charge timed out")
         .cause("upstream closed the connection")
-        .recovery(RecoveryHint::new("get_charge").param("id", KvValue::Text("ch_1".into())))
+        .recovery(RecoveryHint::new("get_charge").param("id", Value::from("ch_1")))
 }
 
 #[test]
 fn a_domain_error_composes_with_sections_into_one_document() {
     let r = AgentResponse::new("charge")
-        .kv_items(vec![KvItem::new("attempted", KvValue::Int(1))])
+        .kv_items(vec![KvItem::new("attempted", Value::Int(1))])
         .error(timeout())
         .hint("check the dashboard");
     assert!(r.is_error());
@@ -239,9 +239,9 @@ fn status() -> StatusResponse {
         "my-tool",
         "does things",
         vec![
-            StatusItem::new("index", KvValue::Text("ready".into())).health(Health::Ok),
-            StatusItem::new("cache", KvValue::Float(0.256, 2)).health(Health::Degraded("near limit".into())),
-            StatusItem::new("uptime", KvValue::Duration(std::time::Duration::from_millis(1500))),
+            StatusItem::new("index", Value::from("ready")).health(Health::Ok),
+            StatusItem::new("cache", Value::fixed(0.256, 2)).health(Health::Degraded("near limit".into())),
+            StatusItem::new("uptime", Value::Duration(std::time::Duration::from_millis(1500))),
         ],
     )
 }
@@ -409,7 +409,7 @@ fn arb_status() -> impl Strategy<Value = StatusResponse> {
             let items = items
                 .into_iter()
                 .map(|(k, v, h)| {
-                    let item = StatusItem::new(k, KvValue::Text(v.clone()));
+                    let item = StatusItem::new(k, Value::from(v.clone()));
                     match h {
                         0 => item,
                         1 => item.health(Health::Ok),

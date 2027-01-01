@@ -805,7 +805,7 @@ mod tests {
             .retryable(true)
             .recovery(
                 crate::recovery::RecoveryHint::new("retry_request")
-                    .param("after_ms", crate::kv::KvValue::Int(5000))
+                    .param("after_ms", crate::toon::Value::Int(5000))
                     .reason("Rate limit window resets every 60 seconds"),
             );
         let json = err.render(OutputFormat::Json);
@@ -1176,9 +1176,8 @@ mod tests {
         let original_tool = r#"tool "name" with \backslash"#;
         let original_key = r#"key "with" \quotes"#;
         let original_reason = r#"reason "text" with \backslash"#;
-        let r = RecoveryHint::new(original_tool)
-            .param(original_key, crate::kv::KvValue::Text("v".to_string()))
-            .reason(original_reason);
+        let r =
+            RecoveryHint::new(original_tool).param(original_key, crate::toon::Value::from("v")).reason(original_reason);
         let err = DomainError::new(ErrorCode::NotFound, "m").recovery(r);
         let parsed: serde_json::Value = serde_json::from_str(&err.render(OutputFormat::Json)).unwrap();
         assert_eq!(parsed["recovery"][0]["tool"].as_str().unwrap(), original_tool);
@@ -1269,7 +1268,7 @@ mod tests {
     // A repeated param key must not produce a JSON object with a duplicate key (parsers keep one value silently).
     #[test]
     fn render_json_never_repeats_a_recovery_param_key() {
-        let r = RecoveryHint::new("t").param("x", crate::kv::KvValue::Int(1)).param("x", crate::kv::KvValue::Int(2));
+        let r = RecoveryHint::new("t").param("x", crate::toon::Value::Int(1)).param("x", crate::toon::Value::Int(2));
         let json = DomainError::new(ErrorCode::NotFound, "m").recovery(r).render(OutputFormat::Json);
         assert!(json.contains("\"params\":{\"x\":2}"), "got: {json}");
     }
@@ -1277,8 +1276,8 @@ mod tests {
     #[test]
     fn render_json_recovery_params_preserve_insertion_order() {
         let r = RecoveryHint::new("t")
-            .param("zebra", crate::kv::KvValue::Int(1))
-            .param("alpha", crate::kv::KvValue::Int(2));
+            .param("zebra", crate::toon::Value::Int(1))
+            .param("alpha", crate::toon::Value::Int(2));
         let e = DomainError::new(ErrorCode::NotFound, "m").recovery(r);
         let json = e.render(OutputFormat::Json);
         let zebra_pos = json.find("\"zebra\"").expect("zebra key present");
@@ -1294,8 +1293,8 @@ mod tests {
     #[cfg(feature = "serde")]
     fn render_json_is_valid_with_multiple_hints_and_multiple_params() {
         let r = RecoveryHint::new("t")
-            .param("zebra", crate::kv::KvValue::Int(1))
-            .param("alpha", crate::kv::KvValue::Int(2));
+            .param("zebra", crate::toon::Value::Int(1))
+            .param("alpha", crate::toon::Value::Int(2));
         let e = DomainError::new(ErrorCode::NotFound, "m").hint("a").hint("b").recovery(r);
         let raw = e.render(OutputFormat::Json);
         let parsed: serde_json::Value = serde_json::from_str(&raw).expect("must be valid JSON");

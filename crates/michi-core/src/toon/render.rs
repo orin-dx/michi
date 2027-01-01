@@ -2,10 +2,11 @@ use compact_str::CompactString;
 
 use super::escape::{push_escaped_key, push_escaped_value, push_f64};
 
-/// A single cell value in a TOON row.
+/// One value michi renders: a TOON list cell, a KV value, a status value or a recovery parameter.
 ///
 /// Rendering follows TOON 4.4: strings are quoted only when §7.2 requires it, numbers use the canonical form of §2,
-/// and `Null` is the `null` literal.
+/// and `Null` is the `null` literal. The value renders the same token in every container, and the JSON companions
+/// write the matching JSON value.
 ///
 /// `#[non_exhaustive]`: new value kinds may be added in a minor release, so a `match` outside michi needs a wildcard
 /// arm.
@@ -14,8 +15,8 @@ use super::escape::{push_escaped_key, push_escaped_value, push_f64};
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub enum Value {
-    /// UTF-8 string (stack-inlined for strings <= 24 bytes via `CompactString`). The only variant subject to
-    /// `max_cell_len` truncation.
+    /// UTF-8 string (stack-inlined for strings <= 24 bytes via `CompactString`), quoted only when §7.2 requires it.
+    /// The only variant subject to `max_cell_len` truncation in a list.
     #[cfg_attr(feature = "schemars", schemars(with = "String"))]
     Str(CompactString),
     /// Signed integer.
@@ -23,20 +24,87 @@ pub enum Value {
     /// Unsigned integer, used by `From<u64>`/`From<usize>` (and `toon::list()`) for values above `i64::MAX`, so they
     /// stay exact unquoted numbers instead of being clamped, rounded or stringified.
     UInt(#[cfg_attr(feature = "schemars", schemars(schema_with = "crate::int_schema::u64"))] u64),
-    /// Floating-point number. NaN and ±Infinity render as `null` (TOON 4.4 §3).
+    /// Floating-point number, written with its shortest round-trip digits in canonical number form (§2), so even
+    /// `5e-324` keeps its value. NaN and ±Infinity render as `null` (TOON 4.4 §3) in every rendered output, TOON and
+    /// the JSON companions alike.
     ///
     /// With the `serde` feature, `Value` itself serializes a non-finite float as the string `"NaN"`, `"Infinity"` or
-    /// `"-Infinity"` (finite values stay JSON numbers) and accepts those strings back, so it round-trips exactly. This
-    /// is the same wire form as [`crate::kv::KvValue::Float`].
+    /// `"-Infinity"` (finite values stay JSON numbers) and accepts those strings back, so it round-trips exactly.
     Float(
         #[cfg_attr(feature = "serde", serde(with = "crate::float_wire"))]
         #[cfg_attr(feature = "schemars", schemars(schema_with = "crate::float_wire::schema"))]
         f64,
     ),
+    /// Floating-point number rounded to `places` fractional digits and then written in canonical number form (§2):
+    /// the places bound the precision but never pad (`Value::fixed(1.5, 3)` renders `1.5`), and a value too small
+    /// for them rounds to `0` (`Value::fixed(1e-300, 2)`). Build it with [`Value::fixed`]. NaN and ±Infinity render as
+    /// `null`, and `value` has the same serde wire form as [`Value::Float`].
+    Fixed {
+        /// The number before rounding.
+        #[cfg_attr(feature = "serde", serde(with = "crate::float_wire"))]
+        #[cfg_attr(feature = "schemars", schemars(schema_with = "crate::float_wire::schema"))]
+        value: f64,
+        /// Fractional digits to round to.
+        #[cfg_attr(feature = "schemars", schemars(schema_with = "crate::int_schema::u8"))]
+        places: u8,
+    },
+    /// Elapsed time, rendered as the string of fractional seconds with one decimal, e.g. `1.5s`, in TOON (never
+    /// quoted, never truncated) and as the JSON string `"1.5s"` in the JSON companions.
+    Duration(std::time::Duration),
     /// Boolean renders as `true` or `false`.
     Bool(bool),
     /// Null renders as the `null` literal.
     Null,
+}
+
+impl Value {
+    /// A float rounded to `places` fractional digits when rendered: [`Value::Fixed`].
+    #[must_use]
+    pub const fn fixed(value: f64, places: u8) -> Self {
+        Self::Fixed { value, places }
+    }
+}
+
+/// `f` rounded to `places` fractional digits by the correctly rounded decimal formatting of `{f:.places}`. Non-finite
+/// values pass through unchanged.
+pub(crate) fn round_to_places(f: f64, places: u8) -> f64 {
+    if !f.is_finite() {
+        return f;
+    }
+    format!("{f:.*}", usize::from(places)).parse().unwrap_or(f)
+}
+
+/// Append a duration as `{secs:.1}s`. It always starts with an ASCII digit and ends with `s`, so it never needs TOON
+/// quoting; the JSON writer wraps the same text in quotes.
+pub(crate) fn push_duration(out: &mut String, d: std::time::Duration) {
+    use std::fmt::Write as _;
+    let _ = write!(out, "{:.1}s", d.as_secs_f64());
+}
+
+/// Append `value` as a TOON 4.4 primitive token (§2, §3, §7.2), the token a KV line, the status head and a list cell
+/// that was not cut all write.
+pub(crate) fn push_value(out: &mut String, value: &Value) {
+    use std::fmt::Write as _;
+    match value {
+        Value::Str(s) => push_escaped_value(out, s),
+        Value::Int(n) => {
+            let _ = write!(out, "{n}");
+        }
+        Value::UInt(n) => {
+            let _ = write!(out, "{n}");
+        }
+        Value::Float(f) => push_f64(out, *f),
+        Value::Fixed { value, places } => push_f64(out, round_to_places(*value, *places)),
+        Value::Duration(d) => push_duration(out, *d),
+        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Value::Null => out.push_str("null"),
+    }
+}
+
+impl From<std::time::Duration> for Value {
+    fn from(d: std::time::Duration) -> Self {
+        Self::Duration(d)
+    }
 }
 
 impl From<&str> for Value {
@@ -143,16 +211,16 @@ impl From<Option<String>> for Value {
 }
 
 impl std::fmt::Display for Value {
-    /// The value's content without TOON quoting: strings verbatim, numbers in TOON canonical form (§2), `null` for
-    /// `Null` and for non-finite floats (§3).
+    /// The value's content without TOON quoting: strings verbatim, numbers in TOON canonical form (§2) (a `Fixed`
+    /// rounded first), a duration as `1.5s`, `null` for `Null` and for non-finite floats (§3).
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Str(s) => f.write_str(s),
             Self::Int(n) => write!(f, "{n}"),
             Self::UInt(n) => write!(f, "{n}"),
-            Self::Float(fl) => {
-                let mut s = String::with_capacity(24);
-                push_f64(&mut s, *fl);
+            Self::Float(_) | Self::Fixed { .. } | Self::Duration(_) => {
+                let mut s = String::with_capacity(28);
+                push_value(&mut s, self);
                 f.write_str(&s)
             }
             Self::Bool(b) => f.write_str(if *b { "true" } else { "false" }),
@@ -183,28 +251,16 @@ fn cut_cell(s: &str, max_cell_len: usize) -> Option<(String, usize)> {
     Some((cell, total - keep))
 }
 
-/// Append one row cell: §7.2 quoting for strings, §2/§3 canonical numbers, the `null` literal. Only strings are cut
-/// to `max_cell_len` chars, counted before escaping. Returns the chars cut off a string, `None` when the cell is whole.
+/// Append one row cell: the token [`push_value`] writes, except that only a string is cut to `max_cell_len` chars,
+/// counted before escaping. Returns the chars cut off a string, `None` when the cell is whole.
 fn push_cell(out: &mut String, cell: &Value, max_cell_len: usize) -> Option<usize> {
-    use std::fmt::Write as _;
-    match cell {
-        Value::Str(s) => {
-            if let Some((cut, removed)) = cut_cell(s, max_cell_len) {
-                push_escaped_value(out, &cut);
-                return Some(removed);
-            }
-            push_escaped_value(out, s);
+    if let Value::Str(s) = cell {
+        if let Some((cut, removed)) = cut_cell(s, max_cell_len) {
+            push_escaped_value(out, &cut);
+            return Some(removed);
         }
-        Value::Int(n) => {
-            let _ = write!(out, "{n}");
-        }
-        Value::UInt(n) => {
-            let _ = write!(out, "{n}");
-        }
-        Value::Float(f) => push_f64(out, *f),
-        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Value::Null => out.push_str("null"),
     }
+    push_value(out, cell);
     None
 }
 

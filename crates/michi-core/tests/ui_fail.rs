@@ -9,7 +9,7 @@
 //! `StepStatus` is `#[non_exhaustive]`, so an
 //! exhaustive match without a wildcard arm fails to compile (E0004).
 //! 0.4 API hygiene: `FailedOp`, `CompletedOp`, `SkippedOp`, `PartialSuccess`, `KvItem`, `StatusItem`, `RecoveryHint`,
-//! `PipelineStep` and `Pipeline` reject struct literals (E0639), and `toon::Value`, `KvValue` and `RetryConfigError` reject a match
+//! `PipelineStep` and `Pipeline` reject struct literals (E0639), and `Value` and `RetryConfigError` reject a match
 //! without a wildcard arm (E0004).
 //! Envelope integrity: `Section` has no assignable count, total or cut flag and no `truncated(bool)` setter, and
 //! `BudgetSummary` has no hand-typed per-section roll-up (`SectionCost` is gone).

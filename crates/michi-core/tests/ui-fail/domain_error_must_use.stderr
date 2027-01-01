@@ -9,10 +9,10 @@ note: the lint level is defined here
   |
 1 | #![deny(unused_must_use)]
   |         ^^^^^^^^^^^^^^^
-help: if you wish to disregard this recommendation, use `let _ = ...` to ignore the value
+help: if you wish to disregard this recommendation, use `let _unused = ...` to ignore the resulting value without dropping it immediately
   |
-5 |     let _ = e.clone().hint("h");
-  |     +++++++
+5 |     let _unused = e.clone().hint("h");
+  |     +++++++++++++
 
 error: unused return value of `DomainError::recovery` that must be used
  --> tests/ui-fail/domain_error_must_use.rs:6:5
@@ -20,10 +20,10 @@ error: unused return value of `DomainError::recovery` that must be used
 6 |     e.clone().recovery(michi_core::RecoveryHint::new("t"));
   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |
-help: if you wish to disregard this recommendation, use `let _ = ...` to ignore the value
+help: if you wish to disregard this recommendation, use `let _unused = ...` to ignore the resulting value without dropping it immediately
   |
-6 |     let _ = e.clone().recovery(michi_core::RecoveryHint::new("t"));
-  |     +++++++
+6 |     let _unused = e.clone().recovery(michi_core::RecoveryHint::new("t"));
+  |     +++++++++++++
 
 error: unused return value of `DomainError::retryable` that must be used
  --> tests/ui-fail/domain_error_must_use.rs:7:5
@@ -31,10 +31,10 @@ error: unused return value of `DomainError::retryable` that must be used
 7 |     e.clone().retryable(true);
   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
   |
-help: if you wish to disregard this recommendation, use `let _ = ...` to ignore the value
+help: if you wish to disregard this recommendation, use `let _unused = ...` to ignore the resulting value without dropping it immediately
   |
-7 |     let _ = e.clone().retryable(true);
-  |     +++++++
+7 |     let _unused = e.clone().retryable(true);
+  |     +++++++++++++
 
 error: unused return value of `DomainError::retry_after` that must be used
  --> tests/ui-fail/domain_error_must_use.rs:8:5
@@ -42,10 +42,10 @@ error: unused return value of `DomainError::retry_after` that must be used
 8 |     e.clone().retry_after(std::time::Duration::from_secs(1));
   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |
-help: if you wish to disregard this recommendation, use `let _ = ...` to ignore the value
+help: if you wish to disregard this recommendation, use `let _unused = ...` to ignore the resulting value without dropping it immediately
   |
-8 |     let _ = e.clone().retry_after(std::time::Duration::from_secs(1));
-  |     +++++++
+8 |     let _unused = e.clone().retry_after(std::time::Duration::from_secs(1));
+  |     +++++++++++++
 
 error: unused return value of `DomainError::cause` that must be used
  --> tests/ui-fail/domain_error_must_use.rs:9:5
@@ -53,10 +53,10 @@ error: unused return value of `DomainError::cause` that must be used
 9 |     e.clone().cause("c");
   |     ^^^^^^^^^^^^^^^^^^^^
   |
-help: if you wish to disregard this recommendation, use `let _ = ...` to ignore the value
+help: if you wish to disregard this recommendation, use `let _unused = ...` to ignore the resulting value without dropping it immediately
   |
-9 |     let _ = e.clone().cause("c");
-  |     +++++++
+9 |     let _unused = e.clone().cause("c");
+  |     +++++++++++++
 
 error: unused return value of `DomainError::context` that must be used
   --> tests/ui-fail/domain_error_must_use.rs:10:5
@@ -64,7 +64,7 @@ error: unused return value of `DomainError::context` that must be used
 10 |     e.clone().context("x");
    |     ^^^^^^^^^^^^^^^^^^^^^^
    |
-help: if you wish to disregard this recommendation, use `let _ = ...` to ignore the value
+help: if you wish to disregard this recommendation, use `let _unused = ...` to ignore the resulting value without dropping it immediately
    |
-10 |     let _ = e.clone().context("x");
-   |     +++++++
+10 |     let _unused = e.clone().context("x");
+   |     +++++++++++++

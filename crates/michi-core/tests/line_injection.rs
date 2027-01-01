@@ -4,7 +4,7 @@
 use michi_core::toon::{render_toon, ToonOptions, Value};
 use michi_core::{
     render_hints, render_kv, render_recovery, AgentResponse, CompletedOp, DomainError, ErrorCode, FailedOp, Hint,
-    KvItem, KvValue, OutputFormat, PartialSuccess, RecoveryHint, SkippedOp, StatusItem, StatusResponse,
+    KvItem, OutputFormat, PartialSuccess, RecoveryHint, SkippedOp, StatusItem, StatusResponse,
 };
 
 mod support;
@@ -44,7 +44,7 @@ fn assert_param_round_trips(hint: RecoveryHint, expected_params: serde_json::Val
 }
 
 fn kv(key: &str, value: &str) -> String {
-    render_kv(&[KvItem::new(key, KvValue::Text(value.into()))]).expect("valid")
+    render_kv(&[KvItem::new(key, Value::from(value))]).expect("valid")
 }
 
 #[test]
@@ -68,11 +68,11 @@ fn recovery_tool_reason_and_param() {
     assert_not_injected(&render_recovery(&[RecoveryHint::new(INJECTED)]));
     assert_not_injected(&render_recovery(&[RecoveryHint::new("t").reason(INJECTED)]));
     assert_param_round_trips(
-        RecoveryHint::new("t").param(INJECTED, KvValue::Text("v".into())),
+        RecoveryHint::new("t").param(INJECTED, Value::from("v")),
         serde_json::json!({ INJECTED: "v" }),
     );
     assert_param_round_trips(
-        RecoveryHint::new("t").param("k", KvValue::Text(INJECTED.into())),
+        RecoveryHint::new("t").param("k", Value::from(INJECTED)),
         serde_json::json!({ "k": INJECTED }),
     );
 }
@@ -104,7 +104,7 @@ fn partial_success_operations() {
 
 #[test]
 fn status_fields() {
-    let item = StatusItem::new("index", KvValue::Text("ok".into()));
+    let item = StatusItem::new("index", Value::from("ok"));
     assert_not_injected(&StatusResponse::new(INJECTED, "d", vec![item.clone()]).render());
     assert_not_injected(&StatusResponse::new("t", INJECTED, vec![item]).render());
 }

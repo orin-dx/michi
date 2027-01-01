@@ -5,19 +5,19 @@
 //! `list_lossless`); `"michi": "kv"` goes through `michi_core::kv::render_kv`. Shapes with
 //! `"michi": null` (nested records, trees) are skipped: michi has no renderer for them, so the results use the
 //! reference encoder for those cells. No totalCount or help blocks are added: only the data is compared.
-use michi_core::kv::{render_kv, KvItem, KvValue};
+use michi_core::kv::{render_kv, KvItem};
 use michi_core::toon::{render_toon, ToonOptions, Value as Cell};
 use serde_json::Value;
 use std::{env, fs, path::Path};
 
-fn kv_value(v: &Value) -> KvValue {
+fn kv_value(v: &Value) -> Cell {
     match v {
-        Value::Null => KvValue::Missing,
-        Value::Bool(b) => KvValue::Bool(*b),
-        Value::Number(n) if n.is_i64() => KvValue::Int(n.as_i64().unwrap_or_default()),
-        Value::Number(n) => KvValue::Float(n.as_f64().unwrap_or(f64::NAN), 6),
-        Value::String(s) => KvValue::Text(s.clone()),
-        other => KvValue::Text(other.to_string()),
+        Value::Null => Cell::Null,
+        Value::Bool(b) => Cell::Bool(*b),
+        Value::Number(n) if n.is_i64() => Cell::Int(n.as_i64().unwrap_or_default()),
+        Value::Number(n) => Cell::fixed(n.as_f64().unwrap_or(f64::NAN), 6),
+        Value::String(s) => Cell::from(s.clone()),
+        other => Cell::from(other.to_string()),
     }
 }
 
@@ -72,7 +72,7 @@ fn main() {
                     .iter()
                     .map(|(k, v)| KvItem::new(k.as_str(), kv_value(v)))
                     .collect();
-                render_kv(&items, None, &[]).expect("render_kv")
+                render_kv(&items).expect("render_kv")
             }
             _ => continue,
         };

@@ -1,6 +1,6 @@
 //! Repeatable sections: several blocks in one response (spec 07, slice 1).
 
-use michi_core::kv::{KvItem, KvValue};
+use michi_core::kv::KvItem;
 use michi_core::toon::Value;
 use michi_core::{AgentResponse, Audience, OutputFormat, RecoveryHint, Section, SectionBody};
 
@@ -9,7 +9,7 @@ fn fields(names: &[&str]) -> Vec<String> {
 }
 
 fn kv(key: &str, n: i64) -> KvItem {
-    KvItem::new(key, KvValue::Int(n))
+    KvItem::new(key, Value::Int(n))
 }
 
 fn symbols() -> Section {

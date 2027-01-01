@@ -9,8 +9,7 @@ use michi_core::response::{AgentResponse, OutputFormat};
 use michi_core::toon::Value;
 use michi_core::{
     append_hints, append_recovery, render_hints, render_kv, render_recovery, CompletedOp, DomainError, ErrorCode,
-    FailedOp, Health, Hint, KvItem, KvValue, PartialSuccess, RecoveryHint, Section, SkippedOp, StatusItem,
-    StatusResponse,
+    FailedOp, Health, Hint, KvItem, PartialSuccess, RecoveryHint, Section, SkippedOp, StatusItem, StatusResponse,
 };
 
 mod support;
@@ -21,7 +20,7 @@ fn conformant(out: &str) -> Doc {
     decode(out).unwrap_or_else(|e| panic!("not conformant TOON 4.4 encoder output: {e}\n{out}"))
 }
 
-fn kv(key: &str, value: KvValue) -> KvItem {
+fn kv(key: &str, value: Value) -> KvItem {
     KvItem::new(key, value)
 }
 
@@ -34,13 +33,13 @@ fn kv_doc(items: &[KvItem]) -> String {
 #[test]
 fn kv_block_is_a_root_object_with_one_space_after_each_colon() {
     let items = [
-        kv("id", KvValue::Text("abc-123".into())),
-        kv("title", KvValue::Text("Fix login".into())),
-        kv("count", KvValue::Int(3)),
-        kv("ratio", KvValue::Float(0.5, 2)),
-        kv("ok", KvValue::Bool(true)),
-        kv("wait", KvValue::Duration(Duration::from_millis(1500))),
-        kv("gone", KvValue::Missing),
+        kv("id", Value::from("abc-123")),
+        kv("title", Value::from("Fix login")),
+        kv("count", Value::Int(3)),
+        kv("ratio", Value::fixed(0.5, 2)),
+        kv("ok", Value::Bool(true)),
+        kv("wait", Value::Duration(Duration::from_millis(1500))),
+        kv("gone", Value::Null),
     ];
     // `totalCount` and `help[]` come from the composer, which owns both.
     let out = AgentResponse::new("t")
@@ -62,12 +61,12 @@ fn kv_block_is_a_root_object_with_one_space_after_each_colon() {
 #[test]
 fn kv_keys_and_text_values_are_quoted_per_7_2_and_7_3() {
     let items = [
-        kv("my key", KvValue::Text("-x".into())),
-        kv("n", KvValue::Text("42".into())),
-        kv("b", KvValue::Text("true".into())),
-        kv("e", KvValue::Text(String::new())),
-        kv("c", KvValue::Text("a: b".into())),
-        kv("u", KvValue::Text("café ünïcode".into())),
+        kv("my key", Value::from("-x")),
+        kv("n", Value::from("42")),
+        kv("b", Value::from("true")),
+        kv("e", Value::from(String::new())),
+        kv("c", Value::from("a: b")),
+        kv("u", Value::from("café ünïcode")),
     ];
     let out = kv_doc(&items);
     assert_eq!(out, "\"my key\": \"-x\"\nn: \"42\"\nb: \"true\"\ne: \"\"\nc: \"a: b\"\nu: café ünïcode");
@@ -76,7 +75,7 @@ fn kv_keys_and_text_values_are_quoted_per_7_2_and_7_3() {
     assert_eq!(doc.get("n"), Some(&Node::Prim(Prim::str("42"))));
 }
 
-// KvValue::Float(f, decimals): `f` is rounded to `decimals` places, then the rounded value is written in canonical
+// Value::fixed(f, decimals): `f` is rounded to `decimals` places, then the rounded value is written in canonical
 // TOON number form (§2), so the decimals bound the precision but never pad with trailing zeros.
 #[test]
 #[allow(clippy::approx_constant)]
@@ -94,7 +93,7 @@ fn kv_floats_round_to_the_given_decimals_then_render_canonically() {
         (0.1 + 0.2, 20, "0.30000000000000004"),
     ];
     for (f, decimals, expected) in cases {
-        let out = kv_doc(&[kv("x", KvValue::Float(f, decimals))]);
+        let out = kv_doc(&[kv("x", Value::fixed(f, decimals))]);
         assert_eq!(out, format!("x: {expected}"), "Float({f}, {decimals})");
         conformant(&out);
     }
@@ -102,7 +101,7 @@ fn kv_floats_round_to_the_given_decimals_then_render_canonically() {
 
 #[test]
 fn kv_duplicate_key_is_rejected() {
-    let items = [kv("a", KvValue::Int(1)), kv("a", KvValue::Int(2))];
+    let items = [kv("a", Value::Int(1)), kv("a", Value::Int(2))];
     assert_eq!(render_kv(&items), Err(KvError::DuplicateKey { key: "a".into() }));
     assert_eq!(KvError::DuplicateKey { key: "a".into() }.to_string(), "key \"a\" appears more than once");
 }
@@ -122,7 +121,7 @@ fn kv_reserved_root_keys_are_rejected_even_when_unused() {
         "causes",
     ];
     for key in reserved {
-        assert_eq!(render_kv(&[kv(key, KvValue::Int(1))]), Err(KvError::ReservedKey { key: key.into() }), "{key}");
+        assert_eq!(render_kv(&[kv(key, Value::Int(1))]), Err(KvError::ReservedKey { key: key.into() }), "{key}");
     }
     assert_eq!(
         KvError::ReservedKey { key: "help".into() }.to_string(),
@@ -176,10 +175,10 @@ fn an_empty_response_with_hints_is_conformant() {
 fn recovery_block_is_a_tabular_array_with_params_as_compact_json_text() {
     let hints = [
         RecoveryHint::new("create_item")
-            .param("project", KvValue::Text("PROJ".into()))
-            .param("type", KvValue::Text("Task".into()))
+            .param("project", Value::from("PROJ"))
+            .param("type", Value::from("Task"))
             .reason("project is required"),
-        RecoveryHint::new("retry").param("attempt", KvValue::Int(2)),
+        RecoveryHint::new("retry").param("attempt", Value::Int(2)),
         RecoveryHint::new("reload_cache"),
     ];
     let out = render_recovery(&hints);
@@ -202,10 +201,10 @@ fn recovery_block_is_a_tabular_array_with_params_as_compact_json_text() {
 #[test]
 fn recovery_params_json_matches_the_structured_companion() {
     let r = RecoveryHint::new("t")
-        .param("missing", KvValue::Missing)
-        .param("flag", KvValue::Bool(false))
-        .param("ratio", KvValue::Float(0.25, 2))
-        .param("wait", KvValue::Duration(Duration::from_millis(1500)));
+        .param("missing", Value::Null)
+        .param("flag", Value::Bool(false))
+        .param("ratio", Value::fixed(0.25, 2))
+        .param("wait", Value::Duration(Duration::from_millis(1500)));
     let text = render_recovery(std::slice::from_ref(&r));
     let doc = conformant(&text);
     let Some(Node::Table { rows, .. }) = doc.get("recovery") else { panic!("{doc:?}") };
@@ -229,10 +228,10 @@ fn status_items_are_a_tabular_array_with_health_and_reason_columns() {
         "my-tool",
         "does things",
         vec![
-            StatusItem::new("index", KvValue::Text("ready".into())).health(Health::Ok),
-            StatusItem::new("cache", KvValue::Text("warm".into())).health(Health::Degraded("near limit".into())),
-            StatusItem::new("queue", KvValue::Text("down".into())).health(Health::Error("disconnected".into())),
-            StatusItem::new("workers", KvValue::Int(4)),
+            StatusItem::new("index", Value::from("ready")).health(Health::Ok),
+            StatusItem::new("cache", Value::from("warm")).health(Health::Degraded("near limit".into())),
+            StatusItem::new("queue", Value::from("down")).health(Health::Error("disconnected".into())),
+            StatusItem::new("workers", Value::Int(4)),
         ],
     );
     let out = AgentResponse::new("status").status(resp).hint("Call get_status for detail").render(OutputFormat::Text);
@@ -255,7 +254,7 @@ fn status_without_items_has_an_empty_items_array() {
 // Item keys are cells, not root keys, so any key — even a repeated one or `help` — keeps the document valid.
 #[test]
 fn status_item_keys_cannot_collide_with_root_keys() {
-    let items = ["tool", "help", "help"].into_iter().map(|k| StatusItem::new(k, KvValue::Missing)).collect();
+    let items = ["tool", "help", "help"].into_iter().map(|k| StatusItem::new(k, Value::Null)).collect();
     let out = AgentResponse::new("status")
         .status(StatusResponse::new("t", "a, b", items))
         .hint("h")
@@ -290,7 +289,7 @@ fn already_done_is_a_root_object() {
 fn domain_error_is_a_root_object_with_help_and_recovery() {
     let e = DomainError::new(ErrorCode::NotFound, "Issue #9999 does not exist: check the number")
         .hint("Call list_issues to see available numbers")
-        .recovery(RecoveryHint::new("list_issues").param("state", KvValue::Text("open".into())));
+        .recovery(RecoveryHint::new("list_issues").param("state", Value::from("open")));
     let out = e.render(OutputFormat::Text);
     assert_eq!(
         out,
@@ -315,7 +314,7 @@ fn partial_success_full_example() {
     let ps = PartialSuccess::try_new(
         vec![CompletedOp::new(0, "create_issue"), CompletedOp::new(1, "add_label")],
         vec![FailedOp::new(2, "assign_user", "User 'ghost' not found")
-            .recovery(RecoveryHint::new("assign_user").param("user", KvValue::Text("alice".into())))],
+            .recovery(RecoveryHint::new("assign_user").param("user", Value::from("alice")))],
         vec![SkippedOp::new(3, "notify_team").reason("budget_exhausted")],
     )
     .expect("distinct indices");
@@ -361,7 +360,7 @@ fn partial_success_operation_names_are_quoted_in_table_cells() {
 fn agent_response_kv_body_composes_with_help_and_recovery() {
     let r = AgentResponse::new("t")
         .section(
-            michi_core::Section::kv("t", vec![kv("k", KvValue::Missing), kv("n", KvValue::Float(1.0, 3))])
+            michi_core::Section::kv("t", vec![kv("k", Value::Null), kv("n", Value::fixed(1.0, 3))])
                 .total_count(Some(3)),
         )
         .hint("h")
@@ -384,13 +383,13 @@ fn agent_response_toon_body_composes_with_help_and_recovery() {
 
 #[test]
 fn agent_response_kv_duplicate_or_reserved_key_is_a_validation_error() {
-    let dup = AgentResponse::new("t").kv_items(vec![kv("a", KvValue::Int(1)), kv("a", KvValue::Int(2))]);
+    let dup = AgentResponse::new("t").kv_items(vec![kv("a", Value::Int(1)), kv("a", Value::Int(2))]);
     let out = dup.render(OutputFormat::Text);
     assert_eq!(out, "error: kv_validation_failed\nmessage: \"key \\\"a\\\" appears more than once\"");
     assert!(dup.is_error());
     conformant(&out);
 
-    let reserved = AgentResponse::new("t").kv_items(vec![kv("recovery", KvValue::Int(1))]).hint("h");
+    let reserved = AgentResponse::new("t").kv_items(vec![kv("recovery", Value::Int(1))]).hint("h");
     let out = reserved.render(OutputFormat::Text);
     assert_eq!(
         out,
@@ -420,8 +419,8 @@ fn agent_response_hints_only_is_a_finished_document() {
 #[test]
 fn exit_code_is_an_ordinary_key_again() {
     // Error blocks no longer write `exit_code`, so it is not reserved: caller data may use it.
-    assert_eq!(render_kv(&[kv("exit_code", KvValue::Int(3))]), Ok("exit_code: 3".to_string()));
-    let r = AgentResponse::new("t").kv_items(vec![kv("exit_code", KvValue::Int(3))]);
+    assert_eq!(render_kv(&[kv("exit_code", Value::Int(3))]), Ok("exit_code: 3".to_string()));
+    let r = AgentResponse::new("t").kv_items(vec![kv("exit_code", Value::Int(3))]);
     assert!(!r.is_error(), "{}", r.render(OutputFormat::Text));
     let named = AgentResponse::new("exit_code").items(vec![vec![Value::from(1)]], &["a"]);
     assert!(!named.is_error(), "type name: {}", named.render(OutputFormat::Text));

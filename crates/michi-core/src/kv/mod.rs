@@ -1,5 +1,4 @@
-use std::fmt::Write as _;
-use std::time::Duration;
+use crate::toon::Value;
 
 /// A single key-value pair for [`render_kv`].
 ///
@@ -9,117 +8,16 @@ use std::time::Duration;
 pub struct KvItem {
     /// The field name.
     pub key: String,
-    /// The field value.
-    pub value: KvValue,
+    /// The field value, rendered as the TOON primitive token [`Value`] writes.
+    pub value: Value,
 }
 
 impl KvItem {
     /// A key-value pair.
     #[must_use]
-    pub fn new(key: impl Into<String>, value: KvValue) -> Self {
-        Self { key: key.into(), value }
+    pub fn new(key: impl Into<String>, value: impl Into<Value>) -> Self {
+        Self { key: key.into(), value: value.into() }
     }
-}
-
-/// A value in a key-value item, rendered as a TOON 4.4 primitive.
-///
-/// `#[non_exhaustive]`: new value kinds may be added in a minor release, so a `match` outside michi needs a wildcard
-/// arm.
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-#[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
-#[non_exhaustive]
-pub enum KvValue {
-    /// UTF-8 text value, quoted only when TOON 4.4 §7.2 requires it.
-    Text(String),
-    /// Signed integer.
-    Int(#[cfg_attr(feature = "schemars", schemars(schema_with = "crate::int_schema::i64"))] i64),
-    /// Floating-point number, rounded to the given number of decimal places and then written in canonical TOON
-    /// number form (§2): the decimals bound the precision but never pad (`Float(1.5, 3)` renders `1.5`).
-    /// [`KvValue::FULL_PRECISION`] (255) never rounds: the value renders with its shortest round-trip digits, so even
-    /// `5e-324` keeps its value. Any smaller count rounds as asked, so `Float(1e-300, 2)` renders `0`.
-    ///
-    /// NaN and ±Infinity render as `null` in every rendered output, TOON (§3) and the JSON companions alike. With
-    /// the `serde` feature, `KvValue` itself serializes a non-finite float as the string `"NaN"`, `"Infinity"` or
-    /// `"-Infinity"` (finite values stay JSON numbers) and accepts those strings back, so it round-trips exactly.
-    Float(
-        #[cfg_attr(feature = "serde", serde(with = "crate::float_wire"))]
-        #[cfg_attr(feature = "schemars", schemars(schema_with = "crate::float_wire::schema"))]
-        f64,
-        #[cfg_attr(feature = "schemars", schemars(schema_with = "crate::int_schema::u8"))] u8,
-    ),
-    /// Boolean renders as `true` or `false`.
-    Bool(bool),
-    /// Elapsed time, rendered as the string of fractional seconds with one decimal, e.g. `1.5s`.
-    Duration(Duration),
-    /// Absent value, renders as `null`.
-    Missing,
-}
-
-impl KvValue {
-    /// The decimals setting of [`KvValue::Float`] that never rounds: the float renders with its shortest round-trip
-    /// digits, in exponent form when TOON's canonical number form calls for it (`1e-300`). Use it when the value
-    /// itself matters more than a fixed precision. It is `u8::MAX`, so a count this large meant the same thing for
-    /// every value that 255 places could already hold.
-    pub const FULL_PRECISION: u8 = u8::MAX;
-}
-
-/// Append a KV value as a TOON 4.4 primitive token (§2, §3, §7.2).
-///
-/// `Text` is quoted only when §7.2 requires it (line breaks become `\n`/`\r` inside quotes); `Int` and `Bool` are
-/// literal; `Float(f, decimals)` is rounded to `decimals` places and the rounded value is written in canonical number
-/// form; `Duration` is the string `{secs:.1}s`; `Missing` is `null`.
-pub(crate) fn push_kv_value(out: &mut String, value: &KvValue) {
-    match value {
-        KvValue::Text(s) => crate::toon::push_escaped_value(out, s),
-        KvValue::Int(n) => {
-            let _ = write!(out, "{n}");
-        }
-        KvValue::Float(f, decimals) => crate::toon::push_f64(out, round_to_decimals(*f, *decimals)),
-        KvValue::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        KvValue::Duration(d) => {
-            // `{:.1}s` always starts with an ASCII digit and ends with `s`, so it never needs TOON quoting.
-            let _ = write!(out, "{:.1}s", d.as_secs_f64());
-        }
-        KvValue::Missing => out.push_str("null"),
-    }
-}
-
-/// A KV value as a TOON table cell that renders the same token: a float is rounded to its decimals first, a duration
-/// is the `1.5s` string, `Missing` is `null`. Used where a block of KV values becomes a table column (the status
-/// items).
-pub(crate) fn to_cell(value: &KvValue) -> crate::toon::Value {
-    use crate::toon::Value;
-    match value {
-        KvValue::Text(s) => Value::from(s.as_str()),
-        KvValue::Int(n) => Value::Int(*n),
-        KvValue::Float(f, decimals) => Value::Float(round_to_decimals(*f, *decimals)),
-        KvValue::Bool(b) => Value::Bool(*b),
-        KvValue::Duration(d) => Value::from(format!("{:.1}s", d.as_secs_f64())),
-        KvValue::Missing => Value::Null,
-    }
-}
-
-/// The decimal places `KvValue::Float` needs to reproduce `f` exactly: the fractional digits of its shortest exact
-/// representation (Rust's `Display` for f64, which never uses an exponent), so `1e-7` needs 7 and `2.0` needs 0.
-/// Non-finite values need 0. A value needing more than 254 places gets [`KvValue::FULL_PRECISION`], which never
-/// rounds. Used where a float arrives without a decimals setting.
-#[cfg(any(feature = "serde", feature = "napi"))]
-pub(crate) fn exact_decimals(f: f64) -> u8 {
-    if !f.is_finite() {
-        return 0;
-    }
-    let places = f.to_string().split_once('.').map_or(0, |(_, frac)| frac.len());
-    u8::try_from(places).unwrap_or(KvValue::FULL_PRECISION)
-}
-
-/// `f` rounded to `decimals` fractional digits by the correctly rounded decimal formatting of `{f:.decimals}`.
-/// Non-finite values, and every value at [`KvValue::FULL_PRECISION`], pass through unchanged.
-pub(crate) fn round_to_decimals(f: f64, decimals: u8) -> f64 {
-    if !f.is_finite() || decimals == KvValue::FULL_PRECISION {
-        return f;
-    }
-    format!("{f:.*}", usize::from(decimals)).parse().unwrap_or(f)
 }
 
 /// Error returned by [`render_kv`] when the items cannot form a valid TOON document.
@@ -169,18 +67,18 @@ pub(crate) fn validate_keys(items: &[KvItem]) -> Result<(), KvError> {
 }
 
 /// Append one `key: value` line (§8), preceded by a LF when `out` is non-empty and does not already end in one.
-pub(crate) fn push_kv_line(out: &mut String, key: &str, value: &KvValue) {
+pub(crate) fn push_kv_line(out: &mut String, key: &str, value: &Value) {
     if !out.is_empty() && !out.ends_with('\n') {
         out.push('\n');
     }
     crate::toon::push_escaped_key(out, key);
     out.push_str(": ");
-    push_kv_value(out, value);
+    crate::toon::render::push_value(out, value);
 }
 
 /// Render key-value pairs as a TOON 4.4 root object (§8): one `key: value` line per item, with no trailing newline.
 ///
-/// Keys are quoted per §7.3 and values written as TOON primitives (see [`KvValue`]). Exactly one space follows each
+/// Keys are quoted per §7.3 and values written as TOON primitives (see [`Value`]). Exactly one space follows each
 /// colon, so values are not column-aligned. Returns the empty string (the empty TOON document) for empty `items`.
 /// `totalCount` and `help[]` belong to [`crate::AgentResponse`]; add hints to a standalone block with
 /// [`crate::append_hints`].
@@ -206,9 +104,9 @@ pub fn render_kv(items: &[KvItem]) -> Result<String, KvError> {
 mod tests {
     use super::*;
 
-    fn value(v: &KvValue) -> String {
+    fn value(v: &Value) -> String {
         let mut out = String::new();
-        push_kv_value(&mut out, v);
+        crate::toon::render::push_value(&mut out, v);
         out
     }
 
@@ -218,13 +116,13 @@ mod tests {
 
     #[test]
     fn single_key_renders_one_line_without_trailing_newline() {
-        let items = vec![KvItem { key: "id".into(), value: KvValue::Int(1) }];
+        let items = vec![KvItem { key: "id".into(), value: Value::Int(1) }];
         assert_eq!(render(&items), "id: 1");
     }
 
     #[test]
     fn text_value_with_newline_stays_on_one_line() {
-        let item = KvItem { key: "msg".into(), value: KvValue::Text("line1\nline2".into()) };
+        let item = KvItem { key: "msg".into(), value: Value::from("line1\nline2") };
         let out = render(&[item]);
         assert_eq!(out.lines().count(), 1, "newline in value must not break the one-line-per-key format, got:\n{out}");
     }
@@ -233,57 +131,57 @@ mod tests {
     // as its two-character escape (§7.1).
     #[test]
     fn newline_and_cr_in_text_value_are_quoted_and_escaped() {
-        let item = KvItem { key: "k".into(), value: KvValue::Text("line1\nline2\rline3".into()) };
+        let item = KvItem { key: "k".into(), value: Value::from("line1\nline2\rline3") };
         assert_eq!(render(&[item]), "k: \"line1\\nline2\\rline3\"");
     }
 
-    // KvValue::Missing renders as the TOON null literal (§2).
+    // Value::Null renders as the TOON null literal (§2).
     #[test]
-    fn missing_renders_as_null() {
-        assert_eq!(value(&KvValue::Missing), "null");
+    fn null_renders_as_null() {
+        assert_eq!(value(&Value::Null), "null");
     }
 
-    // The NaN token is independent of the decimals argument.
+    // The NaN token is independent of the places argument.
     #[test]
-    fn nan_token_is_independent_of_decimals() {
-        assert_eq!(value(&KvValue::Float(f64::NAN, 2)), "null");
-        assert_eq!(value(&KvValue::Float(f64::NAN, 6)), "null");
+    fn nan_token_is_independent_of_places() {
+        assert_eq!(value(&Value::fixed(f64::NAN, 2)), "null");
+        assert_eq!(value(&Value::fixed(f64::NAN, 6)), "null");
     }
 
     // Negative Int renders with a leading minus sign.
     #[test]
     fn negative_int_renders_with_minus_sign() {
-        let items = vec![KvItem { key: "n".into(), value: KvValue::Int(-7) }];
+        let items = vec![KvItem { key: "n".into(), value: Value::Int(-7) }];
         assert_eq!(render(&items), "n: -7");
     }
 
     // Bool renders lowercase and unquoted, both directions.
     #[test]
     fn bool_renders_lowercase_unquoted() {
-        assert_eq!(value(&KvValue::Bool(true)), "true");
-        assert_eq!(value(&KvValue::Bool(false)), "false");
+        assert_eq!(value(&Value::Bool(true)), "true");
+        assert_eq!(value(&Value::Bool(false)), "false");
     }
 
-    // Float rounds to the decimals argument. 3.14159 is the spec's pinned fixture value -- coincidentally
+    // Fixed rounds to its places. 3.14159 is the spec's pinned fixture value -- coincidentally
     // pi-adjacent, not an actual reference to std::f64::consts::PI.
     #[test]
     #[allow(clippy::approx_constant)]
-    fn float_renders_with_given_decimal_precision() {
-        assert_eq!(value(&KvValue::Float(3.14159, 2)), "3.14");
-        assert_eq!(value(&KvValue::Float(3.14159, 0)), "3");
+    fn fixed_renders_with_given_places() {
+        assert_eq!(value(&Value::fixed(3.14159, 2)), "3.14");
+        assert_eq!(value(&Value::fixed(3.14159, 0)), "3");
     }
 
     #[test]
-    fn float_decimals_never_pad_with_trailing_zeros() {
-        assert_eq!(value(&KvValue::Float(1.5, 3)), "1.5");
-        assert_eq!(value(&KvValue::Float(2.0, 2)), "2");
-        assert_eq!(value(&KvValue::Float(-0.001, 2)), "0");
+    fn fixed_places_never_pad_with_trailing_zeros() {
+        assert_eq!(value(&Value::fixed(1.5, 3)), "1.5");
+        assert_eq!(value(&Value::fixed(2.0, 2)), "2");
+        assert_eq!(value(&Value::fixed(-0.001, 2)), "0");
     }
 
-    // 255 decimals means "do not round": a value needing more places than a u8 can count (below about 1e-255) used to
-    // round to 0 in TOON and the JSON companion.
+    // `Float` never rounds: a value needing more places than a u8 can count (below about 1e-255) keeps its shortest
+    // round-trip digits in TOON and the JSON companion.
     #[test]
-    fn full_precision_keeps_values_that_need_more_than_255_places() {
+    fn float_keeps_values_that_need_more_than_255_places() {
         for (f, expected) in [
             (1e-256, "1e-256"),
             (1e-300, "1e-300"),
@@ -292,21 +190,21 @@ mod tests {
             (0.1, "0.1"),
             (1e300, "1e+300"),
         ] {
-            let v = KvValue::Float(f, u8::MAX);
+            let v = Value::Float(f);
             assert_eq!(value(&v), expected, "TOON for {f:e}");
             let mut json = String::new();
-            crate::json::push_kv_value(&mut json, &v);
+            crate::json::push_value(&mut json, &v);
             assert_eq!(json, expected, "JSON for {f:e}");
             let back: f64 = json.parse().expect("a JSON number");
             assert_eq!(back.to_bits(), f.to_bits(), "{json} must read back as {f:e}");
         }
     }
 
-    // Explicit decimals below 255 still round, as asked: that is the caller's precision, not a lossy default.
+    // Fixed rounds as asked, whatever its places: that is the caller's precision, not a lossy default.
     #[test]
-    fn explicit_decimals_still_round_tiny_values() {
-        assert_eq!(value(&KvValue::Float(1e-300, 2)), "0");
-        assert_eq!(value(&KvValue::Float(1e-300, 254)), "0");
+    fn fixed_still_rounds_tiny_values() {
+        assert_eq!(value(&Value::fixed(1e-300, 2)), "0");
+        assert_eq!(value(&Value::fixed(1e-300, 255)), "0");
     }
 
     // Values are no longer column-aligned; TOON 4.4 §8/§12 require exactly one space after the
@@ -314,40 +212,46 @@ mod tests {
     #[test]
     fn exactly_one_space_follows_every_colon() {
         let items = vec![
-            KvItem { key: "a".into(), value: KvValue::Text("short".into()) },
-            KvItem { key: "longer_key".into(), value: KvValue::Text("val".into()) },
+            KvItem { key: "a".into(), value: Value::from("short") },
+            KvItem { key: "longer_key".into(), value: Value::from("val") },
         ];
         assert_eq!(render(&items), "a: short\nlonger_key: val");
     }
 
     #[test]
     fn non_finite_floats_render_as_null() {
-        assert_eq!(value(&KvValue::Float(f64::INFINITY, 0)), "null");
-        assert_eq!(value(&KvValue::Float(f64::NEG_INFINITY, 0)), "null");
+        assert_eq!(value(&Value::fixed(f64::INFINITY, 0)), "null");
+        assert_eq!(value(&Value::fixed(f64::NEG_INFINITY, 0)), "null");
+        assert_eq!(value(&Value::Float(f64::INFINITY)), "null");
+        assert_eq!(value(&Value::Float(f64::NEG_INFINITY)), "null");
     }
 
     #[test]
     fn duration_renders_with_one_decimal() {
-        assert_eq!(value(&KvValue::Duration(std::time::Duration::from_millis(1500))), "1.5s");
+        assert_eq!(value(&Value::Duration(std::time::Duration::from_millis(1500))), "1.5s");
     }
 
     #[test]
     fn render_kv_capacity_covers_the_items() {
-        let items = vec![KvItem { key: "id".into(), value: KvValue::Int(1) }];
+        let items = vec![KvItem { key: "id".into(), value: Value::Int(1) }];
         let out = render_kv(&items).expect("valid");
         assert!(out.capacity() >= "id".len() + 24, "capacity {} too small", out.capacity());
     }
 
     // The JSON companion writes a non-finite float exactly as the TOON body does, as
     // `null` (TOON 4.4 §3; also what JSON.stringify does), so the two surfaces never disagree. It used to write the
-    // Rust tokens "NaN"/"inf"/"-inf" as strings. `KvValue`'s own serde form, which must round-trip, uses the strings
-    // "NaN", "Infinity" and "-Infinity" instead (see tests/kv_value_wire.rs).
+    // Rust tokens "NaN"/"inf"/"-inf" as strings. `Value`'s own serde form, which must round-trip, uses the strings
+    // "NaN", "Infinity" and "-Infinity" instead (see tests/toon_value_wire.rs).
     #[test]
     fn non_finite_floats_in_json_are_null_like_the_toon_body() {
-        for (f, decimals) in [(f64::NAN, 2), (f64::INFINITY, 0), (f64::NEG_INFINITY, 0)] {
-            let v = KvValue::Float(f, decimals);
+        for v in [
+            Value::fixed(f64::NAN, 2),
+            Value::fixed(f64::INFINITY, 0),
+            Value::fixed(f64::NEG_INFINITY, 0),
+            Value::Float(f64::NAN),
+        ] {
             let mut json = String::new();
-            crate::json::push_kv_value(&mut json, &v);
+            crate::json::push_value(&mut json, &v);
             assert_eq!(json, "null", "{v:?}");
             assert_eq!(json, value(&v), "JSON and TOON tokens must agree for {v:?}");
         }
@@ -357,16 +261,16 @@ mod tests {
     #[test]
     fn float_nan_in_json_is_valid_json_with_serde() {
         let mut out = String::new();
-        crate::json::push_kv_value(&mut out, &KvValue::Float(f64::NAN, 2));
+        crate::json::push_value(&mut out, &Value::fixed(f64::NAN, 2));
         let parsed: serde_json::Value = serde_json::from_str(&out).expect("must be valid JSON");
         assert!(parsed.is_null(), "NaN must be JSON null");
     }
 
-    // Missing renders as a bare JSON null, not a string or absent.
+    // Null renders as a bare JSON null, not a string or absent.
     #[test]
-    fn missing_renders_as_bare_json_null() {
+    fn null_renders_as_bare_json_null() {
         let mut out = String::new();
-        crate::json::push_kv_value(&mut out, &KvValue::Missing);
+        crate::json::push_value(&mut out, &Value::Null);
         assert_eq!(out, "null");
     }
 
@@ -375,7 +279,7 @@ mod tests {
     #[test]
     fn duration_renders_as_quoted_json_string() {
         let mut out = String::new();
-        crate::json::push_kv_value(&mut out, &KvValue::Duration(std::time::Duration::from_millis(1500)));
+        crate::json::push_value(&mut out, &Value::Duration(std::time::Duration::from_millis(1500)));
         assert_eq!(out, "\"1.5s\"");
     }
 
@@ -383,7 +287,7 @@ mod tests {
     #[test]
     fn bool_renders_as_bare_json_boolean() {
         let mut out = String::new();
-        crate::json::push_kv_value(&mut out, &KvValue::Bool(true));
+        crate::json::push_value(&mut out, &Value::Bool(true));
         assert_eq!(out, "true");
     }
 }

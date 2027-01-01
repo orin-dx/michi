@@ -1,18 +1,19 @@
 //! Render every corpus/<dataset>_<size>.json to renders/toon/<dataset>_<size>.toon with michi-core.
-//! kind "list" -> michi_core::toon::list(type_name, rows); kind "kv" -> michi_core::kv::render_kv(items, None, &[]).
+//! kind "list" -> michi_core::toon::list(type_name, rows); kind "kv" -> michi_core::kv::render_kv(items).
 //! No totalCount / help blocks are appended: only the data itself is compared across formats.
-use michi_core::kv::{render_kv, KvItem, KvValue};
+use michi_core::kv::{render_kv, KvItem};
+use michi_core::toon::Value as MValue;
 use serde_json::Value;
 use std::{env, fs, path::Path};
 
-fn kv_value(v: &Value) -> KvValue {
+fn kv_value(v: &Value) -> MValue {
     match v {
-        Value::Null => KvValue::Missing,
-        Value::Bool(b) => KvValue::Bool(*b),
-        Value::Number(n) if n.is_i64() => KvValue::Int(n.as_i64().unwrap_or_default()),
-        Value::Number(n) => KvValue::Float(n.as_f64().unwrap_or(f64::NAN), 6),
-        Value::String(s) => KvValue::Text(s.clone()),
-        other => KvValue::Text(other.to_string()),
+        Value::Null => MValue::Null,
+        Value::Bool(b) => MValue::Bool(*b),
+        Value::Number(n) if n.is_i64() => MValue::Int(n.as_i64().unwrap_or_default()),
+        Value::Number(n) => MValue::fixed(n.as_f64().unwrap_or(f64::NAN), 6),
+        Value::String(s) => MValue::from(s.clone()),
+        other => MValue::from(other.to_string()),
     }
 }
 
@@ -36,7 +37,7 @@ fn main() {
                     .iter()
                     .map(|r| KvItem::new(r["key"].as_str().expect("key"), kv_value(&r["value"])))
                     .collect();
-                render_kv(&items, None, &[]).expect("render_kv")
+                render_kv(&items).expect("render_kv")
             }
             _ => michi_core::toon::list(type_name, rows).expect("toon::list"),
         };
