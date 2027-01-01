@@ -95,12 +95,17 @@ Full type definitions ship in `index.d.ts`. See the [MCP tools guide](https://gi
 
 ## Rust vs. Node.js parity
 
-`@orin-dx/michi` covers the core response, TOON, KV, error, outcome, truncation, retry, and MCP `CallToolResult` surface. A few features are currently **Rust-only** (available in `michi-core`, `michi-pipeline`, and `michi-graph`):
+`@orin-dx/michi` is a deliberate subset of the Rust API. It covers the core response, TOON, KV, error, outcome, truncation, retry, and MCP `CallToolResult` surface. Where the two overlap they render the same bytes: a shared corpus (`__test__/fixtures/parity-corpus.json`) is built through both APIs on every CI run, so a binding that converts a value, a default or a name differently fails. The subset grows when a JS consumer needs more; open an issue saying what for.
+
+These features are **Rust-only** (available in `michi-core`, `michi-pipeline`, and `michi-graph`):
 
 - Multi-section `Section` (`Section::toon`, `Section::kv`, `Section::text`), `BudgetSummary`, and `ProvenanceBlock` on `AgentResponse` (in Node.js, `.items()` and `.kvItems()` name their section after the response's `typeName`, so each builder renders one list).
 - Best-effort redaction helpers (`michi_core::redact`).
 - List-cap outcome helpers (`TruncationOutcome`, `truncate_by_count`, `truncate_by_size`, `AgentResponse::truncated_section`), `RetryBudget`, `IdempotencyKey`, and serde-driven `toon::list()`.
 - Async pipeline execution (`michi-pipeline`) and dependency graphs (`michi-graph`).
+- On `AgentResponse`: `is_error()` (JS reads it from `toCallToolResult().isError` or `renderJson()`), `hints()` (JS adds them one at a time with `.hint()`), `truncate_cells_at()`, recovery hints with `params`, and an error's own hints, recovery and `retry_after` (`.error()` takes the code, message, causes and `retryable`; add hints and recovery with `.hint()` and `.recoveryHint()`).
+
+Some spellings differ without a gap: `new AgentResponse('')` is Rust's `AgentResponse::empty()`, and a KV `float` without `decimalsVal` is `KvValue::Float(x, KvValue::FULL_PRECISION)`.
 
 ## Input and output limits
 
