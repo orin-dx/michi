@@ -3,7 +3,7 @@
   "entries": [
     {
       "package": "cargo/michi-core",
-      "targetVersion": "0.14.0",
+      "targetVersion": "0.15.0",
       "reasons": [
         {
           "kind": "changeset"
@@ -12,7 +12,7 @@
     },
     {
       "package": "cargo/michi-graph",
-      "targetVersion": "0.14.0",
+      "targetVersion": "0.15.0",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -22,7 +22,7 @@
     },
     {
       "package": "cargo/michi-node",
-      "targetVersion": "0.14.0",
+      "targetVersion": "0.15.0",
       "reasons": [
         {
           "kind": "changeset"
@@ -31,7 +31,7 @@
     },
     {
       "package": "cargo/michi-pipeline",
-      "targetVersion": "0.14.0",
+      "targetVersion": "0.15.0",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -41,7 +41,7 @@
     },
     {
       "package": "npm/@orin-dx/michi",
-      "targetVersion": "0.14.0",
+      "targetVersion": "0.15.0",
       "reasons": [
         {
           "kind": "changeset"
@@ -50,9 +50,7 @@
     }
   ],
   "consumedChangesets": [
-    ".changeset/drop-exit-code.md",
-    ".changeset/redact-aws-jwt-pem.md",
-    ".changeset/structured-content-opt-in.md"
+    ".changeset/one-value-enum.md"
   ],
-  "digest": "5de0ade031edd05f80f80691a1e1504f355f8dd3a8cc085da75ae03050777bd8"
+  "digest": "1b0d0aa832e3691e2c92269b98621fc3b284a270b3b1068815b6b169961eae63"
 }
