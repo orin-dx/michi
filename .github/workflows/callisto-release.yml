@@ -98,9 +98,13 @@ jobs:
         run: |
           set -euo pipefail
           is_release=false
-          if [[ "$MANAGED" == true ]] && git rev-parse --verify --quiet HEAD^ > /dev/null &&
-            git diff-tree --no-commit-id --name-only --diff-filter=AM -r HEAD^ HEAD | grep -qxF .callisto/release-decision.json; then
-            is_release=true
+          # A here-string, not a pipe: under pipefail, `grep -q` exiting on the first match can SIGPIPE `git diff-tree`
+          # and turn a release commit into is_release=false.
+          if [[ "$MANAGED" == true ]] && git rev-parse --verify --quiet HEAD^ > /dev/null; then
+            changed=$(git diff-tree --no-commit-id --name-only --diff-filter=AM -r HEAD^ HEAD)
+            if grep -qxF .callisto/release-decision.json <<< "$changed"; then
+              is_release=true
+            fi
           fi
           echo "is_release=$is_release" >> "$GITHUB_OUTPUT"
 
