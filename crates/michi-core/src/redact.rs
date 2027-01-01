@@ -539,6 +539,25 @@ impl JwtSegments {
     }
 }
 
+/// Length of the JWT at offset `at` of `text`, `len` long, extended over every JWT that starts inside its last segment.
+///
+/// A signature runs over `_`, `-` and letters, so in `<jwt>_<jwt>` the first token's last segment swallows the second
+/// token's header and stops at its `.`, and the second token's payload and signature would be kept. Every `eyJ` in that
+/// segment ends where the segment ends and shares the segments after it, so the first `eyJ` (the longest header)
+/// decides: one check per token in a chain.
+fn jwt_chain_len(text: &str, at: usize, len: usize) -> usize {
+    let mut end = at + len;
+    loop {
+        let last = text[at..end].rfind('.').map_or(at, |dot| at + dot + 1);
+        let Some(inner) = text[last..end].find("eyJ").map(|k| last + k) else { break };
+        match JwtSegments::new().jwt_len(text, inner) {
+            Some(n) if inner + n > end => end = inner + n,
+            _ => break,
+        }
+    }
+    end - at
+}
+
 /// Length of a PEM private key block at the start of `rest`: from `-----BEGIN <label>PRIVATE KEY-----` through the
 /// closing `-----END ...-----`, or to the end of the text when the block is not closed, so a message cut short still
 /// hides the key. Certificates and public keys are not secret and are kept.
@@ -603,7 +622,7 @@ fn redact_token_shapes(text: &str) -> Cow<'_, str> {
                     })
                     .or_else(|| {
                         aws_key_id_len(rest)
-                            .or_else(|| jwt.jwt_len(text, i))
+                            .or_else(|| jwt.jwt_len(text, i).map(|len| jwt_chain_len(text, i, len)))
                             .map(|len| (i, cut_before_next_shape(text, i, i + len)))
                     })
             })

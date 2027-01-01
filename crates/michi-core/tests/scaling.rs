@@ -380,6 +380,9 @@ fn redact_common_shapes_is_linear_in_pairs() {
             "\\nnpm_abcdefghijklmnopq=Bearer ",
             "\\nghp_abcdefghijklmnopqrstu-----BEGIN ",
             "id-eyJabcdefgh.eyJabcdefgh.sig-----BEGIN ",
+            // Glued JWTs: each token's last segment holds the next token's header, so the match extends once per token.
+            "eyJabcdefgh.eyJabcdefgh.sig_",
+            "eyJabcdefgh.eyJabcdefgh.eyJeyJeyJ_",
         ] {
             assert_linear(
                 unit,

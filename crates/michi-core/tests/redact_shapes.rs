@@ -456,3 +456,19 @@ fn a_pem_private_key_glued_to_a_token_or_jwt_is_redacted() {
         assert!(!out.contains("SECRETBODY"), "{input:?} leaked the key body: {out:?}");
     }
 }
+
+#[test]
+fn jwts_glued_together_are_redacted_whole() {
+    // A signature runs over `_`, `-` and letters, so the first token's last segment swallows the next token's header.
+    let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+    for (input, expected) in [
+        (format!("x {jwt}_{jwt} y"), "x [REDACTED] y".to_owned()),
+        (format!("x {jwt}a{jwt} y"), "x [REDACTED] y".to_owned()),
+        (format!("x {jwt}-id-{jwt} y"), "x [REDACTED] y".to_owned()),
+        (format!("x {jwt}_{jwt}_{jwt}.txt"), "x [REDACTED].txt".to_owned()),
+        (format!("x {jwt}_ghp_abcdefghijklmnopqrstuvwxyz0123456789 y"), "x [REDACTED] y".to_owned()),
+        (format!("the\\n{jwt}a{jwt}gho_ABCDEFGHIJKLMNOPQRSTUV1239Bearertoken"), "the\\n[REDACTED]".to_owned()),
+    ] {
+        assert_eq!(michi_core::redact::redact_common_shapes(&input), expected, "{input:?}");
+    }
+}
