@@ -1,7 +1,5 @@
-minimumReleaseAgeExclude:
-  - '@orin-dx/michi-darwin-arm64@0.7.0 || 0.7.1'
-  - '@orin-dx/michi-darwin-x64@0.7.0 || 0.7.1'
-  - '@orin-dx/michi-linux-arm64-gnu@0.7.0 || 0.7.1'
-  - '@orin-dx/michi-linux-arm64-musl@0.7.0 || 0.7.1'
-  - '@orin-dx/michi-linux-x64-gnu@0.7.0 || 0.7.1'
-  - '@orin-dx/michi-linux-x64-musl@0.7.0 || 0.7.1'
+# Our own platform packages are optionalDependencies for consumers. This repo's tests load the locally built
+# binary, so the lockfile never resolves them: a fresh relock right after a release would otherwise pull versions
+# younger than pnpm's minimumReleaseAge and fail every frozen install.
+ignoredOptionalDependencies:
+  - '@orin-dx/michi-*'
