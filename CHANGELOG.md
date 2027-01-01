@@ -4,6 +4,7 @@ Each package keeps its own changelog:
 
 - [`michi-core`](crates/michi-core/CHANGELOG.md)
 - [`michi-pipeline`](crates/michi-pipeline/CHANGELOG.md)
+- [`michi-graph`](crates/michi-graph/CHANGELOG.md)
 - [`@orin-dx/michi`](packages/michi-node/CHANGELOG.md)
 
 ## 0.3.1
