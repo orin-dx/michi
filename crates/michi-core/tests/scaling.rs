@@ -383,6 +383,9 @@ fn redact_common_shapes_is_linear_in_pairs() {
             // Glued JWTs: each token's last segment holds the next token's header, so the match extends once per token.
             "eyJabcdefgh.eyJabcdefgh.sig_",
             "eyJabcdefgh.eyJabcdefgh.eyJeyJeyJ_",
+            // A JWT glued to an encrypted one, and one glued inside a middle segment.
+            "eyJabcdefgh.eyJabcdefgh.sig_eyJabcdefgh.key.ivivivivivi.ct.tagtagtagtag_",
+            "eyJabcdefgh.abcdefgh_eyJabcdefgh.eyJabcdefgh.s ",
         ] {
             assert_linear(
                 unit,

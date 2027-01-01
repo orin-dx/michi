@@ -472,3 +472,22 @@ fn jwts_glued_together_are_redacted_whole() {
         assert_eq!(michi_core::redact::redact_common_shapes(&input), expected, "{input:?}");
     }
 }
+
+#[test]
+fn a_jwt_glued_to_an_encrypted_jwt_or_inside_a_middle_segment_is_redacted_whole() {
+    let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+    let jwe = "eyJhbGciOiJSU0EtT0FFUCJ9.OKOawDo13gRp2ojaHV7LFpZcgV7T6DVZKTyKOMTYUmKoTCVJRgckCL9kiMT03JGe.48V1_ALb6US04U3b.\
+               5eym8TW_c8SuK0ltJ3rpYIzOeDQz7TALvtu6UG9oMo4vpzs9tX_EFShS8iB7j6jiSdiwkIr3ajwQzaBtQD_A.XFBoMYUZodetZdvTiFvSkQ";
+    for (input, expected) in [
+        (format!("x {jwt}_{jwe} y"), "x [REDACTED] y"),
+        (format!("x {jwt}a{jwe} y"), "x [REDACTED] y"),
+        (format!("x {jwt}_{jwt}_{jwe} y"), "x [REDACTED] y"),
+        (format!("x {jwe}_{jwt} y"), "x [REDACTED] y"),
+        (format!("x {jwe}.txt"), "x [REDACTED].txt"),
+        (format!("eyJxxABCDEFGHIJKLMNOP.ghp_abcdefghijklmnopqrstuvwxyz0123a{jwt} y"), "[REDACTED] y"),
+        (format!("x eyJabcdefgh.abcdefgh_{jwt} y"), "x [REDACTED] y"),
+        (format!("x {jwt}.{jwt} y"), "x [REDACTED].[REDACTED] y"),
+    ] {
+        assert_eq!(michi_core::redact::redact_common_shapes(&input), expected, "{input:?}");
+    }
+}

@@ -539,20 +539,35 @@ impl JwtSegments {
     }
 }
 
-/// Length of the JWT at offset `at` of `text`, `len` long, extended over every JWT that starts inside its last segment.
+/// Length of the JWT at offset `at` of `text`, `len` long, extended over every JWT glued inside it.
 ///
-/// A signature runs over `_`, `-` and letters, so in `<jwt>_<jwt>` the first token's last segment swallows the second
-/// token's header and stops at its `.`, and the second token's payload and signature would be kept. Every `eyJ` in that
-/// segment ends where the segment ends and shares the segments after it, so the first `eyJ` (the longest header)
-/// decides: one check per token in a chain.
+/// A segment runs over `_`, `-` and letters, so in `<jwt>_<jwt>` the first token's last segment swallows the second
+/// token's header and the match stops at its `.`, and the second token's payload and signature would be kept. The same
+/// happens inside any segment after the first (`<jwt>_<encrypted jwt>` reads as one five-segment token whose third
+/// segment holds the second header). So an `eyJ` inside a later segment, but not at its start (`<jwt>.<jwt>` and
+/// `<jwt>.txt` keep their `.`), extends the match over the JWT it starts. Every `eyJ` in one segment ends where that
+/// segment ends and shares the segments after it, so the first one (the longest header) decides for its segment: one
+/// check per segment, and the search only moves forward.
 fn jwt_chain_len(text: &str, at: usize, len: usize) -> usize {
+    let bytes = text.as_bytes();
     let mut end = at + len;
-    loop {
-        let last = text[at..end].rfind('.').map_or(at, |dot| at + dot + 1);
-        let Some(inner) = text[last..end].find("eyJ").map(|k| last + k) else { break };
+    // Search from the second segment of the latest JWT in the chain.
+    let mut from = text[at..end].find('.').map_or(end, |dot| at + dot + 1);
+    while let Some(inner) = text[from..end].find("eyJ").map(|k| from + k) {
+        let next_segment = || text[inner..].find('.').map_or(text.len(), |dot| inner + dot + 1);
+        if bytes[inner - 1] == b'.' {
+            from = inner + 1;
+            continue;
+        }
         match JwtSegments::new().jwt_len(text, inner) {
-            Some(n) if inner + n > end => end = inner + n,
-            _ => break,
+            Some(n) if inner + n > end => {
+                end = inner + n;
+                from = next_segment();
+            }
+            _ => from = next_segment(),
+        }
+        if from >= end {
+            break;
         }
     }
     end - at
