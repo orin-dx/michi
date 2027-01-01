@@ -171,6 +171,20 @@ jobs:
       # Static audit of the workflows: template injection, credential persistence, excessive permissions. The version
       # matches `just zizmor`.
       - run: pipx run zizmor==1.29.0 --offline .github
+      # Workflow correctness: expression and type errors, and shellcheck over every `run:` script (shellcheck ships on
+      # the runner image). The version and checksum match `just actionlint`'s expectation.
+      - name: actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          tarball="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$tarball"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
 
   graph-license:
     name: michi-graph stays permissive
