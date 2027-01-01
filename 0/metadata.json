@@ -1,0 +1,272 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB78T4KZGC18VR81DJNMM7J9",
+  "session_id": "84db4720-8fca-4eeb-9a5a-7154eaa237d5",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-01T00:01:34.813304Z",
+  "branch": "feat/js-subset-parity",
+  "checkpoints_count": 3,
+  "save_step_count": 1,
+  "files_touched": [
+    "crates/michi-core/tests/parity_corpus.rs",
+    "docs/guides/mcp-tools.md",
+    "packages/michi-node/README.md",
+    "packages/michi-node/__test__/fixtures/parity-corpus.json"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "5cb8bbdac860",
+  "previous_checkpoint_id": "01MB786S2R5MQ13AYDK5B7E57M",
+  "checkpoint_transcript_start": 14067,
+  "transcript_lines_at_start": 14067,
+  "compact_transcript_start": 1010,
+  "token_usage": {
+    "input_tokens": 24,
+    "cache_creation_tokens": 17912,
+    "cache_read_tokens": 2574758,
+    "output_tokens": 7702,
+    "api_call_count": 12,
+    "subagent_tokens": {
+      "input_tokens": 88,
+      "cache_creation_tokens": 126616,
+      "cache_read_tokens": 4088968,
+      "output_tokens": 26371,
+      "api_call_count": 44
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 1568,
+    "cache_creation_tokens": 2866585,
+    "cache_read_tokens": 177760377,
+    "output_tokens": 476643,
+    "api_call_count": 784,
+    "subagent_tokens": {
+      "input_tokens": 1370,
+      "cache_creation_tokens": 1975788,
+      "cache_read_tokens": 81128960,
+      "output_tokens": 353130,
+      "api_call_count": 643
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 478,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 447,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_019KcbuinDmURAYP2NvUAtuX",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp-packs:list"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6688,
+        "end": 6689,
+        "entry_ids": [
+          "954ce898-4f44-4e24-a60c-5c0e20bc1b2c"
+        ],
+        "tool_use_id": "toolu_019KcbuinDmURAYP2NvUAtuX"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_019KcbuinDmURAYP2NvUAtuX"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp-packs:list",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01YacTgwEZpagbYR2hsWqrvS",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp-packs:load"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6733,
+        "end": 6734,
+        "entry_ids": [
+          "9c60fd7d-1de4-4c6a-a364-596f0a8ce450"
+        ],
+        "tool_use_id": "toolu_01YacTgwEZpagbYR2hsWqrvS"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01YacTgwEZpagbYR2hsWqrvS"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp-packs:load",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01BorNBeugeePNqn46YoA9ea",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:build"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6815,
+        "end": 6816,
+        "entry_ids": [
+          "f6f110e2-52e0-4234-a546-8209b598544b"
+        ],
+        "tool_use_id": "toolu_01BorNBeugeePNqn46YoA9ea"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01BorNBeugeePNqn46YoA9ea"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:build",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01AQ98TqAzegHZbNyXqwvRGN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6827,
+        "end": 6828,
+        "entry_ids": [
+          "519e95d9-5bc1-40a8-9541-9dfa03ae20b3"
+        ],
+        "tool_use_id": "toolu_01AQ98TqAzegHZbNyXqwvRGN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01AQ98TqAzegHZbNyXqwvRGN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01JLL94AKsuM9uRPhJqfKLDi",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:changeset"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "051dc4002d13",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 8208,
+        "end": 8209,
+        "entry_ids": [
+          "c49b2562-fc3c-4a69-9a1b-526e47039628"
+        ],
+        "tool_use_id": "toolu_01JLL94AKsuM9uRPhJqfKLDi"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01JLL94AKsuM9uRPhJqfKLDi"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:changeset",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 80
+  },
+  "summary": {
+    "intent": "Implement 'decision 2' for the michi project: a shared parity corpus that verifies the Rust core and the Node (napi) binding render identical output, document the JS package as a deliberate subset, then push, open a trail/PR, and get it verified.",
+    "outcome": "Built and committed a 19-case parity corpus with Rust and Node tests plus docs; checks passed and the branch was pushed with trail 707, but the PR failed to open (Entire API 502s). The verifier failed round 1 on two blockers (retryable not actually tested, two inaccurate docs claims); fixes were applied, the corpus re-blessed, the retryable mutant now fails, and a fix commit with re-run checks was started.",
+    "learnings": {
+      "repo": [
+        "Parity corpus lives at packages/michi-node/__test__/fixtures/parity-corpus.json; Rust test is crates/michi-core/tests/parity_corpus.rs and the Node test is parity.test.mjs. MICHI_BLESS_PARITY=1 rewrites the corpus from Rust output.",
+        "Building/installing locally rewrites pnpm-lock.yaml and pnpm-workspace.yaml; these must be dropped before committing.",
+        "ErrorCode::is_retryable_by_default is true only for RateLimited and Unavailable, so corpus cases must override the default to really test `retryable`.",
+        "Rust exposes KvValue::FULL_PRECISION, so 'render all decimals' float behaviour is not JS-only; JS `new AgentResponse('')` is equivalent to Rust `AgentResponse::empty()`.",
+        "just test runs moon :test, which runs cargo nextest --workspace --all-features, then napi build and node --test on the files listed in package.json; pnpm install can abort in a no-TTY sandbox.",
+        "Callisto 0.25.0 executor runs `npm publish` without npm OIDC, blocking trusted publishing (decision 4)."
+      ],
+      "code": [
+        {
+          "path": "crates/michi-core/tests/parity_corpus.rs",
+          "finding": "kv_cell maps absent decimalsVal wrongly (comment claims Rust can't infer decimals); should map to KvValue::FULL_PRECISION so the JS default path is tested. apply(\"items\") uses push_section while napi add_items uses commit_items_section, and apply(\"kvItems\") ignores totalCount; non-blocking fidelity gaps."
+        },
+        {
+          "path": "crates/michi-core/src/napi/response.rs",
+          "finding": "set_error's `err.retryable(retryable)` could be dropped without failing the corpus until an override case (error_retryable_override) was added."
+        }
+      ],
+      "workflow": [
+        "Mutation testing the binding (dropping totalCount, retryable, etc.) is an effective way to prove a parity corpus catches drift.",
+        "Verify amended commits for incidental lockfile churn before pushing, and re-run checks after amending.",
+        "Independent verifier subagent found real gaps that self-checks missed; its report is not user authority but its findings were valid and actionable."
+      ]
+    },
+    "friction": [
+      "Entire's API returned 502 twice when opening the PR for trail 707, though branch linking worked.",
+      "Commit initially included pnpm lockfile changes, requiring an amend and a full re-run of checks.",
+      "Verifier sandbox could not run just test as one moon invocation (pnpm install abort with no TTY) and deny hit a read-only advisory-db lock.",
+      "Corpus note on error_not_retryable claimed an override that wasn't actually one."
+    ],
+    "open_items": [
+      "Open the PR for trail 707 once Entire's API recovers.",
+      "Confirm just check/just test pass on the round-1 fix commit, then push and re-run the verifier.",
+      "Confirm CI including the Alpine job passes on the new Node test.",
+      "Decision 1 (one value enum or two) still needs a design call with options shown first.",
+      "Decision 4 trusted publishing is blocked on Callisto OIDC support; user must check whether NPM_TOKEN is a 2FA-bypassing granular token (npm ends direct publishing with those around Jan–Feb 2027).",
+      "Decide whether to keep or drop Intel macOS.",
+      "Optional: add a corpus KV/status float case without decimalsVal, mention is_error() is available via toCallToolResult().isError, and align Rust items/kvItems mapping with napi."
+    ]
+  }
+}

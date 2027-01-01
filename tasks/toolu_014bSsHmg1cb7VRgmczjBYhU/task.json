@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_014bSsHmg1cb7VRgmczjBYhU",
+  "agent_id": "a756ef956a970a1b9",
+  "subagent_type": "wisp:verifier",
+  "task_description": "Verify parity corpus change",
+  "token_usage": {
+    "input_tokens": 88,
+    "cache_creation_tokens": 126616,
+    "cache_read_tokens": 4088968,
+    "output_tokens": 26371,
+    "api_call_count": 44
+  },
+  "started_at": "2026-12-31T15:52:19.41266-08:00",
+  "completed_at": "2026-12-31T16:00:10.145227-08:00"
+}
