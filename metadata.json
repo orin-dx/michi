@@ -1,0 +1,43 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB7R75NNBN2QE5CBAN3342MH",
+  "strategy": "manual-commit",
+  "branch": "test/napi-panic-unwinds",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "crates/michi-core/tests/panic_strategy.rs"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 26,
+    "cache_creation_tokens": 29299,
+    "cache_read_tokens": 2410043,
+    "output_tokens": 7364,
+    "api_call_count": 13
+  },
+  "redaction": {
+    "replacements": 565,
+    "layers": {
+      "betterleaks": 25,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 534,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "2e2ef6735e7fac8792e2c2652c175452ffa28e96"
+  ]
+}
