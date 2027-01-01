@@ -3,7 +3,7 @@
   "entries": [
     {
       "package": "cargo/michi-core",
-      "targetVersion": "0.13.0",
+      "targetVersion": "0.14.0",
       "reasons": [
         {
           "kind": "changeset"
@@ -12,7 +12,7 @@
     },
     {
       "package": "cargo/michi-graph",
-      "targetVersion": "0.13.0",
+      "targetVersion": "0.14.0",
       "reasons": [
         {
           "kind": "fixedGroup",
@@ -22,7 +22,7 @@
     },
     {
       "package": "cargo/michi-node",
-      "targetVersion": "0.13.0",
+      "targetVersion": "0.14.0",
       "reasons": [
         {
           "kind": "changeset"
@@ -31,16 +31,17 @@
     },
     {
       "package": "cargo/michi-pipeline",
-      "targetVersion": "0.13.0",
+      "targetVersion": "0.14.0",
       "reasons": [
         {
-          "kind": "changeset"
+          "kind": "fixedGroup",
+          "groupId": "michi"
         }
       ]
     },
     {
       "package": "npm/@orin-dx/michi",
-      "targetVersion": "0.13.0",
+      "targetVersion": "0.14.0",
       "reasons": [
         {
           "kind": "changeset"
@@ -49,8 +50,9 @@
     }
   ],
   "consumedChangesets": [
-    ".changeset/mit-license.md",
-    ".changeset/pre-1-0-api-unification.md"
+    ".changeset/drop-exit-code.md",
+    ".changeset/redact-aws-jwt-pem.md",
+    ".changeset/structured-content-opt-in.md"
   ],
-  "digest": "782075753690a5bfa3ac31469af88c3ec61e25f35c2d563a612517997ba53803"
+  "digest": "5de0ade031edd05f80f80691a1e1504f355f8dd3a8cc085da75ae03050777bd8"
 }

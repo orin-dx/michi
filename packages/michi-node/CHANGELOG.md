@@ -1,5 +1,44 @@
 # michi-node
 
+## 0.14.0
+
+_2027-01-01 · [compare](https://github.com/orin-dx/michi/compare/michi-node@0.13.0...michi-node@0.14.0)_
+
+### Minor Changes
+
+- **Rendered error blocks no longer end with `exit_code: 1`.** The line was always 1 and carried nothing the `error:` line did not already say. ([#177](https://github.com/orin-dx/michi/pull/177))
+
+  - Where it was: `DomainError::render` in text form, an `AgentResponse` with `.error()`, michi's own `toon_validation_failed` and `kv_validation_failed` blocks, and the `body` string of the JSON render (the text before help and recovery). Before: `error: not_found\nmessage: m\nexit_code: 1\nhelp[1]: h`. Now: `error: not_found\nmessage: m\nhelp[1]: h`.
+  - `exit_code` is no longer a reserved root key. A KV key, a section name or a TOON type name `exit_code` is now accepted instead of rendering a validation error.
+
+  **Action:** code or tests that match the exact error text, or parse `exit_code` out of it, must drop that line. Snapshot tests of error output need re-recording.
+
+  **Rust (`michi-core`)**
+
+  **Breaking:** `DomainError::exit_code()` always returned 1 and is removed. Use your own process exit status (for example 1) where you called it. `PartialSuccess::exit_code()` is unchanged.
+
+  **JS (`@orin-dx/michi`)**
+
+  - The rendered text and the `body` from `renderJson()` lose the line, and the `AgentResponse` setters accept `exit_code` as a key or name.
+  - There was no JS `exitCode` method, so nothing is removed from the API.
+- **MCP results no longer carry `structuredContent` unless you ask for it, so clients that prefer it stop skipping the compact TOON text.** ([#177](https://github.com/orin-dx/michi/pull/177))
+
+  - Why it matters: some MCP clients (Claude Code is one) give the model only `structuredContent` when it is present and drop the text. The model then read the JSON render, which is two to three times the size of the TOON text, and the compact format never reached it.
+  - Adopting it: do nothing for a tool without an `outputSchema`; the model now gets the TOON text. For a tool that declares an `outputSchema`, ask for `structuredContent`, because MCP requires it then.
+
+  **Rust (`michi-core`)**
+
+  **Breaking:** `AgentResponse::to_call_tool_result()` and `DomainError::to_call_tool_result()` took no argument and always set `structured_content` to the JSON render. They now take a required `StructuredContent` (`michi_core::StructuredContent`, also at `michi_core::mcp::StructuredContent`). Pass `StructuredContent::Include` for a tool that declares an MCP `outputSchema`; it gives the previous result. Pass `StructuredContent::Omit` for any other tool; `structured_content` is then `None`.
+
+  **JS (`@orin-dx/michi`)**
+
+  **Breaking:** `toCallToolResult()` always returned `structuredContent`. It now takes an optional `CallToolResultOptions` and leaves `structuredContent` out unless you pass `{ structuredContent: true }`. The field is now optional (`structuredContent?`) in the TypeScript types, so code that reads it must handle `undefined`. Pass `{ structuredContent: true }` for a tool with an `outputSchema`, or wherever your code reads `structuredContent`.
+
+### Patch Changes
+
+- Dependency updates
+  - `michi-core` → `0.14.0`
+
 ## 0.13.0
 
 _2026-12-31 · [compare](https://github.com/orin-dx/michi/compare/michi-node@0.12.0...michi-node@0.13.0)_
