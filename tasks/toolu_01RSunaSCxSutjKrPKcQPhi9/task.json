@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01RSunaSCxSutjKrPKcQPhi9",
+  "agent_id": "a5152de68c119d72e",
+  "subagent_type": "general-purpose",
+  "task_description": "Defect hunt on recent changes",
+  "token_usage": {
+    "input_tokens": 120,
+    "cache_creation_tokens": 194380,
+    "cache_read_tokens": 8360054,
+    "output_tokens": 44567,
+    "api_call_count": 60
+  },
+  "started_at": "2027-01-01T12:24:35.880494-08:00",
+  "completed_at": "2027-01-01T12:35:29.735775-08:00"
+}

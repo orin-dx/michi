@@ -1,0 +1,58 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB9FMWJG8SJ33W7T5CKH0HJW",
+  "strategy": "manual-commit",
+  "branch": "fix/value-wire-roundtrip",
+  "checkpoints_count": 1,
+  "files_touched": [
+    ".changeset/one-value-enum.md",
+    "crates/michi-core/src/int_schema.rs",
+    "crates/michi-core/src/napi/value.rs",
+    "crates/michi-core/src/recovery.rs",
+    "crates/michi-core/src/toon/render.rs",
+    "crates/michi-core/tests/recovery_wire.rs",
+    "crates/michi-core/tests/wire_schema.rs",
+    "docs/spec/04-mcp-and-napi.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 52,
+    "cache_creation_tokens": 43327,
+    "cache_read_tokens": 7747194,
+    "output_tokens": 19398,
+    "api_call_count": 26,
+    "subagent_tokens": {
+      "input_tokens": 86,
+      "cache_creation_tokens": 117966,
+      "cache_read_tokens": 6662053,
+      "output_tokens": 30102,
+      "api_call_count": 43
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 636,
+    "layers": {
+      "betterleaks": 30,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 603,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "d874f30c15a0fe7e90a8936104504808fbf17566"
+  ]
+}
