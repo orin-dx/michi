@@ -425,3 +425,34 @@ fn eyj_text_that_is_not_a_jwt_is_kept() {
         assert_eq!(redact_common_shapes(kept), kept);
     }
 }
+
+#[test]
+fn a_match_never_swallows_a_following_bearer_credential() {
+    // A token tail runs over `=` and letters, so it must stop before a `bearer` credential that begins inside it.
+    for (input, credential) in [
+        (
+            r#"{"env":"HOME=/root\nnpm_config_registry_header=Bearer abcdefghijklmnopqrstuvwxyz"}"#,
+            "abcdefghijklmnopqrstuvwxyz",
+        ),
+        ("日志npm_abcdefghijklmnopqrstu=Bearer zyxwvutsrqponmlkjihg9876", "zyxwvutsrqponmlkjihg9876"),
+        ("HOME=/root npm_config_registry_header=Bearer abcdefghijklmnopqrstuvwxyz", "abcdefghijklmnopqrstuvwxyz"),
+    ] {
+        let out = michi_core::redact::redact_common_shapes(input);
+        assert!(!out.contains(credential), "{input:?} leaked the credential: {out:?}");
+        assert!(out.contains("Bearer [REDACTED]"), "{input:?}: {out:?}");
+    }
+}
+
+#[test]
+fn a_pem_private_key_glued_to_a_token_or_jwt_is_redacted() {
+    let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
+    for input in [
+        "{\"k\":\"a\\nghp_abcdefghijklmnopqrstuvwxyz0123-----BEGIN RSA PRIVATE KEY-----\\nSECRETBODY\\n-----END RSA PRIVATE KEY-----\"}".to_owned(),
+        format!("x id-{jwt}-----BEGIN RSA PRIVATE KEY-----\nSECRETBODY\n-----END RSA PRIVATE KEY-----"),
+        "密ghp_thexghp_.-----BEGIN RSA PRIVATE KEY-----\nSECRETBODY123\n-----END RSA PRIVATE KEY-----".to_owned(),
+        "Bearer -----BEGIN RSA PRIVATE KEY-----\nSECRETBODY\n-----END RSA PRIVATE KEY-----".to_owned(),
+    ] {
+        let out = michi_core::redact::redact_common_shapes(&input);
+        assert!(!out.contains("SECRETBODY"), "{input:?} leaked the key body: {out:?}");
+    }
+}

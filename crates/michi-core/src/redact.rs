@@ -425,6 +425,22 @@ fn token_tail_len(s: &str) -> usize {
     s.find(|c: char| !is_token_char(c)).unwrap_or(s.len())
 }
 
+/// Where a match over `text[from..to]` must stop so it does not swallow the start of another secret: before a PEM
+/// header, or before a `bearer` credential that starts after a non-alphanumeric byte inside it. Token tails and JWT
+/// segments run over `-`, `=` and letters, so without this `npm_x=Bearer <credential>` or `<token>-----BEGIN … KEY`
+/// would end the match inside the next shape and leave that secret in the output. Returns `to` when nothing starts
+/// inside. Matches never overlap, so over a whole scan this reads each byte a bounded number of times.
+fn cut_before_next_shape(text: &str, from: usize, to: usize) -> usize {
+    let bytes = text.as_bytes();
+    (from + 1..to)
+        .find(|&j| {
+            text.is_char_boundary(j)
+                && (text[j..].starts_with("-----BEGIN ")
+                    || (!bytes[j - 1].is_ascii_alphanumeric() && match_bearer_prefix(&text[j..]).is_some()))
+        })
+        .unwrap_or(to)
+}
+
 /// Length of an ASCII-case-insensitive `bearer` prefix plus one or more spaces or tabs, if `rest` starts with one.
 fn match_bearer_prefix(rest: &str) -> Option<usize> {
     const BEARER: &str = "bearer";
@@ -582,10 +598,14 @@ fn redact_token_shapes(text: &str) -> Cow<'_, str> {
                     .map(|len| (i + len, i + len))
                     .or_else(|| TOKEN_PREFIXES.iter().find(|p| rest.starts_with(**p)).map(|p| (i, i + p.len())))
                     .and_then(|(from, tail_start)| {
-                        let tail = token_tail_len(&text[tail_start..]);
-                        (tail >= MIN_TOKEN_TAIL).then_some((from, tail_start + tail))
+                        let end = cut_before_next_shape(text, from, tail_start + token_tail_len(&text[tail_start..]));
+                        (end >= tail_start + MIN_TOKEN_TAIL).then_some((from, end))
                     })
-                    .or_else(|| aws_key_id_len(rest).or_else(|| jwt.jwt_len(text, i)).map(|len| (i, i + len)))
+                    .or_else(|| {
+                        aws_key_id_len(rest)
+                            .or_else(|| jwt.jwt_len(text, i))
+                            .map(|len| (i, cut_before_next_shape(text, i, i + len)))
+                    })
             })
             .flatten()
             // A PEM header is unmistakable, so it needs no boundary: `blob-----BEGIN RSA PRIVATE KEY-----` is a key.

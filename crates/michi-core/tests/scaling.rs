@@ -376,6 +376,10 @@ fn redact_common_shapes_is_linear_in_pairs() {
             "密钥AKIA令牌eyJabcdefgh",
             "x-----BEGIN ",
             "x-----BEGIN PRIVATE KEY-----",
+            // A match cut before the next shape: a token tail ending in `=Bearer `, and one running into a PEM header.
+            "\\nnpm_abcdefghijklmnopq=Bearer ",
+            "\\nghp_abcdefghijklmnopqrstu-----BEGIN ",
+            "id-eyJabcdefgh.eyJabcdefgh.sig-----BEGIN ",
         ] {
             assert_linear(
                 unit,
