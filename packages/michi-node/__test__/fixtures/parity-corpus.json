@@ -240,7 +240,7 @@
     },
     {
       "name": "kv",
-      "note": "one KV block, with decimals",
+      "note": "one KV block: floats with decimals and without (full precision)",
       "typeName": "repo",
       "steps": [
         {
@@ -266,6 +266,27 @@
                 "type": "float",
                 "floatVal": 0.25,
                 "decimalsVal": 2
+              }
+            },
+            {
+              "key": "third",
+              "value": {
+                "type": "float",
+                "floatVal": 0.3333333333333333
+              }
+            },
+            {
+              "key": "tiny",
+              "value": {
+                "type": "float",
+                "floatVal": 1e-7
+              }
+            },
+            {
+              "key": "whole",
+              "value": {
+                "type": "float",
+                "floatVal": 2.0
               }
             },
             {
@@ -299,9 +320,9 @@
           ]
         }
       ],
-      "text": "name: michi\nstars: 42\nratio: 0.25\nprice: 3\narchived: false\nowner: null\ndescription: \"TOON, KV: and more\"",
-      "json": "{\"body\":\"name: michi\\nstars: 42\\nratio: 0.25\\nprice: 3\\narchived: false\\nowner: null\\ndescription: \\\"TOON, KV: and more\\\"\",\"sections\":[{\"name\":\"repo\",\"kind\":\"kv\",\"items\":[{\"key\":\"name\",\"value\":\"michi\"},{\"key\":\"stars\",\"value\":42},{\"key\":\"ratio\",\"value\":0.25},{\"key\":\"price\",\"value\":3},{\"key\":\"archived\",\"value\":false},{\"key\":\"owner\",\"value\":null},{\"key\":\"description\",\"value\":\"TOON, KV: and more\"}],\"returnedCount\":7,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
-      "user": "name: michi\nstars: 42\nratio: 0.25\nprice: 3\narchived: false\nowner: null\ndescription: \"TOON, KV: and more\""
+      "text": "name: michi\nstars: 42\nratio: 0.25\nthird: 0.3333333333333333\ntiny: 1e-7\nwhole: 2\nprice: 3\narchived: false\nowner: null\ndescription: \"TOON, KV: and more\"",
+      "json": "{\"body\":\"name: michi\\nstars: 42\\nratio: 0.25\\nthird: 0.3333333333333333\\ntiny: 1e-7\\nwhole: 2\\nprice: 3\\narchived: false\\nowner: null\\ndescription: \\\"TOON, KV: and more\\\"\",\"sections\":[{\"name\":\"repo\",\"kind\":\"kv\",\"items\":[{\"key\":\"name\",\"value\":\"michi\"},{\"key\":\"stars\",\"value\":42},{\"key\":\"ratio\",\"value\":0.25},{\"key\":\"third\",\"value\":0.3333333333333333},{\"key\":\"tiny\",\"value\":1e-7},{\"key\":\"whole\",\"value\":2},{\"key\":\"price\",\"value\":3},{\"key\":\"archived\",\"value\":false},{\"key\":\"owner\",\"value\":null},{\"key\":\"description\",\"value\":\"TOON, KV: and more\"}],\"returnedCount\":10,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
+      "user": "name: michi\nstars: 42\nratio: 0.25\nthird: 0.3333333333333333\ntiny: 1e-7\nwhole: 2\nprice: 3\narchived: false\nowner: null\ndescription: \"TOON, KV: and more\""
     },
     {
       "name": "hints_and_recovery",
@@ -418,20 +439,20 @@
       "user": "error: external_failure\nmessage: page 2 failed\nissues[1]{id}:\n  1"
     },
     {
-      "name": "error_not_retryable",
-      "note": "retryable overridden to false",
+      "name": "error_retryable_override",
+      "note": "retryable set against the code default: a timeout marked retryable drops the verify-first hint",
       "typeName": "charge",
       "steps": [
         {
           "op": "error",
           "code": "timeout",
           "message": "POST /charge timed out",
-          "retryable": false
+          "retryable": true
         }
       ],
-      "text": "error: timeout\nmessage: POST /charge timed out\nhelp[1]: \"the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent\"",
-      "json": "{\"body\":\"error: timeout\\nmessage: POST /charge timed out\",\"error\":{\"code\":\"timeout\",\"message\":\"POST /charge timed out\",\"causes\":[],\"retryable\":false},\"hints\":[\"the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent\"],\"recovery\":[],\"isError\":true}",
-      "user": "error: timeout\nmessage: POST /charge timed out\nhelp[1]: \"the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent\""
+      "text": "error: timeout\nmessage: POST /charge timed out",
+      "json": "{\"body\":\"error: timeout\\nmessage: POST /charge timed out\",\"error\":{\"code\":\"timeout\",\"message\":\"POST /charge timed out\",\"causes\":[],\"retryable\":true},\"hints\":[],\"recovery\":[],\"isError\":true}",
+      "user": "error: timeout\nmessage: POST /charge timed out"
     },
     {
       "name": "partial_success",
@@ -549,13 +570,20 @@
                 "type": "str",
                 "strVal": "1.2.0"
               }
+            },
+            {
+              "key": "load",
+              "value": {
+                "type": "float",
+                "floatVal": 0.75
+              }
             }
           ]
         }
       ],
-      "text": "tool: search\ndescription: \"Code search, local index\"\nitems[4]{key,value,health,reason}:\n  indexed,1200,ok,null\n  cache,warm,degraded,stale by 2h\n  remote,false,error,unreachable\n  version,1.2.0,null,null",
-      "json": "{\"body\":\"tool: search\\ndescription: \\\"Code search, local index\\\"\\nitems[4]{key,value,health,reason}:\\n  indexed,1200,ok,null\\n  cache,warm,degraded,stale by 2h\\n  remote,false,error,unreachable\\n  version,1.2.0,null,null\",\"sections\":[{\"name\":\"status\",\"kind\":\"kv\",\"items\":[{\"key\":\"tool\",\"value\":\"search\"},{\"key\":\"description\",\"value\":\"Code search, local index\"}],\"returnedCount\":2,\"truncated\":false},{\"name\":\"items\",\"kind\":\"toon\",\"fields\":[\"key\",\"value\",\"health\",\"reason\"],\"rows\":[[\"indexed\",1200,\"ok\",null],[\"cache\",\"warm\",\"degraded\",\"stale by 2h\"],[\"remote\",false,\"error\",\"unreachable\"],[\"version\",\"1.2.0\",null,null]],\"returnedCount\":4,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
-      "user": "tool: search\ndescription: \"Code search, local index\"\nitems[4]{key,value,health,reason}:\n  indexed,1200,ok,null\n  cache,warm,degraded,stale by 2h\n  remote,false,error,unreachable\n  version,1.2.0,null,null"
+      "text": "tool: search\ndescription: \"Code search, local index\"\nitems[5]{key,value,health,reason}:\n  indexed,1200,ok,null\n  cache,warm,degraded,stale by 2h\n  remote,false,error,unreachable\n  version,1.2.0,null,null\n  load,0.75,null,null",
+      "json": "{\"body\":\"tool: search\\ndescription: \\\"Code search, local index\\\"\\nitems[5]{key,value,health,reason}:\\n  indexed,1200,ok,null\\n  cache,warm,degraded,stale by 2h\\n  remote,false,error,unreachable\\n  version,1.2.0,null,null\\n  load,0.75,null,null\",\"sections\":[{\"name\":\"status\",\"kind\":\"kv\",\"items\":[{\"key\":\"tool\",\"value\":\"search\"},{\"key\":\"description\",\"value\":\"Code search, local index\"}],\"returnedCount\":2,\"truncated\":false},{\"name\":\"items\",\"kind\":\"toon\",\"fields\":[\"key\",\"value\",\"health\",\"reason\"],\"rows\":[[\"indexed\",1200,\"ok\",null],[\"cache\",\"warm\",\"degraded\",\"stale by 2h\"],[\"remote\",false,\"error\",\"unreachable\"],[\"version\",\"1.2.0\",null,null],[\"load\",0.75,null,null]],\"returnedCount\":5,\"truncated\":false}],\"hints\":[],\"recovery\":[],\"isError\":false}",
+      "user": "tool: search\ndescription: \"Code search, local index\"\nitems[5]{key,value,health,reason}:\n  indexed,1200,ok,null\n  cache,warm,degraded,stale by 2h\n  remote,false,error,unreachable\n  version,1.2.0,null,null\n  load,0.75,null,null"
     },
     {
       "name": "already_done",

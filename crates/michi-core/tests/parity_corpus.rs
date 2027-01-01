@@ -47,15 +47,17 @@ fn toon_cell(c: &Json) -> Value {
     }
 }
 
-/// A `ToonValue` cell as a KV value. Rust has no public way to infer a float's decimals (JS does when
-/// `decimalsVal` is absent), so corpus KV floats always give it.
+/// A `ToonValue` cell as a KV value. A float without `decimalsVal` is full precision in JS; Rust spells that
+/// `KvValue::FULL_PRECISION`.
 fn kv_cell(c: &Json) -> KvValue {
     match str_of(c, "type") {
         "str" => KvValue::Text(str_of(c, "strVal").into()),
         "int" => KvValue::Int(c["intVal"].as_i64().expect("intVal")),
         "float" => {
-            let decimals = c["decimalsVal"].as_u64().expect("corpus KV floats give decimalsVal");
-            KvValue::Float(c["floatVal"].as_f64().expect("floatVal"), u8::try_from(decimals).expect("decimals fit u8"))
+            let decimals = c["decimalsVal"]
+                .as_u64()
+                .map_or(KvValue::FULL_PRECISION, |d| u8::try_from(d).expect("decimals fit u8"));
+            KvValue::Float(c["floatVal"].as_f64().expect("floatVal"), decimals)
         }
         "bool" => KvValue::Bool(c["boolVal"].as_bool().expect("boolVal")),
         "null" => KvValue::Missing,
@@ -100,6 +102,8 @@ fn apply(r: AgentResponse, type_name: &str, step: &Json) -> AgentResponse {
             }
         }
         "kvItems" => {
+            // JS routes a KV total through its own sugar; add a Rust mirror here before a case sets one.
+            assert!(step["totalCount"].is_null(), "kvItems totalCount is not mirrored yet");
             let items =
                 list(step, "items").iter().map(|i| KvItem::new(str_of(i, "key"), kv_cell(&i["value"]))).collect();
             r.kv_items(items)

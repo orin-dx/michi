@@ -103,9 +103,9 @@ These features are **Rust-only** (available in `michi-core`, `michi-pipeline`, a
 - Best-effort redaction helpers (`michi_core::redact`).
 - List-cap outcome helpers (`TruncationOutcome`, `truncate_by_count`, `truncate_by_size`, `AgentResponse::truncated_section`), `RetryBudget`, `IdempotencyKey`, and serde-driven `toon::list()`.
 - Async pipeline execution (`michi-pipeline`) and dependency graphs (`michi-graph`).
-- On `AgentResponse`: `empty()`, `is_error()`, `hints()` (JS adds them one at a time with `.hint()`), `truncate_cells_at()`, recovery hints with `params`, and an error's own hints, recovery and `retry_after` (`.error()` takes the code, message, causes and `retryable`; add hints and recovery with `.hint()` and `.recoveryHint()`).
+- On `AgentResponse`: `is_error()` (JS reads it from `toCallToolResult().isError` or `renderJson()`), `hints()` (JS adds them one at a time with `.hint()`), `truncate_cells_at()`, recovery hints with `params`, and an error's own hints, recovery and `retry_after` (`.error()` takes the code, message, causes and `retryable`; add hints and recovery with `.hint()` and `.recoveryHint()`).
 
-One thing is JS-only: a KV `float` without `decimalsVal` renders with as many decimals as it needs. In Rust, `KvValue::Float` always takes the count.
+Some spellings differ without a gap: `new AgentResponse('')` is Rust's `AgentResponse::empty()`, and a KV `float` without `decimalsVal` is `KvValue::Float(x, KvValue::FULL_PRECISION)`.
 
 ## Input and output limits
 

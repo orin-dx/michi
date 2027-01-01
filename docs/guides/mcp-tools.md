@@ -107,7 +107,7 @@ Note on `renderFor`: in the generated TypeScript definitions, `renderFor(audienc
 | Best-effort redaction (`redact_secrets`, `redact_url_userinfo`, `redact_common_shapes`) | Yes | Rust-only |
 | `toon::list()` from `Serialize` structs and `schemars` `outputSchema` generation | Yes (`serde` / `schemars`) | Rust-only |
 | `RetryBudget`, `IdempotencyKey`, async `michi-pipeline`, and `michi-graph` | Yes | Rust-only |
-| `AgentResponse::empty`, `is_error`, `hints`, `truncate_cells_at`; recovery `params`; an error's own hints, recovery and `retry_after` | Yes | Rust-only |
+| `AgentResponse::is_error` (JS: `toCallToolResult().isError`), `hints`, `truncate_cells_at`; recovery `params`; an error's own hints, recovery and `retry_after` | Yes | Rust-only |
 
 The Node.js package is a declared subset: it grows when a JS consumer needs more. Where the two overlap they render the same bytes, checked by one corpus built through both APIs (`packages/michi-node/__test__/fixtures/parity-corpus.json`).
 
