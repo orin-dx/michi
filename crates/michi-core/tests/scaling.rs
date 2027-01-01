@@ -351,8 +351,8 @@ fn redact_common_shapes_is_linear_in_pairs() {
     // the text. A per-value scan to the end of the line was quadratic here. The size is small (5,000 pairs at most) and
     // the whole check is bounded, because a quadratic regression on a large input runs for minutes in a debug build.
     finishes_within("redact_common_shapes pairs", Duration::from_secs(10), || {
-        // The last four are the AWS, JWT and PEM shapes: a JWT scan from every `-` of one long run, or a PEM header
-        // search to the end of the text from every unclosed header, would be quadratic.
+        // The AWS, JWT and PEM shapes: a JWT scan from every `-` of one long run, or a PEM header search to the end of
+        // the text from every unclosed header, would be quadratic.
         for unit in [
             "token=\"",
             "token: Basic ",
@@ -363,6 +363,19 @@ fn redact_common_shapes_is_linear_in_pairs() {
             "-eyJabcdefgh",
             "eyJabcdefgh.eyJ ",
             "-----BEGIN ",
+            // A JWT may start after `-`, `_` or `.` and the segments after it are read up to five deep: a scan from
+            // every `eyJ` of a run, or of every dotted chain, would be quadratic. The rest are the boundary rules:
+            // JSON escapes, `\uXXXX`, a non-ASCII letter, and a PEM header glued to a word.
+            "_eyJabcdefgh",
+            ".eyJabcdefgh",
+            "eyJabcdefgh.eyJabcdefgh.",
+            "eyJabcdefgh.eyJabcdefgh.s.",
+            "\\nAKIAIOSFODNN7EXAMPL\\n",
+            "\\teyJabcdefgh\\r",
+            "\\u003cAKIA\\u003",
+            "密钥AKIA令牌eyJabcdefgh",
+            "x-----BEGIN ",
+            "x-----BEGIN PRIVATE KEY-----",
         ] {
             assert_linear(
                 unit,
