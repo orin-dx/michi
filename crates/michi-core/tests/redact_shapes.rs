@@ -477,7 +477,7 @@ fn jwts_glued_together_are_redacted_whole() {
 fn a_jwt_glued_to_an_encrypted_jwt_or_inside_a_middle_segment_is_redacted_whole() {
     let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
     let jwe = "eyJhbGciOiJSU0EtT0FFUCJ9.OKOawDo13gRp2ojaHV7LFpZcgV7T6DVZKTyKOMTYUmKoTCVJRgckCL9kiMT03JGe.48V1_ALb6US04U3b.\
-               5eym8TW_c8SuK0ltJ3rpYIzOeDQz7TALvtu6UG9oMo4vpzs9tX_EFShS8iB7j6jiSdiwkIr3ajwQzaBtQD_A.XFBoMYUZodetZdvTiFvSkQ";
+               5eym8TW_c8SuK0ltJ3rpYIxOeDQx7TALvtu6UG9oMo4vpzs9tX_EFShS8iB7j6jiSdiwkIr3ajwQzaBtQD_A.XFBoMXUZodetZdvTiFvSkQ";
     for (input, expected) in [
         (format!("x {jwt}_{jwe} y"), "x [REDACTED] y"),
         (format!("x {jwt}a{jwe} y"), "x [REDACTED] y"),
