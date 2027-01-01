@@ -71,7 +71,37 @@ pub(crate) fn round_to_places(f: f64, places: u8) -> f64 {
     if !f.is_finite() {
         return f;
     }
+    use std::fmt::Write as _;
+    // Most values fit in 64 bytes at the places a caller asks for; format them on the stack, because this runs for every
+    // `Fixed` value on every render. A longer one (a huge magnitude or many places) falls back to a heap string.
+    let mut buf = StackBuf { bytes: [0; 64], len: 0 };
+    if write!(buf, "{f:.*}", usize::from(places)).is_ok() {
+        return buf.as_str().parse().unwrap_or(f);
+    }
     format!("{f:.*}", usize::from(places)).parse().unwrap_or(f)
+}
+
+/// A fixed-size `fmt::Write` target that fails instead of growing.
+struct StackBuf {
+    bytes: [u8; 64],
+    len: usize,
+}
+
+impl StackBuf {
+    fn as_str(&self) -> &str {
+        // Only whole `&str`s are ever copied in, so the prefix is valid UTF-8.
+        std::str::from_utf8(&self.bytes[..self.len]).unwrap_or("")
+    }
+}
+
+impl std::fmt::Write for StackBuf {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        let end = self.len.checked_add(s.len()).ok_or(std::fmt::Error)?;
+        let dst = self.bytes.get_mut(self.len..end).ok_or(std::fmt::Error)?;
+        dst.copy_from_slice(s.as_bytes());
+        self.len = end;
+        Ok(())
+    }
 }
 
 /// Append a duration as `{secs:.1}s`. It always starts with an ASCII digit and ends with `s`, so it never needs TOON
@@ -450,6 +480,42 @@ pub use proof::ToonDocument;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn round_to_places_matches_heap_formatting_on_both_sides_of_the_stack_buffer() {
+        let reference = |f: f64, places: u8| -> f64 {
+            if f.is_finite() {
+                format!("{f:.*}", usize::from(places)).parse().unwrap_or(f)
+            } else {
+                f
+            }
+        };
+        let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut values = vec![0.0, -0.0, 0.5, 1.005, 2.675, 1e-7, 123_456.789, f64::MAX, f64::MIN_POSITIVE, 5e-324];
+        for _ in 0..20_000 {
+            // xorshift: spread over every exponent, so some values overflow the 64-byte buffer at high places.
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            let f = f64::from_bits(x);
+            if f.is_finite() {
+                values.push(f);
+            }
+        }
+        let mut overflowed = 0;
+        for &f in &values {
+            for places in [0u8, 1, 2, 3, 6, 10, 17, 20, 40, 254, 255] {
+                if format!("{f:.*}", usize::from(places)).len() > 64 {
+                    overflowed += 1;
+                }
+                let (got, want) = (super::round_to_places(f, places), reference(f, places));
+                assert_eq!(got.to_bits(), want.to_bits(), "{f:e} at {places} places");
+            }
+        }
+        assert!(overflowed > 1_000, "the heap fallback must be exercised too, only {overflowed} cases were");
+        assert!(super::round_to_places(f64::NAN, 2).is_nan());
+        assert_eq!(super::round_to_places(f64::INFINITY, 2), f64::INFINITY);
+    }
+
     use super::Value;
     use compact_str::CompactString;
 
