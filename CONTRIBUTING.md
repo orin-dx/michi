@@ -112,6 +112,15 @@ A crash is a bug, so it needs a regression test, not just a stored artifact:
 
 **Post-release check.** When the run published a package to a registry, or a re-run adopted one from a failed earlier attempt, the `smoke-published` job installs that version from the public registries into clean projects on Linux x64, Linux arm64 and macOS arm64 and uses it: `npm install @orin-dx/michi`, render TOON, then build a program against `michi-core`, `michi-pipeline` and `michi-graph` from crates.io. It retries for up to 10 minutes while the registries catch up. It also fails if any of the seven npm packages lacks a provenance attestation (`SMOKE_REQUIRE_ATTESTATIONS=1`): `@orin-dx/michi` is published by pnpm and the platform packages by npm, and pnpm only reads `PNPM_CONFIG_PROVENANCE`, so releases through 0.7.1 shipped the main package unattested. A red job means the published packages are broken, so fix forward with a new release. Run the same check by hand with `just smoke-published <version>`.
 
+**Trusted publishing.** The Release workflow publishes by OIDC trusted publishing and reads no registry token: npm takes the workflow's OIDC token directly, and `rust-lang/crates-io-auth-action` exchanges it for a crates.io token that is revoked when the job ends. Each registry must name this repository and the workflow file `callisto-release.yml`, with no environment, as a trusted publisher; a mismatch fails the publish, and npm reports it as a misleading E404.
+
+| Registry | Where | Packages |
+| --- | --- | --- |
+| npm | each package's Settings, Trusted publisher, GitHub Actions: organization `orin-dx`, repository `michi`, workflow `callisto-release.yml` | `@orin-dx/michi` and the six `@orin-dx/michi-<platform>` packages |
+| crates.io | each crate's Settings, Trusted Publishing, GitHub: owner `orin-dx`, repository `michi`, workflow `callisto-release.yml` | `michi-core`, `michi-pipeline`, `michi-graph` |
+
+A trusted publisher attaches to a package that already exists, so a brand-new package needs a one-time token publish first.
+
 The first publish of a brand-new npm package can fail with Callisto error E157: npm accepted the upload but doesn't show the version yet. That's registry propagation lag. Wait a few minutes, then use "Re-run failed jobs" on the Release run. It adopts what already landed and publishes the rest. Don't regenerate the release intent.
 
 Each published package carries a copy of the root MIT `LICENSE` (`crates/michi-core/LICENSE`, `crates/michi-pipeline/LICENSE`, `crates/michi-graph/LICENSE`, `packages/michi-node/LICENSE`, `packages/michi-node/npm/*/LICENSE`). If the root license changes, copy it to each; `crates/michi-core/tests/license_copies.rs` fails until they match.

@@ -537,8 +537,11 @@ jobs:
     concurrency:
       group: callisto-release-execute
       cancel-in-progress: false
+    # The trusted publishers on npm and crates.io name this repository and `callisto-release.yml` with no environment, so
+    # keep the workflow file name and add no environment here.
     permissions:
       contents: write
+      # Publishing by OIDC trusted publishing: npm reads the token itself, `crates-io-auth-action` exchanges it.
       id-token: write
     outputs:
       smoke_version: ${{ steps.published.outputs.version }}
@@ -583,24 +586,34 @@ jobs:
           callisto release artifact-manifest --intent "$RUNNER_TEMP/release-intent/release-intent.json" \
             --artifact-dir "$RUNNER_TEMP/release-assets" --out "$RUNNER_TEMP/release-manifest.json" --seal-npm
 
-      # CARGO_REGISTRY_TOKEN and NPM_TOKEN are long-lived secrets because Callisto has no OIDC trusted publishing yet,
-      # so they cannot be dropped here. Revisit when it does (the job already holds id-token: write).
+      # npm publishes by OIDC only from npm 11.5.1 on. No token or npm config is set, so npm detects the OIDC
+      # environment itself (Callisto configures no token when NPM_TOKEN is unset).
+      - name: Require npm 11.5.1 or newer
+        if: needs.plan.outputs.has_npm == 'true'
+        run: |
+          set -euo pipefail
+          version=$(npm --version)
+          if [[ "$(printf '%s\n' 11.5.1 "$version" | sort -V | head -n 1)" != 11.5.1 ]]; then
+            echo "::error::npm $version cannot publish by OIDC; trusted publishing needs 11.5.1 or newer"
+            exit 1
+          fi
+
+      # A crates.io token that lives until the job ends (at most 30 minutes) and is revoked then. No long-lived registry
+      # token is read anywhere in this workflow.
+      - name: Exchange the OIDC token for a crates.io token
+        id: crates-auth
+        if: needs.plan.outputs.has_cargo == 'true'
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
       - name: Execute the release
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-auth.outputs.token }}
           # Every npm package, @orin-dx/michi included, is now an `npm publish <tarball>`, which honours this.
           NPM_CONFIG_PROVENANCE: 'true'
           GH_TOKEN: ${{ github.token }}
           ORCHESTRATION_SHA: ${{ needs.release-candidate.outputs.orchestration_sha }}
         run: |
           set -euo pipefail
-          # Callisto hands this config only to its npm publishers; the token
-          # stays an ${NPM_TOKEN} reference, never written to disk.
-          # shellcheck disable=SC2016
-          printf '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n' > "$RUNNER_TEMP/callisto-npmrc"
-          chmod 600 "$RUNNER_TEMP/callisto-npmrc"
-          export CALLISTO_PUBLISH_NPM_CONFIG="$RUNNER_TEMP/callisto-npmrc"
           mkdir -p "$RUNNER_TEMP/release-receipt"
           args=(--intent "$RUNNER_TEMP/release-intent/release-intent.json"
             --receipt "$RUNNER_TEMP/release-receipt/release-receipt.json" --orchestration-revision "$ORCHESTRATION_SHA")
