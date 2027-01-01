@@ -59,8 +59,8 @@ pub struct AgentResponse {
     budget: Option<BudgetSummary>,
     /// Response-level provenance block, set with `provenance()`.
     provenance: Option<ProvenanceBlock>,
-    /// The error this response reports, set with `error()`: rendered first, as the root `error`, `message`, `causes`
-    /// and `exit_code` keys.
+    /// The error this response reports, set with `error()`: rendered first, as the root `error`, `message` and `causes`
+    /// keys.
     error: Option<DomainError>,
     /// Every hint in call order, each with who added it: the caller ([`hint`](Self::hint), [`hints`](Self::hints)) or
     /// a part ([`truncated_section`](Self::truncated_section)). `hints()` replaces only the caller's own, so no hint
@@ -114,7 +114,7 @@ impl AgentResponse {
     /// use michi_core::{AgentResponse, DomainError, ErrorCode, OutputFormat};
     ///
     /// let e = DomainError::new(ErrorCode::NotFound, "no issue 7");
-    /// assert_eq!(AgentResponse::empty().error(e).render(OutputFormat::Text), "error: not_found\nmessage: no issue 7\nexit_code: 1");
+    /// assert_eq!(AgentResponse::empty().error(e).render(OutputFormat::Text), "error: not_found\nmessage: no issue 7");
     /// assert_eq!(AgentResponse::empty().render(OutputFormat::Text), "");
     /// ```
     #[must_use]
@@ -333,8 +333,8 @@ impl AgentResponse {
     }
 
     /// Report `error` as this response's error; one per response, a second call replaces the first. It renders
-    /// first, before every section, as the root keys `error: <code>`, `message: …`, `causes[N]: …` (when there are
-    /// causes) and `exit_code: 1`, the same lines [`DomainError::render`] writes. Its hints lead the response's one
+    /// first, before every section, as the root keys `error: <code>`, `message: …`, and `causes[N]: …` (when there are
+    /// causes), the same lines [`DomainError::render`] writes. Its hints lead the response's one
     /// `help` block and its recovery hint leads the one `recovery` table. The response is an error on every surface.
     ///
     /// In JSON the error is one object, `"error": {"code", "message", "causes", "retryable"}`, next to the response's
@@ -351,7 +351,7 @@ impl AgentResponse {
     /// assert_eq!(r.render(OutputFormat::Text), e.render(OutputFormat::Text));
     /// assert_eq!(
     ///     r.render(OutputFormat::Text),
-    ///     "error: not_found\nmessage: no issue 7\nexit_code: 1\nhelp[1]: list issues first"
+    ///     "error: not_found\nmessage: no issue 7\nhelp[1]: list issues first"
     /// );
     /// assert!(r.is_error());
     /// ```
@@ -871,11 +871,19 @@ impl AgentResponse {
         self.human_content.as_deref()
     }
 
-    /// Build the MCP `CallToolResult` for this response.
+    /// Build the MCP `CallToolResult` for this response: the TOON text for the assistant, the human content (when set)
+    /// for the user, and `structuredContent` only when `structured` is [`StructuredContent::Include`].
+    ///
+    /// [`StructuredContent::Include`]: crate::mcp::StructuredContent::Include
     #[must_use]
-    pub fn to_call_tool_result(&self) -> crate::mcp::CallToolResult {
+    pub fn to_call_tool_result(&self, structured: crate::mcp::StructuredContent) -> crate::mcp::CallToolResult {
         let body = self.body();
-        let structured_content = self.json_from_body(&body);
+        let structured_content = match structured {
+            crate::mcp::StructuredContent::Include => {
+                Some(crate::mcp::JsonObject::from_trusted(self.json_from_body(&body)))
+            }
+            crate::mcp::StructuredContent::Omit => None,
+        };
         let is_error = body.is_error;
         let mut content = vec![crate::mcp::ContentBlock {
             text: self.finish_text(body.text, &body.extra),
@@ -887,11 +895,7 @@ impl AgentResponse {
                 audience: vec![crate::audience::Audience::User],
             });
         }
-        crate::mcp::CallToolResult::new(
-            content,
-            is_error,
-            Some(crate::mcp::JsonObject::from_trusted(structured_content)),
-        )
+        crate::mcp::CallToolResult::new(content, is_error, structured_content)
     }
 
     fn render_json(&self) -> String {
@@ -996,7 +1000,7 @@ impl Failure {
     }
 
     /// The error lines that replace rows or items that cannot form a valid document: `error: <code>`, the quoted
-    /// message, `causes[N]: …` with each as `<code>: <message>` when other failures follow, and `exit_code: 1`: the
+    /// message, `causes[N]: …` with each as `<code>: <message>` when other failures follow: the
     /// lines a [`DomainError`] writes, so every error block has one shape.
     fn body(&self, causes: &[Failure]) -> String {
         let mut out = String::with_capacity(33 + self.code.len() + self.message.len());
@@ -1006,7 +1010,6 @@ impl Failure {
         crate::toon::push_escaped_value(&mut out, &self.message);
         let causes: Vec<String> = causes.iter().map(Failure::cause).collect();
         crate::hints::append_inline_strings(&mut out, "causes", causes.iter().map(String::as_str));
-        out.push_str("\nexit_code: 1");
         out
     }
 
@@ -1137,7 +1140,7 @@ mod wire_schema {
     use crate::provenance::ProvenanceBlock;
     use crate::recovery::RecoveryHint;
 
-    /// Wire form of [`AgentResponse::render`] (`OutputFormat::Json`) and `to_call_tool_result().structured_content`,
+    /// Wire form of [`AgentResponse::render`] (`OutputFormat::Json`) and `to_call_tool_result(Include).structured_content`,
     /// used to publish MCP `outputSchema` via `schemars::schema_for!(AgentResponse)`.
     #[derive(schemars::JsonSchema)]
     #[schemars(rename = "AgentResponse")]
@@ -1278,7 +1281,7 @@ mod wire_schema {
         })
     }
 
-    // The schema describes the JSON envelope `render(OutputFormat::Json)` and `to_call_tool_result().structured_content`
+    // The schema describes the JSON envelope `render(OutputFormat::Json)` and `to_call_tool_result(Include).structured_content`
     // emit, so MCP servers can publish `schemars::schema_for!(AgentResponse)` as a tool's `outputSchema`.
     #[cfg_attr(docsrs, doc(cfg(feature = "schemars")))]
     impl schemars::JsonSchema for AgentResponse {
@@ -1307,7 +1310,11 @@ mod tests {
         for r in [bad, collision] {
             let json = r.render(OutputFormat::Json);
             assert!(!json.contains("\"sections\":"), "failed response must omit sections in JSON: {json}");
-            let sc = r.to_call_tool_result().structured_content.expect("set").into_string();
+            let sc = r
+                .to_call_tool_result(crate::mcp::StructuredContent::Include)
+                .structured_content
+                .expect("set")
+                .into_string();
             assert!(!sc.contains("\"sections\":"), "failed response must omit sections in structuredContent: {sc}");
         }
     }
@@ -1383,9 +1390,9 @@ mod tests {
         ] {
             assert!(r.is_error(), "{message}");
             let text = r.render(OutputFormat::Text);
-            assert_eq!(text, format!("error: toon_validation_failed\nmessage: {message}\nexit_code: 1"));
+            assert_eq!(text, format!("error: toon_validation_failed\nmessage: {message}"));
             assert!(r.render(OutputFormat::Json).contains("\"isError\":true"), "{message}");
-            let result = r.to_call_tool_result();
+            let result = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
             assert!(result.is_error, "{message}");
             assert_eq!(result.content[0].text, text);
             assert!(
@@ -1412,7 +1419,7 @@ mod tests {
                 .error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone")),
         ];
         for r in cases {
-            assert_eq!(r.is_error(), r.to_call_tool_result().is_error, "{r:?}");
+            assert_eq!(r.is_error(), r.to_call_tool_result(crate::mcp::StructuredContent::Include).is_error, "{r:?}");
         }
     }
 
@@ -1538,7 +1545,10 @@ mod tests {
             want.sort_unstable();
             for json in [
                 r.render(OutputFormat::Json),
-                r.to_call_tool_result().structured_content.map(String::from).unwrap_or_default(),
+                r.to_call_tool_result(crate::mcp::StructuredContent::Include)
+                    .structured_content
+                    .map(String::from)
+                    .unwrap_or_default(),
             ] {
                 let parsed: serde_json::Value = serde_json::from_str(&json).expect("valid JSON");
                 let obj = parsed.as_object().expect("top-level object");
@@ -1683,7 +1693,7 @@ mod tests {
         let r = AgentResponse::new("items")
             .items(vec![vec![Value::from("ok")]], &["name"])
             .error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone"));
-        let result = r.to_call_tool_result();
+        let result = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert!(result.is_error);
         assert!(!result.content.is_empty(), "content must not be empty");
         assert!(
@@ -1697,7 +1707,7 @@ mod tests {
     #[test]
     fn call_tool_result_has_exactly_one_assistant_block_matching_render_text() {
         let r = AgentResponse::new("items").items(vec![vec![Value::from("ok")]], &["name"]);
-        let result = r.to_call_tool_result();
+        let result = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert_eq!(result.content.len(), 1);
         assert_eq!(result.content[0].audience, vec![crate::audience::Audience::Assistant]);
         assert_eq!(result.content[0].text, r.render(OutputFormat::Text));
@@ -1708,18 +1718,18 @@ mod tests {
     #[test]
     fn call_tool_result_adds_user_block_when_human_content_set() {
         let r = AgentResponse::new("items").human_content("For humans");
-        let result = r.to_call_tool_result();
+        let result = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert_eq!(result.content.len(), 2);
         assert_eq!(result.content[1].audience, vec![crate::audience::Audience::User]);
         assert_eq!(result.content[1].text, "For humans");
     }
 
-    // Without human_content, to_call_tool_result() does NOT fall
+    // Without human_content, to_call_tool_result does NOT fall
     // back to a text-output User block (unlike render_for, which does).
     #[test]
     fn call_tool_result_has_no_user_block_without_human_content() {
         let r = AgentResponse::new("items").items(vec![vec![Value::from("x")]], &["name"]);
-        let result = r.to_call_tool_result();
+        let result = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert_eq!(result.content.len(), 1);
         assert!(!result.content.iter().any(|c| c.audience == vec![crate::audience::Audience::User]));
     }
@@ -1729,12 +1739,12 @@ mod tests {
     #[test]
     fn call_tool_result_structured_content_and_is_error_match_exactly() {
         let r = AgentResponse::new("items").items(vec![vec![Value::from("ok")]], &["name"]);
-        let result = r.to_call_tool_result();
+        let result = r.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert_eq!(result.structured_content.map(String::from).unwrap_or_default(), r.render(OutputFormat::Json));
         assert!(!result.is_error);
 
         let err = r.error(crate::DomainError::new(crate::ErrorCode::NotFound, "gone"));
-        let err_result = err.to_call_tool_result();
+        let err_result = err.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert_eq!(err_result.structured_content.map(String::from).unwrap_or_default(), err.render(OutputFormat::Json));
         assert!(err_result.is_error);
     }
@@ -1762,10 +1772,7 @@ mod tests {
     fn row_length_mismatch_names_indices_and_counts() {
         let r = AgentResponse::new("t").items(vec![vec![Value::Int(1)]], &["a", "b"]);
         let out = r.render(OutputFormat::Text);
-        assert_eq!(
-            out,
-            "error: toon_validation_failed\nmessage: row 0 has 1 values but 2 fields declared\nexit_code: 1"
-        );
+        assert_eq!(out, "error: toon_validation_failed\nmessage: row 0 has 1 values but 2 fields declared");
     }
 
     // A repeated field name surfaces InvalidFieldName naming the offending field; the message is quoted
@@ -1774,10 +1781,7 @@ mod tests {
     fn invalid_field_name_names_the_offending_field() {
         let r = AgentResponse::new("t").items(vec![], &["a", "a"]);
         let out = r.render(OutputFormat::Text);
-        assert_eq!(
-            out,
-            "error: toon_validation_failed\nmessage: \"field \\\"a\\\" appears more than once\"\nexit_code: 1"
-        );
+        assert_eq!(out, "error: toon_validation_failed\nmessage: \"field \\\"a\\\" appears more than once\"");
     }
 
     #[test]

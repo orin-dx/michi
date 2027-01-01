@@ -23,7 +23,7 @@ michi = { package = "michi-core", version = "0.11" }
 ```rust
 use michi_core::kv::KvValue;
 use michi_core::toon::Value;
-use michi_core::{AgentResponse, DomainError, ErrorCode, OutputFormat, RecoveryHint, Section};
+use michi_core::{AgentResponse, DomainError, ErrorCode, OutputFormat, RecoveryHint, Section, StructuredContent};
 
 let issues = Section::toon(
     "issues",
@@ -40,12 +40,13 @@ let response = AgentResponse::new("issues")
     .hint("Run `issue view <number>` to inspect one issue");
 
 let text = response.render(OutputFormat::Text);
-let mcp_result = response.to_call_tool_result(); // content[], isError, structuredContent
+// Omit unless the tool declares an outputSchema; see docs/guides/mcp-tools.md.
+let mcp_result = response.to_call_tool_result(StructuredContent::Omit); // content[], isError
 
 let err = DomainError::new(ErrorCode::NotFound, "Issue #9999 was not found")
     .hint("Call `issue list` to see open issues")
     .recovery(RecoveryHint::new("issue_list").param("state", KvValue::Text("open".into())));
-let err_mcp = err.to_call_tool_result();
+let err_mcp = err.to_call_tool_result(StructuredContent::Omit);
 ```
 
 ## Which primitive should I pick?
@@ -57,7 +58,7 @@ let err_mcp = err.to_call_tool_result();
 | Render a single item or small set of labelled scalars | `kv::render_kv` (`KvItem`, `KvValue`) |
 | Return a classified error with causes, hints, recovery, and retryability | `DomainError`, `ErrorCode`, `ErrorClass` (`error`) |
 | Report a tool health/orientation check or mixed batch outcome | `StatusResponse` (`status`), `PartialSuccess` (`partial_success`) |
-| Assemble an MCP `tools/call` result with assistant/user audience blocks | `AgentResponse::to_call_tool_result()` (`mcp`, `audience`) |
+| Assemble an MCP `tools/call` result with assistant/user audience blocks | `AgentResponse::to_call_tool_result` (`mcp`, `audience`) |
 | Cut one string on a char boundary or report what a list cap omitted | `truncate()` (`truncate`), `TruncationOutcome` (`truncation`) |
 | Remove known secrets, URL credentials, or common token shapes from error text | `redact_secrets`, `redact_url_userinfo`, `redact_common_shapes` (`redact`) |
 | Calculate backoff, parse `Retry-After`, budget retries, or build idempotency keys | `RetryConfig`, `next_retry_delay`, `parse_retry_after`, `RetryBudget`, `IdempotencyKey` (`resilience`) |

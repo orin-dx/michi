@@ -39,5 +39,5 @@ fn is_error(b: Bencher, n: usize) {
 #[divan::bench(args = [10, 100, 1000])]
 fn to_call_tool_result(b: Bencher, n: usize) {
     let r = make_response(n);
-    b.bench(|| r.to_call_tool_result());
+    b.bench(|| r.to_call_tool_result(michi_core::StructuredContent::Include));
 }

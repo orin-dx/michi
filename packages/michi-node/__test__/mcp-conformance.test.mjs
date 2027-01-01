@@ -29,7 +29,9 @@ const StrictText = TextContentSchema.strict()
 const StrictAnnotations = AnnotationsSchema.strict()
 
 /** The exact keys the wire shape allows, asserted by hand in case the SDK schema ever loosens. */
+// `structuredContent` is present only when the caller asks for it (`{ structuredContent: true }`).
 const RESULT_KEYS = ['content', 'isError', 'structuredContent']
+const RESULT_KEYS_WITHOUT_STRUCTURED = ['content', 'isError']
 const BLOCK_KEYS = ['annotations', 'text', 'type']
 
 const issuesOf = (error) => JSON.stringify(error.issues, null, 2)
@@ -50,7 +52,8 @@ const assertConforms = (result, label) => {
     `strict CallToolResultSchema rejected it: ${label}\n${strict.success ? '' : issuesOf(strict.error)}\n${where}`,
   )
 
-  assert.deepEqual(Object.keys(result).sort(), RESULT_KEYS, `unexpected result keys: ${where}`)
+  const expectedKeys = 'structuredContent' in result ? RESULT_KEYS : RESULT_KEYS_WITHOUT_STRUCTURED
+  assert.deepEqual(Object.keys(result).sort(), expectedKeys, `unexpected result keys: ${where}`)
   assert.ok(result.content.length >= 1, `content must not be empty: ${where}`)
   for (const [n, block] of result.content.entries()) {
     const text = StrictText.safeParse(block)
@@ -79,12 +82,14 @@ const assertConforms = (result, label) => {
   }
 
   assert.equal(typeof result.isError, 'boolean', where)
-  assert.ok(
-    typeof result.structuredContent === 'object' &&
-      result.structuredContent !== null &&
-      !Array.isArray(result.structuredContent),
-    `structuredContent must be a JSON object: ${where}`,
-  )
+  if ('structuredContent' in result) {
+    assert.ok(
+      typeof result.structuredContent === 'object' &&
+        result.structuredContent !== null &&
+        !Array.isArray(result.structuredContent),
+      `structuredContent must be a JSON object: ${where}`,
+    )
+  }
 
   // It must survive the wire: JSON in, JSON out, unchanged.
   assert.deepEqual(JSON.parse(JSON.stringify(result)), result, `changed across a JSON round trip: ${where}`)
@@ -94,7 +99,9 @@ const assertConforms = (result, label) => {
 const check = (label, setup) => {
   const r = new AgentResponse('thing')
   setup(r)
-  const result = r.toCallToolResult()
+  // Both shapes: the default (no structuredContent) and the one a tool with an outputSchema asks for.
+  assertConforms(r.toCallToolResult(), `${label} (structuredContent omitted)`)
+  const result = r.toCallToolResult({ structuredContent: true })
   assertConforms(result, label)
   return result
 }
@@ -333,8 +340,8 @@ void describe(`MCP CallToolResult conformance (SDK protocol ${LATEST_PROTOCOL_VE
     const r = new AgentResponse('thing')
     r.items(rows(['a']), ['v'])
     r.humanContent('h')
-    const first = r.toCallToolResult()
-    const second = r.toCallToolResult()
+    const first = r.toCallToolResult({ structuredContent: true })
+    const second = r.toCallToolResult({ structuredContent: true })
     assert.deepEqual(first, second)
     assertConforms(second, 'second conversion')
   })
@@ -383,7 +390,7 @@ void describe('fuzzed strings through toCallToolResult', () => {
         if (rand() < 0.3) r.truncationHint(randomString(rand))
         if (rand() < 0.3) r.error('external_failure', 'boom')
         if (human !== undefined) r.humanContent(human)
-        result = r.toCallToolResult()
+        result = r.toCallToolResult({ structuredContent: true })
       } catch (err) {
         assert.match(String(err?.message), DOCUMENTED, `undocumented error, ${label}`)
         rejected++
@@ -407,7 +414,7 @@ void describe('fuzzed strings through toCallToolResult', () => {
         const r = new AgentResponse('t')
         r.kvItems([{ key, value: s(value) }])
         r.hint(randomString(rand))
-        result = r.toCallToolResult()
+        result = r.toCallToolResult({ structuredContent: true })
       } catch (err) {
         assert.match(String(err?.message), DOCUMENTED, `undocumented error, ${label}`)
         continue

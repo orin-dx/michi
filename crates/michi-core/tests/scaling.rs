@@ -174,7 +174,7 @@ fn response_to_call_tool_result_and_is_error_are_linear_in_rows() {
         },
         |r| {
             black_box(r.is_error());
-            black_box(r.to_call_tool_result());
+            black_box(r.to_call_tool_result(michi_core::StructuredContent::Include));
         },
     );
 }
@@ -295,7 +295,7 @@ fn a_response_mixing_every_outcome_renders_linearly() {
             black_box(r.render(OutputFormat::Text));
             black_box(r.render(OutputFormat::Json));
             black_box(r.is_error());
-            black_box(r.to_call_tool_result());
+            black_box(r.to_call_tool_result(michi_core::StructuredContent::Include));
         },
     );
 }

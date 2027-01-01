@@ -35,7 +35,7 @@ fn assert_same_on_every_surface(r: &AgentResponse) -> (String, serde_json::Value
     decode(&text).unwrap_or_else(|e| panic!("invalid TOON ({e}): {text}"));
     assert_eq!(r.render_for(Audience::Assistant), text);
     assert_eq!(r.render_for(Audience::User), text);
-    let result = r.to_call_tool_result();
+    let result = r.to_call_tool_result(michi_core::StructuredContent::Include);
     assert_eq!(result.content[0].text, text);
     let v = json(r);
     let structured: serde_json::Value =
@@ -119,7 +119,7 @@ fn an_error_and_an_invalid_section_report_both_and_lead_with_the_callers_error()
     assert_eq!(
         text,
         "error: external_failure\nmessage: upload failed\n\
-         causes[1]: \"toon_validation_failed: row 0 has 2 values but 1 fields declared\"\nexit_code: 1\n\
+         causes[1]: \"toon_validation_failed: row 0 has 2 values but 1 fields declared\"\n\
          good[1]{a}:\n  1"
     );
     assert_eq!(
@@ -144,7 +144,7 @@ fn an_error_and_a_root_key_collision_report_both_and_keep_the_errors_causes_hint
     assert_eq!(
         text,
         "error: not_found\nmessage: gone\ncauses[2]: the index was rebuilt,\"toon_validation_failed: duplicate root \
-         key 'a': give every section and KV key a distinct name\"\nexit_code: 1\nhelp[1]: list issues first\n\
+         key 'a': give every section and KV key a distinct name\"\nhelp[1]: list issues first\n\
          recovery[1]{tool,params,reason}:\n  list_issues,\"{}\",null"
     );
     assert_eq!(v["error"]["code"], "not_found");

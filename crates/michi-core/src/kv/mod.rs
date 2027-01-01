@@ -127,7 +127,7 @@ pub(crate) fn round_to_decimals(f: f64, decimals: u8) -> f64 {
 #[non_exhaustive]
 pub enum KvError {
     /// An item key is a root key michi writes itself (`totalCount`, `help`, `recovery`, `truncated`, `budget`,
-    /// `sections`, `provenance`, `error`, `message`, `causes` or `exit_code`). It is rejected whether or not that key
+    /// `sections`, `provenance`, `error`, `message` or `causes`). It is rejected whether or not that key
     /// is present in this document, so validity never depends on the data, and caller data never renders as one of
     /// michi's own blocks.
     ReservedKey {

@@ -604,7 +604,7 @@ fn agent_response_json_and_call_tool_result_validate_against_their_schemas() {
             serde_json::from_str(&resp.render(michi_core::OutputFormat::Json)).expect("render(Json) is JSON");
         assert_valid(&response_schema, &rendered);
 
-        let result = resp.to_call_tool_result();
+        let result = resp.to_call_tool_result(michi_core::StructuredContent::Include);
         let structured: serde_json::Value =
             serde_json::from_str(result.structured_content.as_ref().expect("structured content").as_str())
                 .expect("structured content is JSON");

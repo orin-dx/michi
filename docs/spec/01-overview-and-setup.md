@@ -53,7 +53,7 @@ Non-agentic tools — build scripts, infrastructure CLIs — never touch michi. 
 ## What's out of scope, deliberately
 
 - **Display-format Markdown.** michi is the `audience: ["assistant"]` compact surface. Display rendering for `audience: ["user"]` stays in your MCP SDK or application layer.
-- **Full MCP protocol knowledge.** No JSON-RPC, no tool registration, no server bootstrapping, no `outputSchema` validation. `AgentResponse::to_call_tool_result()` assembles the `content[]`/`isError`/`structuredContent` shape from an already-built response — see [04-mcp-and-napi.md](04-mcp-and-napi.md) — but nothing beyond that one assembly step.
+- **Full MCP protocol knowledge.** No JSON-RPC, no tool registration, no server bootstrapping, no `outputSchema` validation. `AgentResponse::to_call_tool_result` assembles the `content[]`/`isError` shape, plus `structuredContent` when the caller asks for it, from an already-built response — see [04-mcp-and-napi.md](04-mcp-and-napi.md) — but nothing beyond that one assembly step.
 - **CLI framework.** No argument parsing, no stdin/stdout handling.
 - **HTTP client.** No auth, no request construction — just retry-delay primitives you plug into your own client.
 - **Async runtime (in `michi-core`).** Zero tokio, zero async-std in `michi-core`: every function is sync and pure. Async pipeline execution on Tokio lives in the separate `michi-pipeline` crate ([08-pipeline-execution.md](08-pipeline-execution.md)).

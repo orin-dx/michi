@@ -160,6 +160,21 @@ impl From<JsonObject> for String {
     }
 }
 
+/// Whether a [`CallToolResult`] built by `to_call_tool_result` carries `structuredContent`.
+///
+/// Pick [`Include`](Self::Include) for a tool that declares an `outputSchema`: MCP requires the result to carry
+/// `structuredContent` then. For any other tool pick [`Omit`](Self::Omit). Some clients give the model only
+/// `structuredContent` when it is present (Claude Code does), so including it replaces michi's compact TOON text with
+/// a JSON object two to three times its size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum StructuredContent {
+    /// Text content only: what the model reads is the TOON text.
+    Omit,
+    /// Also attach the JSON companion (the `render(OutputFormat::Json)` object) as `structuredContent`.
+    Include,
+}
+
 /// The MCP `CallToolResult` shape: what a tool call returns to a client.
 ///
 /// With the `serde` feature it serializes as `{"content":[…],"isError":…,"structuredContent":{…}}`, with
@@ -633,9 +648,11 @@ mod tests {
             .hint("h")
             .recovery(crate::RecoveryHint::new("t").param("k", crate::KvValue::Int(-1)));
         let resp = crate::AgentResponse::new("t").hint("h").recovery_hint(crate::RecoveryHint::new("r"));
-        for result in
-            [err.to_call_tool_result(), resp.to_call_tool_result(), resp.error(err.clone()).to_call_tool_result()]
-        {
+        for result in [
+            err.to_call_tool_result(crate::mcp::StructuredContent::Include),
+            resp.to_call_tool_result(crate::mcp::StructuredContent::Include),
+            resp.error(err.clone()).to_call_tool_result(crate::mcp::StructuredContent::Include),
+        ] {
             let text = result.structured_content.expect("set").into_string();
             assert!(JsonObject::try_new(text.as_str()).is_ok(), "{text}");
         }

@@ -46,7 +46,7 @@ impl AgentResponse {
 ```
 
 - `items()` and `kv_items()` are one-section shorthands over the same storage: `items(rows, fields)` appends `Section::toon(type_name, fields, rows)` and `kv_items(items)` appends `Section::kv(type_name, items)`. Because they reuse the response's `type_name`, use `section(Section::toon(distinct_name, ...))` whenever a response carries more than one list.
-- **Root key uniqueness.** Each section renders as a root key of the TOON document (a list or text section under its `name`, a KV section as its item keys). Names must be distinct from one another and from the keys michi reserves (`totalCount`, `help`, `recovery`, `truncated`, `budget`, `sections`, `provenance`, `error`, `message`, `causes`, `exit_code`). Any collision renders a `toon_validation_failed` (or `kv_validation_failed`) error naming the key, with `isError` set to `true` across text, JSON, and MCP surfaces.
+- **Root key uniqueness.** Each section renders as a root key of the TOON document (a list or text section under its `name`, a KV section as its item keys). Names must be distinct from one another and from the keys michi reserves (`totalCount`, `help`, `recovery`, `truncated`, `budget`, `sections`, `provenance`, `error`, `message`, `causes`). Any collision renders a `toon_validation_failed` (or `kv_validation_failed`) error naming the key, with `isError` set to `true` across text, JSON, and MCP surfaces.
 - **Derived counts.** `count()` is `rows.len()` for `Toon`, `items.len()` for `Kv`, and the caller-supplied count for `Text`. `truncated()` is derived as `total() > count()`, so text and JSON cannot disagree about whether a section was cut.
 - **Empty lists.** An empty `Toon` section renders `name: []` and `totalCount: 0` (or a larger caller-set total). An empty `Kv` section renders nothing unless a larger total is set.
 
@@ -216,7 +216,7 @@ If the call failed as a whole, attach a `DomainError` with `AgentResponse::error
 
 ## 5. `structured_content` and `outputSchema`
 
-`AgentResponse::render(OutputFormat::Json)` and `AgentResponse::to_call_tool_result()` emit the same camelCase JSON envelope:
+`AgentResponse::render(OutputFormat::Json)` and `AgentResponse::to_call_tool_result(StructuredContent::Include)` emit the same camelCase JSON envelope (with `Omit`, the result has no `structuredContent`; see [04](04-mcp-and-napi.md)):
 
 ```json
 {

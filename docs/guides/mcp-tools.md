@@ -18,7 +18,7 @@ Enable `serde` to serialize `CallToolResult` directly to MCP wire JSON (`"type":
 
 ```rust
 use michi_core::toon::Value;
-use michi_core::{AgentResponse, CallToolResult, Section};
+use michi_core::{AgentResponse, CallToolResult, Section, StructuredContent};
 
 fn list_issues_tool() -> CallToolResult {
     let issues = Section::toon(
@@ -35,11 +35,14 @@ fn list_issues_tool() -> CallToolResult {
         .section(issues)
         .hint("Call get_issue with number=<number> for full details")
         .human_content("Showing 2 of 47 open issues (#42, #43).")
-        .to_call_tool_result()
+        // No outputSchema on this tool, so the client reads the TOON text.
+        .to_call_tool_result(StructuredContent::Omit)
 }
 ```
 
-For tool failures, either call `DomainError::to_call_tool_result()` directly or attach the error to a partial response with `AgentResponse::error(err).to_call_tool_result()`. Both emit `isError: true` and the same `error: { code, message, causes, retryable }` JSON object.
+For tool failures, either call `DomainError::to_call_tool_result` directly or attach the error to a partial response with `AgentResponse::error(err).to_call_tool_result(...)`. Both set `isError: true`, and with `Include` both carry the same `error: { code, message, causes, retryable }` JSON object.
+
+**`structuredContent` is opt-in.** Pass `StructuredContent::Include` only for a tool that declares an `outputSchema` (MCP then requires `structuredContent`); otherwise pass `Omit`. Some clients give the model only `structuredContent` when it is present (Claude Code 2.1 does, dropping every text block), which replaces the TOON text with JSON two to three times its size.
 
 ### Declaring `outputSchema` with `schemars`
 
@@ -82,11 +85,12 @@ server.registerTool("list_issues", { description: "List open issues" }, async ()
   response.hint("Call get_issue with number=<number> for full details");
   response.humanContent("Showing 2 of 47 open issues (#42, #43).");
 
+  // Pass { structuredContent: true } only when the tool declares an outputSchema.
   return response.toCallToolResult();
 });
 ```
 
-`toCallToolResult()` returns `{ content, isError, structuredContent }` with `structuredContent` already parsed as a plain JavaScript object (no `JSON.parse()` needed).
+`toCallToolResult()` returns `{ content, isError }`. `toCallToolResult({ structuredContent: true })` adds `structuredContent`, already parsed as a plain JavaScript object (no `JSON.parse()` needed); use it for a tool that declares an `outputSchema`.
 
 Note on `renderFor`: in the generated TypeScript definitions, `renderFor(audience: string)` accepts a `string` and validates at runtime that it is `"assistant"` or `"user"` (throwing an `Error` for any other value).
 
@@ -96,12 +100,15 @@ Note on `renderFor`: in the generated TypeScript definitions, `renderFor(audienc
 | --- | --- | --- |
 | Single TOON list, KV block, hints, recovery, status, partial success, pipeline view, already-done | Yes | Yes |
 | Classified errors (`DomainError` / `AgentResponse.error`) and GitHub annotations | Yes | Yes |
-| MCP `to_call_tool_result()` / `toCallToolResult()` and `human_content` / `render_for` | Yes | Yes |
+| MCP `to_call_tool_result` / `toCallToolResult()` and `human_content` / `render_for` | Yes | Yes |
 | String truncation (`truncate`), `parse_retry_after`, `next_retry_delay`, `is_retryable_status` | Yes | Yes |
 | Multi-section `Section` (`toon`, `kv`, `text`), `BudgetSummary`, `ProvenanceBlock` | Yes | Rust-only |
 | `TruncationOutcome`, `truncate_by_count`, `truncate_by_size`, `truncated_section` | Yes | Rust-only |
 | Best-effort redaction (`redact_secrets`, `redact_url_userinfo`, `redact_common_shapes`) | Yes | Rust-only |
 | `toon::list()` from `Serialize` structs and `schemars` `outputSchema` generation | Yes (`serde` / `schemars`) | Rust-only |
 | `RetryBudget`, `IdempotencyKey`, async `michi-pipeline`, and `michi-graph` | Yes | Rust-only |
+| `AgentResponse::is_error` (JS: `toCallToolResult().isError`), `hints`, `truncate_cells_at`; recovery `params`; an error's own hints, recovery and `retry_after` | Yes | Rust-only |
+
+The Node.js package is a declared subset: it grows when a JS consumer needs more. Where the two overlap they render the same bytes, checked by one corpus built through both APIs (`packages/michi-node/__test__/fixtures/parity-corpus.json`).
 
 For wire-format details and NAPI size caps, see [04-mcp-and-napi.md](../spec/04-mcp-and-napi.md) and [`packages/michi-node/README.md`](../../packages/michi-node/README.md).

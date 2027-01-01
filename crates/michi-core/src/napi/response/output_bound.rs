@@ -15,6 +15,7 @@ use super::super::outcome::{JsCompletedOp, JsFailedOp, JsPipelineStep, JsSkipped
 use super::super::toon::JsStatusItem;
 use super::super::value::{cell_bytes, JsKvItem, JsToonValue};
 use super::JsAgentResponse;
+use super::JsCallToolResultOptions;
 
 fn tag(t: &str) -> JsToonValue {
     JsToonValue { r#type: t.into(), ..JsToonValue::default() }
@@ -62,7 +63,9 @@ fn assert_within_footprint_and_v8(r: &JsAgentResponse) {
 
     let text_out = r.render_text();
     let json_out = r.render_json();
-    let tool = r.to_call_tool_result().expect("builds CallToolResult");
+    let tool = r
+        .to_call_tool_result(Some(JsCallToolResultOptions { structured_content: Some(true) }))
+        .expect("builds CallToolResult");
     assert!(text_out.len() <= fp.text_bytes, "text {} > bound {}", text_out.len(), fp.text_bytes);
     assert!(json_out.len() <= fp.json_bytes, "json {} > bound {}", json_out.len(), fp.json_bytes);
     assert!(text_out.len() < input::V8_MAX_STRING_LEN);
@@ -70,8 +73,8 @@ fn assert_within_footprint_and_v8(r: &JsAgentResponse) {
     for c in &tool.content {
         assert!(c.text.len() < input::V8_MAX_STRING_LEN);
     }
-    let tool_total =
-        tool.content.iter().map(|c| c.text.len()).sum::<usize>() + tool.structured_content.to_string().len();
+    let tool_total = tool.content.iter().map(|c| c.text.len()).sum::<usize>()
+        + tool.structured_content.as_ref().map_or(0, |v| v.to_string().len());
     assert!(tool_total <= fp.call_tool_result_bytes, "tool {} > bound {}", tool_total, fp.call_tool_result_bytes);
 }
 

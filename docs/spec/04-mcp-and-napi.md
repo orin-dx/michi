@@ -51,11 +51,11 @@ The wire rules, for output and input:
 - **Output:** `structuredContent` is the parsed JSON object and is omitted when `structured_content` is `None` (no `null`, array or double-encoded string is ever emitted). A non-object cannot get that far: `JsonObject::try_new` returns `StructuredContentError::InvalidJson` or `NotAnObject`.
 - **Input is tolerant where MCP is:** only `content` is required. `isError` defaults to `false`; an absent or `null` `structuredContent` becomes `None`; `annotations` and `annotations.audience` are optional and default to no audience; other annotation fields (such as `priority`) are ignored. Still rejected: a `structuredContent` that is not an object, and a content block whose `type` is not `"text"`.
 
-`AgentResponse::to_call_tool_result()` (see [03-rust-api.md](03-rust-api.md)) is the only intended constructor. It builds:
+`AgentResponse::to_call_tool_result` (see [03-rust-api.md](03-rust-api.md)) is the only intended constructor. It builds:
 
 - the primary `assistant`-audience block: the response's text render (`render(OutputFormat::Text)`)
 - an optional second `user`-audience block from `human_content()`, if the caller set one
-- `structured_content` from `render(OutputFormat::Json)`
+- `structured_content` from `render(OutputFormat::Json)`, only when the caller passes `StructuredContent::Include` (Node: `{ structuredContent: true }`). Include it only for a tool that declares an `outputSchema`, where MCP requires it. Some clients give the model only `structuredContent` when it is present (Claude Code 2.1 does, dropping every text block), which replaces the TOON text with JSON two to three times its size.
 
 ### Conformance check
 
@@ -344,7 +344,13 @@ export interface ContentBlock {
 export interface CallToolResult {
   content: Array<ContentBlock>;
   isError: boolean;
-  structuredContent: any;
+  /** Present only with `toCallToolResult({ structuredContent: true })`. */
+  structuredContent?: any;
+}
+
+export interface CallToolResultOptions {
+  /** Attach `structuredContent`: set it for a tool that declares an `outputSchema`. Default `false`. */
+  structuredContent?: boolean;
 }
 
 export interface KvItem {
@@ -367,7 +373,7 @@ export declare class AgentResponse {
   /** The caller's instruction for getting a cut TOON cell in full; added to `help[]` when a cell was cut. Not called:
    * the `truncated[N]{row,field,removed}:` block still reports each cut. Tool-author text, never data. */
   truncationHint(hint: string): void;
-  /** Reports a classified error. It renders first (`error`, `message`, `causes[N]`, `exit_code: 1`) and is the JSON
+  /** Reports a classified error. It renders first (`error`, `message`, `causes[N]`) and is the JSON
    * object `error: {code, message, causes, retryable}` beside `hints` and `recovery`; `isError` is true everywhere.
    * `retryable` defaults to the code's. A second call replaces the first. */
   error(
@@ -417,7 +423,7 @@ export declare class AgentResponse {
    * section above for where this crate *does* use `serde_json`, and why). */
   renderJson(): string;
   renderHintsOnly(): string;
-  toCallToolResult(): CallToolResult;
+  toCallToolResult(options?: CallToolResultOptions): CallToolResult;
 }
 export type JsAgentResponse = AgentResponse;
 ```

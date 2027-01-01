@@ -118,7 +118,7 @@ pub use budget::BudgetSummary;
 pub use error::{DomainError, ErrorClass, ErrorCode, MAY_HAVE_TAKEN_EFFECT_HINT};
 pub use hints::{append_hints, render_hints, Hint};
 pub use kv::{render_kv, KvError, KvItem, KvValue};
-pub use mcp::{CallToolResult, ContentBlock, JsonObject, StructuredContentError};
+pub use mcp::{CallToolResult, ContentBlock, JsonObject, StructuredContent, StructuredContentError};
 pub use partial_success::{CompletedOp, DuplicateOpIndex, FailedOp, PartialSuccess, SkippedOp};
 pub use provenance::{ProvenanceBlock, ProvenanceEntry};
 pub use recovery::{append_recovery, render_recovery, RecoveryHint};

@@ -392,7 +392,7 @@ jobs:
               pnpm build --target "$target"
             fi
           done
-      - run: node --test __test__/index.test.mjs __test__/interop.test.mjs __test__/mcp-conformance.test.mjs
+      - run: node --test __test__/index.test.mjs __test__/interop.test.mjs __test__/mcp-conformance.test.mjs __test__/parity.test.mjs
         working-directory: packages/michi-node
         if: matrix.test
       - name: Node tests on Alpine (musl targets only)
@@ -423,4 +423,4 @@ jobs:
             exit 1
           fi
           docker run --rm -v "$PWD:/pkg" -w /pkg "$image" \
-            node --test __test__/index.test.mjs __test__/interop.test.mjs __test__/mcp-conformance.test.mjs
+            node --test __test__/index.test.mjs __test__/interop.test.mjs __test__/mcp-conformance.test.mjs __test__/parity.test.mjs

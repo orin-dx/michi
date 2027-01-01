@@ -45,7 +45,7 @@ fn from_error_with_causes_without_a_source_has_no_causes() {
     let e = DomainError::from_error_with_causes(ErrorCode::Forbidden, &denied());
     assert_eq!(e.message(), "permission denied");
     assert!(e.causes().is_empty());
-    assert_eq!(e.render(OutputFormat::Text), "error: forbidden\nmessage: permission denied\nexit_code: 1");
+    assert_eq!(e.render(OutputFormat::Text), "error: forbidden\nmessage: permission denied");
 }
 
 #[test]
@@ -131,7 +131,7 @@ fn render_puts_causes_after_the_message_as_an_inline_array() {
     let out = e.render(OutputFormat::Text);
     assert_eq!(
         out,
-        "error: external_failure\nmessage: walk failed\ncauses[2]: io error,permission denied\nexit_code: 1\n\
+        "error: external_failure\nmessage: walk failed\ncauses[2]: io error,permission denied\n\
          help[1]: check the directory permissions"
     );
     let doc = conformant(&out);
@@ -145,7 +145,7 @@ fn a_multi_line_cause_renders_as_one_escaped_entry() {
     let out = e.render(OutputFormat::Text);
     assert_eq!(
         out,
-        "error: external_failure\nmessage: build failed\ncauses[1]: \"line one\\nline two, with: punctuation\"\nexit_code: 1"
+        "error: external_failure\nmessage: build failed\ncauses[1]: \"line one\\nline two, with: punctuation\""
     );
     let doc = conformant(&out);
     assert_eq!(doc.get("causes"), Some(&Node::Inline(vec![Prim::str("line one\nline two, with: punctuation")])));
@@ -225,7 +225,7 @@ fn from_error_keeps_only_the_top_level_message() {
     assert_eq!(e.message(), "sync failed");
     assert!(e.causes().is_empty(), "the cause chain is opt-in");
     let out = e.render(OutputFormat::Text);
-    assert_eq!(out, "error: external_failure\nmessage: sync failed\nexit_code: 1");
+    assert_eq!(out, "error: external_failure\nmessage: sync failed");
     assert!(!out.contains("sk-live-123"), "a token in a cause must not reach the agent: {out}");
     assert!(!e.render(OutputFormat::Json).contains("sk-live-123"));
 }
@@ -236,8 +236,7 @@ fn from_error_with_causes_renders_the_chain_as_causes_not_hints() {
     assert_eq!(
         e.render(OutputFormat::Text),
         "error: external_failure\nmessage: sync failed\n\
-         causes[1]: \"GET https://api.example.com/v1/items?token=[REDACTED] returned 401 for /home/ci/.netrc\"\n\
-         exit_code: 1"
+         causes[1]: \"GET https://api.example.com/v1/items?token=[REDACTED] returned 401 for /home/ci/.netrc\""
     );
     assert!(e.hints().is_empty());
 }

@@ -80,7 +80,7 @@ just fuzz toon_render        # 60 seconds; `just fuzz toon_render 600` for ten m
 | `plan` | `Plan::new` matches the same oracle; a valid plan's `execution_order` is topological and instant steps run to success |
 | `redact` | `redact_common_shapes`, `redact_url_userinfo` and `redact_secrets` never panic, are idempotent, and never let a planted secret survive in any covered shape |
 | `error_text` | Untrusted `source()` chains and `ExecutionError` payloads convert to `DomainError` without panicking, keep `message` free of step text, cap causes at 512 bytes, redact planted tokens, and render valid JSON |
-| `response_render` | Arbitrary combinations of sections, errors, budgets, provenance, hints, recovery hints and truncation never panic; `render(Json)` matches `to_call_tool_result().structured_content`; `is_error()` agrees across every surface; no raw CR escapes into text |
+| `response_render` | Arbitrary combinations of sections, errors, budgets, provenance, hints, recovery hints and truncation never panic; `render(Json)` matches `to_call_tool_result(StructuredContent::Include).structured_content`, and `Omit` carries none; `is_error()` agrees across every surface; no raw CR escapes into text |
 
 The weekly `Fuzz` workflow runs every target for five minutes and can be started by hand with a chosen duration. A crash fails the job and uploads the input as an artifact.
 

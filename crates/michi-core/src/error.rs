@@ -428,17 +428,11 @@ impl DomainError {
         }
     }
 
-    /// The process exit code to use when this error is fatal. Always `1`.
-    #[must_use]
-    pub fn exit_code(&self) -> i32 {
-        1
-    }
-
     /// Render in the requested format: the render of `AgentResponse::empty().error(self)`, so a lone error and an
     /// error inside a larger response are written by one writer.
     ///
     /// [`OutputFormat::Text`] is a TOON 4.4 root object, with no trailing newline: `error: <code label>`, `message: …`
-    /// (quoted per §7.2), the inline `causes[N]: …` array when there are causes, `exit_code: 1`, then the inline
+    /// (quoted per §7.2), the inline `causes[N]: …` array when there are causes, then the inline
     /// `help[N]: …` array and the `recovery[1]{tool,params,reason}:` table when present.
     ///
     /// [`OutputFormat::Json`] is the response's JSON object, the `structured_content` companion of the text:
@@ -473,12 +467,14 @@ impl DomainError {
     /// Build an MCP [`CallToolResult`](crate::mcp::CallToolResult) representing this error: the result of
     /// `AgentResponse::empty().error(self)`.
     ///
-    /// Sets `is_error: true`. Text content is `render(OutputFormat::Text)`; `structured_content` is
-    /// `render(OutputFormat::Json)`. To report the error next to data (a batch where some operations answered), add
+    /// Sets `is_error: true`. Text content is `render(OutputFormat::Text)`; with [`StructuredContent::Include`],
+    /// `structured_content` is `render(OutputFormat::Json)`. To report the error next to data (a batch where some operations answered), add
     /// it to that response with [`AgentResponse::error`](crate::AgentResponse::error) instead.
+    ///
+    /// [`StructuredContent::Include`]: crate::mcp::StructuredContent::Include
     #[must_use]
-    pub fn to_call_tool_result(&self) -> crate::mcp::CallToolResult {
-        self.response().to_call_tool_result()
+    pub fn to_call_tool_result(&self, structured: crate::mcp::StructuredContent) -> crate::mcp::CallToolResult {
+        self.response().to_call_tool_result(structured)
     }
 }
 
@@ -490,7 +486,7 @@ impl DomainError {
 #[cfg_attr(feature = "schemars", schemars(rename = "DomainError"))]
 #[serde(rename_all = "camelCase")]
 struct DomainErrorWire {
-    /// The TOON error lines (`error`, `message`, `causes`, `exit_code`): the text before `help` and `recovery`.
+    /// The TOON error lines (`error`, `message`, `causes`): the text before `help` and `recovery`.
     body: String,
     /// The error itself.
     error: ErrorFieldsWire,
@@ -608,7 +604,7 @@ fn escape_annotation_property(s: &str) -> String {
 }
 
 /// The lines every rendered error document starts with: `error: <code>`, `message: …`, `causes[N]: …` (only when
-/// there are causes), `exit_code: 1`. Appended after a LF when `out` is not empty.
+/// there are causes). Appended after a LF when `out` is not empty.
 pub(crate) fn push_error_fields(out: &mut String, e: &DomainError) {
     let causes_est: usize = e.causes.iter().map(|c| c.len() + 3).sum();
     out.reserve(48 + e.message.len() + causes_est);
@@ -620,7 +616,6 @@ pub(crate) fn push_error_fields(out: &mut String, e: &DomainError) {
     out.push_str("\nmessage: ");
     out.push_str(&crate::toon::escape_value(&e.message));
     crate::hints::append_inline_strings(out, "causes", e.causes.iter().map(String::as_str));
-    out.push_str("\nexit_code: 1");
 }
 
 /// The `error` object of a response's JSON: `{"code", "message", "causes", "retryable"}`. Hints and recovery are not
@@ -688,7 +683,7 @@ mod tests {
     #[test]
     fn domain_error_to_call_tool_result_is_error() {
         let err = DomainError::new(ErrorCode::Unavailable, "down");
-        let result = err.to_call_tool_result();
+        let result = err.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert!(result.is_error);
         assert!(!result.content.is_empty());
     }
@@ -707,7 +702,7 @@ mod tests {
         let out = e.render(OutputFormat::Text);
         assert_eq!(
             out,
-            "error: not_found\nmessage: Issue #9999 does not exist in this repository\nexit_code: 1\nhelp[1]: Call list_issues to see available numbers"
+            "error: not_found\nmessage: Issue #9999 does not exist in this repository\nhelp[1]: Call list_issues to see available numbers"
         );
     }
 
@@ -1048,25 +1043,11 @@ mod tests {
     }
 
     #[test]
-    fn exit_code_is_always_one() {
-        assert_eq!(DomainError::new(ErrorCode::InvalidInput, "m").exit_code(), 1);
-        assert_eq!(
-            DomainError::new(ErrorCode::Unavailable, "m")
-                .hint("h")
-                .recovery(RecoveryHint::new("t"))
-                .retryable(false)
-                .retry_after(Duration::from_secs(5))
-                .exit_code(),
-            1
-        );
-    }
-
-    #[test]
     fn render_with_hints_and_recovery_is_exact_literal() {
         let e = DomainError::new(ErrorCode::NotFound, "m").hint("h").recovery(RecoveryHint::new("t"));
         assert_eq!(
             e.render(OutputFormat::Text),
-            "error: not_found\nmessage: m\nexit_code: 1\nhelp[1]: h\nrecovery[1]{tool,params,reason}:\n  t,\"{}\",null"
+            "error: not_found\nmessage: m\nhelp[1]: h\nrecovery[1]{tool,params,reason}:\n  t,\"{}\",null"
         );
     }
 
@@ -1075,7 +1056,7 @@ mod tests {
         let e = DomainError::new(ErrorCode::NotFound, "m").recovery(RecoveryHint::new("t"));
         assert_eq!(
             e.render(OutputFormat::Text),
-            "error: not_found\nmessage: m\nexit_code: 1\nrecovery[1]{tool,params,reason}:\n  t,\"{}\",null"
+            "error: not_found\nmessage: m\nrecovery[1]{tool,params,reason}:\n  t,\"{}\",null"
         );
         assert!(!e.render(OutputFormat::Text).contains("help["), "got: {}", e.render(OutputFormat::Text));
     }
@@ -1083,10 +1064,10 @@ mod tests {
     #[test]
     fn render_with_no_hints_no_recovery_is_exact_prefix_regardless_of_retry_after() {
         let e = DomainError::new(ErrorCode::NotFound, "m");
-        assert_eq!(e.render(OutputFormat::Text), "error: not_found\nmessage: m\nexit_code: 1");
+        assert_eq!(e.render(OutputFormat::Text), "error: not_found\nmessage: m");
 
         let e_with_retry_after = e.retry_after(Duration::from_secs(1));
-        assert_eq!(e_with_retry_after.render(OutputFormat::Text), "error: not_found\nmessage: m\nexit_code: 1");
+        assert_eq!(e_with_retry_after.render(OutputFormat::Text), "error: not_found\nmessage: m");
     }
 
     // Every prior exact-literal render()
@@ -1098,13 +1079,16 @@ mod tests {
     fn render_with_no_hints_no_recovery_ignores_retryable_true() {
         let e = DomainError::new(ErrorCode::RateLimited, "m");
         assert!(e.retryable, "RateLimited defaults retryable=true");
-        assert_eq!(e.render(OutputFormat::Text), "error: rate_limited\nmessage: m\nexit_code: 1");
+        assert_eq!(e.render(OutputFormat::Text), "error: rate_limited\nmessage: m");
     }
 
     #[test]
     fn render_with_hints_and_recovery_ignores_retryable_true() {
         let e = DomainError::new(ErrorCode::RateLimited, "m").hint("h").recovery(RecoveryHint::new("t"));
-        assert_eq!(e.render(OutputFormat::Text), "error: rate_limited\nmessage: m\nexit_code: 1\nhelp[1]: h\nrecovery[1]{tool,params,reason}:\n  t,\"{}\",null");
+        assert_eq!(
+            e.render(OutputFormat::Text),
+            "error: rate_limited\nmessage: m\nhelp[1]: h\nrecovery[1]{tool,params,reason}:\n  t,\"{}\",null"
+        );
     }
 
     #[test]
@@ -1136,7 +1120,7 @@ mod tests {
         );
         assert_eq!(parsed["hints"], serde_json::json!(["h1"]));
         assert_eq!(parsed["recovery"], serde_json::json!([]));
-        assert_eq!(parsed["body"], serde_json::json!("error: unauthorized\nmessage: nope\nexit_code: 1"));
+        assert_eq!(parsed["body"], serde_json::json!("error: unauthorized\nmessage: nope"));
     }
 
     #[test]
@@ -1206,7 +1190,7 @@ mod tests {
     #[test]
     fn to_call_tool_result_matches_render_outputs_exactly() {
         let err = DomainError::new(ErrorCode::Unavailable, "down").hint("h");
-        let result = err.to_call_tool_result();
+        let result = err.to_call_tool_result(crate::mcp::StructuredContent::Include);
         assert!(result.is_error);
         assert_eq!(result.content.len(), 1);
         assert_eq!(result.content[0].text, err.render(OutputFormat::Text));

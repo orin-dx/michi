@@ -78,7 +78,7 @@ Setters mutate the builder in place and return `void` rather than `this`, so cal
 | `.hint` | `(hint: string) => void` |
 | `.recoveryHint` | `(tool: string, reason?: string) => void` |
 | `.truncationHint` | `(hint: string) => void` — the caller's instruction for getting a cut cell in full. Cut cells end in `…` and are listed in a `truncated[N]{row,field,removed}:` block; when a cell was cut, the hint adds one `help[]` line after your own hints. Without it the block still reports each cut |
-| `.error` | `(code, message, causes?, retryable?) => void` — report a classified error: it renders first (`error`, `message`, `causes`, `exit_code`), `isError` is true everywhere, and the JSON carries `error: {code, message, causes, retryable}` beside `hints` and `recovery`. One per response |
+| `.error` | `(code, message, causes?, retryable?) => void` — report a classified error: it renders first (`error`, `message`, `causes`), `isError` is true everywhere, and the JSON carries `error: {code, message, causes, retryable}` beside `hints` and `recovery`. One per response |
 | `.partialSuccess` | `(name, completed: CompletedOp[], failed: FailedOp[], skipped: SkippedOp[]) => void` (throws when an `index` repeats) — append a batch's outcomes as the list `name[N]{index,operation,status,reason}:`, a row per op sorted by `index` (the op's position in your batch; `status` is `completed`, `failed` or `skipped`; `reason` is the failure reason, the skip token or `null`); failed ops' recovery hints join the one `recovery` table |
 | `.pipeline` | `(name, steps: PipelineStep[]) => void` — append `name[N]{id,name,status,reason}:`; `status` is a `StepStatus` label (`completed`, `outcome_unknown`, …) and `reason` is required exactly for `outcome_unknown`, `skipped` and `not_run` |
 | `.status` | `(toolName, description, items: StatusItem[]) => void` — append `tool`, `description` and `items[N]{key,value,health,reason}:`; add hints with `.hint` |
@@ -89,18 +89,23 @@ Setters mutate the builder in place and return `void` rather than `this`, so cal
 | `.humanContent` | `(text: string) => void` — attach a `user`-audience companion block for `toCallToolResult()` |
 | `.hasHumanContent` | `() => boolean` — whether `.humanContent()` was set |
 | `.renderFor` | `(audience: string) => string` — valid values are `"assistant"` or `"user"` (throws for any other string); `"user"` returns the `humanContent` block if set, otherwise the assistant rendering |
-| `.toCallToolResult` | `() => CallToolResult` — the MCP `tools/call` response shape: `{content, isError, structuredContent}`, with each content block's `annotations.audience` set correctly |
+| `.toCallToolResult` | `(options?: { structuredContent?: boolean }) => CallToolResult` — the MCP `tools/call` response shape: `{content, isError}`, with each content block's `annotations.audience` set correctly. `{ structuredContent: true }` adds the parsed JSON companion; set it only for a tool that declares an `outputSchema`, because some clients (Claude Code) show the model only `structuredContent` when it is present |
 
 Full type definitions ship in `index.d.ts`. See the [MCP tools guide](https://github.com/orin-dx/michi/blob/main/docs/guides/mcp-tools.md) for an end-to-end `@modelcontextprotocol/sdk` example, or the [main repo](https://github.com/orin-dx/michi) for the complete TOON grammar and Rust API (this package always carries the same version as `michi-core`).
 
 ## Rust vs. Node.js parity
 
-`@orin-dx/michi` covers the core response, TOON, KV, error, outcome, truncation, retry, and MCP `CallToolResult` surface. A few features are currently **Rust-only** (available in `michi-core`, `michi-pipeline`, and `michi-graph`):
+`@orin-dx/michi` is a deliberate subset of the Rust API. It covers the core response, TOON, KV, error, outcome, truncation, retry, and MCP `CallToolResult` surface. Where the two overlap they render the same bytes: a shared corpus (`__test__/fixtures/parity-corpus.json`) is built through both APIs on every CI run, so a binding that converts a value, a default or a name differently fails. The subset grows when a JS consumer needs more; open an issue saying what for.
+
+These features are **Rust-only** (available in `michi-core`, `michi-pipeline`, and `michi-graph`):
 
 - Multi-section `Section` (`Section::toon`, `Section::kv`, `Section::text`), `BudgetSummary`, and `ProvenanceBlock` on `AgentResponse` (in Node.js, `.items()` and `.kvItems()` name their section after the response's `typeName`, so each builder renders one list).
 - Best-effort redaction helpers (`michi_core::redact`).
 - List-cap outcome helpers (`TruncationOutcome`, `truncate_by_count`, `truncate_by_size`, `AgentResponse::truncated_section`), `RetryBudget`, `IdempotencyKey`, and serde-driven `toon::list()`.
 - Async pipeline execution (`michi-pipeline`) and dependency graphs (`michi-graph`).
+- On `AgentResponse`: `is_error()` (JS reads it from `toCallToolResult().isError` or `renderJson()`), `hints()` (JS adds them one at a time with `.hint()`), `truncate_cells_at()`, recovery hints with `params`, and an error's own hints, recovery and `retry_after` (`.error()` takes the code, message, causes and `retryable`; add hints and recovery with `.hint()` and `.recoveryHint()`).
+
+Some spellings differ without a gap: `new AgentResponse('')` is Rust's `AgentResponse::empty()`, and a KV `float` without `decimalsVal` is `KvValue::Float(x, KvValue::FULL_PRECISION)`.
 
 ## Input and output limits
 

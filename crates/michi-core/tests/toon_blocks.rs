@@ -120,7 +120,6 @@ fn kv_reserved_root_keys_are_rejected_even_when_unused() {
         "error",
         "message",
         "causes",
-        "exit_code",
     ];
     for key in reserved {
         assert_eq!(render_kv(&[kv(key, KvValue::Int(1))]), Err(KvError::ReservedKey { key: key.into() }), "{key}");
@@ -295,7 +294,7 @@ fn domain_error_is_a_root_object_with_help_and_recovery() {
     let out = e.render(OutputFormat::Text);
     assert_eq!(
         out,
-        "error: not_found\nmessage: \"Issue #9999 does not exist: check the number\"\nexit_code: 1\n\
+        "error: not_found\nmessage: \"Issue #9999 does not exist: check the number\"\n\
          help[1]: Call list_issues to see available numbers\nrecovery[1]{tool,params,reason}:\n  \
          list_issues,\"{\\\"state\\\":\\\"open\\\"}\",null"
     );
@@ -305,7 +304,7 @@ fn domain_error_is_a_root_object_with_help_and_recovery() {
 #[test]
 fn domain_error_without_hints_or_recovery() {
     let out = DomainError::new(ErrorCode::RateLimited, "slow down").render(OutputFormat::Text);
-    assert_eq!(out, "error: rate_limited\nmessage: slow down\nexit_code: 1");
+    assert_eq!(out, "error: rate_limited\nmessage: slow down");
     conformant(&out);
 }
 
@@ -387,7 +386,7 @@ fn agent_response_toon_body_composes_with_help_and_recovery() {
 fn agent_response_kv_duplicate_or_reserved_key_is_a_validation_error() {
     let dup = AgentResponse::new("t").kv_items(vec![kv("a", KvValue::Int(1)), kv("a", KvValue::Int(2))]);
     let out = dup.render(OutputFormat::Text);
-    assert_eq!(out, "error: kv_validation_failed\nmessage: \"key \\\"a\\\" appears more than once\"\nexit_code: 1");
+    assert_eq!(out, "error: kv_validation_failed\nmessage: \"key \\\"a\\\" appears more than once\"");
     assert!(dup.is_error());
     conformant(&out);
 
@@ -396,9 +395,9 @@ fn agent_response_kv_duplicate_or_reserved_key_is_a_validation_error() {
     assert_eq!(
         out,
         "error: kv_validation_failed\nmessage: \"key \\\"recovery\\\" is a reserved document key (totalCount, help, \
-         recovery, truncated, budget, sections, provenance, error, message, causes, exit_code)\"\nexit_code: 1\nhelp[1]: h"
+         recovery, truncated, budget, sections, provenance, error, message, causes)\"\nhelp[1]: h"
     );
-    assert!(reserved.to_call_tool_result().is_error);
+    assert!(reserved.to_call_tool_result(michi_core::StructuredContent::Include).is_error);
     conformant(&out);
 }
 
@@ -416,4 +415,16 @@ fn agent_response_type_name_recovery_is_reserved() {
 #[test]
 fn agent_response_hints_only_is_a_finished_document() {
     assert_eq!(AgentResponse::new("t").hint("do this").render_hints_only(), "help[1]: do this");
+}
+
+#[test]
+fn exit_code_is_an_ordinary_key_again() {
+    // Error blocks no longer write `exit_code`, so it is not reserved: caller data may use it.
+    assert_eq!(render_kv(&[kv("exit_code", KvValue::Int(3))]), Ok("exit_code: 3".to_string()));
+    let r = AgentResponse::new("t").kv_items(vec![kv("exit_code", KvValue::Int(3))]);
+    assert!(!r.is_error(), "{}", r.render(OutputFormat::Text));
+    let named = AgentResponse::new("exit_code").items(vec![vec![Value::from(1)]], &["a"]);
+    assert!(!named.is_error(), "type name: {}", named.render(OutputFormat::Text));
+    let section = AgentResponse::new("t").section(michi_core::Section::text("exit_code", "x"));
+    assert!(!section.is_error(), "section name: {}", section.render(OutputFormat::Text));
 }

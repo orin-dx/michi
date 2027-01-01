@@ -1,7 +1,7 @@
 //! `AgentResponse` never panics on any combination of sections, errors, budgets, provenance, hints, recovery hints,
-//! human content, truncation hints or cell caps; `render(Json)` and `to_call_tool_result().structured_content` are
-//! always valid JSON objects and match byte-for-byte; `is_error()` agrees across text, JSON and MCP; and no raw CR
-//! escapes into the text render.
+//! human content, truncation hints or cell caps; `render(Json)` and `to_call_tool_result(Include).structured_content`
+//! are always valid JSON objects and match byte-for-byte, and `Omit` differs only by carrying none; `is_error()` agrees
+//! across text, JSON and MCP; and no raw CR escapes into the text render.
 
 #![no_main]
 
@@ -202,13 +202,17 @@ fuzz_target!(|input: Input| {
     let hints_only = r.render_hints_only();
     let assistant = r.render_for(Audience::Assistant);
     let _user = r.render_for(Audience::User);
-    let tool = r.to_call_tool_result();
+    let tool = r.to_call_tool_result(michi_core::StructuredContent::Include);
 
     assert!(!text.contains('\r'), "raw CR in text render: {text:?}");
     assert!(!hints_only.contains('\r'), "raw CR in hints render: {hints_only:?}");
     assert_eq!(assistant, text);
     assert_eq!(tool.content[0].text, text);
     assert_eq!(tool.is_error, r.is_error());
+    // Omit changes only structuredContent: the same blocks and error flag, and no JSON.
+    let omitted = r.to_call_tool_result(michi_core::StructuredContent::Omit);
+    assert!(omitted.structured_content.is_none(), "Omit attached structuredContent");
+    assert_eq!((&omitted.content, omitted.is_error), (&tool.content, tool.is_error));
 
     let parsed: serde_json::Value = serde_json::from_str(&json).expect("render(Json) must be valid JSON");
     assert!(parsed.is_object(), "render(Json) must be a JSON object");

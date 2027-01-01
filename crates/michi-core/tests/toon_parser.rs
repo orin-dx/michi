@@ -46,12 +46,11 @@ fn parses_quoted_keys_and_escapes() {
 #[test]
 fn parses_mixed_root_objects_of_the_other_blocks() {
     let doc = decode(
-        "error: not_found\nmessage: \"a: b\"\nexit_code: 1\ncompleted[2]: a,\"b, c\"\nrecovery[1]{tool,params,reason}:\n  \
+        "error: not_found\nmessage: \"a: b\"\ncompleted[2]: a,\"b, c\"\nrecovery[1]{tool,params,reason}:\n  \
          t,\"{\\\"k\\\":1}\",null",
     )
     .unwrap();
     assert_eq!(doc.get("message"), Some(&Node::Prim(Prim::str("a: b"))));
-    assert_eq!(doc.get("exit_code"), Some(&Node::Prim(Prim::Num("1".into()))));
     assert_eq!(doc.get("completed"), Some(&Node::Inline(vec![Prim::str("a"), Prim::str("b, c")])));
     assert_eq!(
         doc.get("recovery"),

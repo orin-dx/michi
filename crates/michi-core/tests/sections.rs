@@ -130,7 +130,7 @@ fn invalid_section_is_an_error_on_every_surface() {
     assert!(r.is_error());
     assert!(r.render(OutputFormat::Text).contains("error: toon_validation_failed"));
     assert!(r.render(OutputFormat::Json).contains("\"isError\":true"));
-    assert!(r.to_call_tool_result().is_error);
+    assert!(r.to_call_tool_result(michi_core::StructuredContent::Include).is_error);
     assert!(!AgentResponse::new("t").section(refs()).is_error());
 }
 
@@ -142,7 +142,10 @@ fn one_section_matches_the_sugar_on_every_surface() {
     assert_eq!(sect.render(OutputFormat::Text), sugar.render(OutputFormat::Text));
     assert_eq!(sect.render(OutputFormat::Json), sugar.render(OutputFormat::Json));
     assert_eq!(sect.render_for(Audience::Assistant), sugar.render_for(Audience::Assistant));
-    assert_eq!(sect.to_call_tool_result().content[0].text, sugar.to_call_tool_result().content[0].text);
+    assert_eq!(
+        sect.to_call_tool_result(michi_core::StructuredContent::Include).content[0].text,
+        sugar.to_call_tool_result(michi_core::StructuredContent::Include).content[0].text
+    );
 
     let items = vec![kv("id", 1)];
     let sugar = AgentResponse::new("t").kv_items(items.clone());

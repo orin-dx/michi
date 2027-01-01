@@ -47,9 +47,21 @@ pub struct JsCallToolResult {
     pub is_error: bool,
     /// The JSON companion to `content[0]` (the `renderJson()` object), as a
     /// real parsed JSON value — not a string the caller has to `JSON.parse()`
-    /// themselves.
+    /// themselves. Present only when asked for with `{ structuredContent: true }`.
     #[napi(js_name = "structuredContent")]
-    pub structured_content: serde_json::Value,
+    pub structured_content: Option<serde_json::Value>,
+}
+
+/// Options for `AgentResponse.toCallToolResult`.
+#[napi(object, js_name = "CallToolResultOptions")]
+#[derive(Debug, Clone, Default)]
+pub struct JsCallToolResultOptions {
+    /// Attach the JSON companion as `structuredContent`. Set it for a tool that declares an `outputSchema`: MCP
+    /// requires `structuredContent` then. Leave it off otherwise: some clients (Claude Code) give the model only
+    /// `structuredContent` when it is present, which replaces the compact TOON text with JSON two to three times
+    /// its size. Default `false`.
+    #[napi(js_name = "structuredContent")]
+    pub structured_content: Option<bool>,
 }
 
 /// The single acceptance check for every [`JsAgentResponse`] mutation: held memory must fit within
@@ -384,7 +396,7 @@ impl JsAgentResponse {
         self.add_kv_items(items, total_count)
     }
 
-    /// Report a classified error: it renders first, as `error: <code>`, `message`, `causes[N]` and `exit_code: 1`, and
+    /// Report a classified error: it renders first, as `error: <code>`, `message` and `causes[N]`, and
     /// the response is an error on every surface. In `renderJson()` and `structuredContent` it is the object
     /// `error: {code, message, causes, retryable}`, beside the response's `hints` and `recovery` arrays (add those
     /// with `hint()` and `recoveryHint()`). `retryable` defaults to the code's (true for `rate_limited` and
@@ -624,23 +636,29 @@ impl JsAgentResponse {
     }
 
     /// Build the MCP `CallToolResult` for this response. Returns a real
-    /// object, not a JSON string — `structuredContent` is a parsed
-    /// `serde_json::Value`, so TypeScript callers don't need to
-    /// `JSON.parse()` it themselves.
+    /// object, not a JSON string. `structuredContent` is included only with
+    /// `{ structuredContent: true }`, as a parsed value, so TypeScript callers
+    /// don't need to `JSON.parse()` it themselves.
     ///
     /// # Errors
     ///
     /// Returns an error only if michi's own `structured_content` is not valid JSON (it always is).
     #[napi(catch_unwind)]
-    pub fn to_call_tool_result(&self) -> napi::Result<JsCallToolResult> {
-        let mut result = self.inner.to_call_tool_result();
+    pub fn to_call_tool_result(&self, options: Option<JsCallToolResultOptions>) -> napi::Result<JsCallToolResult> {
+        let structured = if options.unwrap_or_default().structured_content.unwrap_or(false) {
+            crate::mcp::StructuredContent::Include
+        } else {
+            crate::mcp::StructuredContent::Omit
+        };
+        let mut result = self.inner.to_call_tool_result(structured);
         // Drop the raw JSON string immediately after parsing so large structured companions do not sit in memory
         // alongside the parsed `serde_json::Value` while content blocks are converted.
-        let structured_content = {
-            let raw = result.structured_content.take();
-            serde_json::from_str(raw.as_ref().map_or("null", |j| j.as_str()))
-                .map_err(|e| napi::Error::from_reason(format!("structured_content was not valid JSON: {e}")))?
-        };
+        let structured_content = result
+            .structured_content
+            .take()
+            .map(|raw| serde_json::from_str(raw.as_str()))
+            .transpose()
+            .map_err(|e| napi::Error::from_reason(format!("structured_content was not valid JSON: {e}")))?;
         Ok(JsCallToolResult {
             content: result
                 .content
@@ -1053,7 +1071,7 @@ mod tests {
             None,
         )
         .unwrap();
-        let result = r.to_call_tool_result().unwrap();
+        let result = r.to_call_tool_result(Some(JsCallToolResultOptions { structured_content: Some(true) })).unwrap();
         assert_eq!(result.content.len(), 1);
         assert_eq!(result.content[0].content_type, "text");
         assert_eq!(result.content[0].annotations.audience, vec!["assistant".to_string()]);
@@ -1065,7 +1083,7 @@ mod tests {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
         r.set_error("not_found", "gone".to_string(), Vec::new(), None).unwrap();
-        let result = r.to_call_tool_result().unwrap();
+        let result = r.to_call_tool_result(Some(JsCallToolResultOptions { structured_content: Some(true) })).unwrap();
         assert!(result.is_error);
     }
 
@@ -1073,8 +1091,12 @@ mod tests {
     fn js_agent_response_to_call_tool_result_structured_content_is_parsed_json() {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
-        let result = r.to_call_tool_result().unwrap();
-        assert!(result.structured_content.get("isError").is_some(), "got: {:?}", result.structured_content);
+        let result = r.to_call_tool_result(Some(JsCallToolResultOptions { structured_content: Some(true) })).unwrap();
+        assert!(
+            result.structured_content.as_ref().and_then(|v| v.get("isError")).is_some(),
+            "got: {:?}",
+            result.structured_content
+        );
     }
 
     #[test]
@@ -1082,7 +1104,7 @@ mod tests {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
         r.set_human_content("friendly summary".to_string()).unwrap();
-        let result = r.to_call_tool_result().unwrap();
+        let result = r.to_call_tool_result(Some(JsCallToolResultOptions { structured_content: Some(true) })).unwrap();
         assert_eq!(result.content.len(), 2);
         assert_eq!(result.content[1].content_type, "text");
         assert_eq!(result.content[1].annotations.audience, vec!["user".to_string()]);
@@ -1093,7 +1115,7 @@ mod tests {
         let mut r = new_response("t".to_string());
         r.add_kv_items(vec![], None).unwrap();
         r.set_human_content("friendly summary".to_string()).unwrap();
-        let result = r.to_call_tool_result().unwrap();
+        let result = r.to_call_tool_result(Some(JsCallToolResultOptions { structured_content: Some(true) })).unwrap();
         assert_eq!(result.content.len(), 2);
         assert_eq!(result.content[1].text, "friendly summary");
         assert_eq!(result.content[1].annotations.audience, vec!["user".to_string()]);
@@ -1166,8 +1188,14 @@ mod tests {
     #[test]
     fn to_call_tool_result_ok_for_fresh_and_items_populated_states() {
         let r_fresh = new_response("issue".to_string());
-        let result_fresh = r_fresh.to_call_tool_result().expect("fresh builder must produce Ok");
-        assert!(result_fresh.structured_content.is_object(), "got: {:?}", result_fresh.structured_content);
+        let result_fresh = r_fresh
+            .to_call_tool_result(Some(JsCallToolResultOptions { structured_content: Some(true) }))
+            .expect("fresh builder must produce Ok");
+        assert!(
+            result_fresh.structured_content.as_ref().is_some_and(serde_json::Value::is_object),
+            "got: {:?}",
+            result_fresh.structured_content
+        );
 
         let mut r_items = new_response("issue".to_string());
         r_items
@@ -1177,8 +1205,14 @@ mod tests {
                 None,
             )
             .unwrap();
-        let result_items = r_items.to_call_tool_result().expect("items-populated builder must produce Ok");
-        assert!(result_items.structured_content.is_object(), "got: {:?}", result_items.structured_content);
+        let result_items = r_items
+            .to_call_tool_result(Some(JsCallToolResultOptions { structured_content: Some(true) }))
+            .expect("items-populated builder must produce Ok");
+        assert!(
+            result_items.structured_content.as_ref().is_some_and(serde_json::Value::is_object),
+            "got: {:?}",
+            result_items.structured_content
+        );
     }
 
     // --- Outcomes compose into the builder ---
@@ -1206,7 +1240,7 @@ mod tests {
         r.add_already_done("delete".into(), "done".into()).expect("valid");
         assert_eq!(
             r.render_text(),
-            "error: timeout\nmessage: POST /charge timed out\ncauses[1]: socket closed\nexit_code: 1\n\
+            "error: timeout\nmessage: POST /charge timed out\ncauses[1]: socket closed\n\
              ops[2]{index,operation,status,reason}:\n  0,symbols,completed,null\n  1,refs,failed,not indexed\n\
              step[1]{id,name,status,reason}:\n  a,A,completed,null\n\
              tool: tool-x\ndescription: does x\nitems: []\ntotalCount: 0\n\
@@ -1223,9 +1257,10 @@ mod tests {
                 "retryable": true
             })
         );
-        let tool = r.to_call_tool_result().expect("builds");
+        let tool =
+            r.to_call_tool_result(Some(JsCallToolResultOptions { structured_content: Some(true) })).expect("builds");
         assert!(tool.is_error);
-        assert_eq!(tool.structured_content, json);
+        assert_eq!(tool.structured_content, Some(json));
     }
 
     #[test]
@@ -1308,7 +1343,9 @@ mod tests {
                 assert_eq!(fp, r.inner.footprint());
                 let text_out = r.render_text();
                 let json_out = r.render_json();
-                let tool = r.to_call_tool_result().expect("builds");
+                let tool = r
+                    .to_call_tool_result(Some(JsCallToolResultOptions { structured_content: Some(true) }))
+                    .expect("builds");
                 assert!(
                     text_out.len() <= fp.text_bytes,
                     "byte {byte:#04x}: text {} > {}",
@@ -1322,7 +1359,7 @@ mod tests {
                     fp.json_bytes
                 );
                 let tool_total = tool.content.iter().map(|c| c.text.len()).sum::<usize>()
-                    + tool.structured_content.to_string().len();
+                    + tool.structured_content.as_ref().map_or(0, |v| v.to_string().len());
                 assert!(
                     tool_total <= fp.call_tool_result_bytes,
                     "byte {byte:#04x}: tool {} > {}",

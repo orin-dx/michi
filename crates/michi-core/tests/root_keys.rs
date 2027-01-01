@@ -30,7 +30,7 @@ fn assert_collision(r: &AgentResponse, key: &str) {
     decode(&text).unwrap_or_else(|e| panic!("invalid TOON ({e}): {text}"));
     assert!(r.is_error(), "is_error for {key}");
     assert!(r.render(OutputFormat::Json).contains("\"isError\":true"), "json for {key}");
-    let result = r.to_call_tool_result();
+    let result = r.to_call_tool_result(michi_core::StructuredContent::Include);
     assert!(result.is_error, "mcp for {key}");
     assert_eq!(result.content[0].text, text);
     assert!(result.structured_content.as_ref().unwrap().as_str().contains("\"isError\":true"));
@@ -74,7 +74,6 @@ fn reserved_root_names_collide() {
         "error",
         "message",
         "causes",
-        "exit_code",
     ];
     let mut listed = reserved.map(String::from).to_vec();
     let mut library = support::reserved::reserved_root_keys().to_vec();
@@ -192,7 +191,7 @@ mod report_sections_named_like_the_type {
     fn assert_valid(r: &AgentResponse) {
         let text = r.render(OutputFormat::Text);
         assert!(!r.is_error(), "{text}");
-        assert!(!r.to_call_tool_result().is_error, "mcp: {text}");
+        assert!(!r.to_call_tool_result(michi_core::StructuredContent::Include).is_error, "mcp: {text}");
         assert!(r.render(OutputFormat::Json).contains("\"isError\":false"), "json: {text}");
         decode(&text).unwrap_or_else(|e| panic!("invalid TOON ({e}): {text}"));
     }

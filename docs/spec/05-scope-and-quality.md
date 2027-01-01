@@ -30,7 +30,7 @@
 | NAPI wrapper | Cross-language bridge — TypeScript authors never write Rust |
 | Formal TOON grammar | A canonical spec enabling interoperability and testability |
 | `render_hints_only()` | Just a response's `help[N]` block, to append to a body rendered elsewhere |
-| `mcp::CallToolResult` + `AgentResponse::to_call_tool_result()` | Assembles a wire-conformant MCP `tools/call` response from an already-built `AgentResponse` |
+| `mcp::CallToolResult` + `AgentResponse::to_call_tool_result` | Assembles a wire-conformant MCP `tools/call` response from an already-built `AgentResponse` |
 | `AgentResponse::render_for()` + `has_human_content()` | Dual agent/human output selection for any consumer, not just MCP — no prior shared primitive covered CLI output mode selection |
 
 ### Stays in your application code
@@ -120,7 +120,6 @@ Until 1.0, any public item or rendered string can change in a minor release, and
 | `michi-pipeline`: `ExecutionError` variants, `StepObserver`, `DurableObserver`, `ExecOptions` defaults | Nothing runs pipelines yet |
 | `michi-pipeline` `serde` shape of `RunRecord` | Callers persist it, so any change is called out in the changeset and old records are reported, never misread |
 | `RecoveryHint` parameter storage | Fields are now private (`tool()`, `params()`, `get_reason()`) so keys stay unique by construction; the getter slice shape may still evolve before 1.0 |
-| The rendered `exit_code: 1` line in error blocks | Constant today; kept as the CLI-facing seam |
 
 **What we try to hold still** (an intention, not a promise until 1.0): the TOON structure of each block (entry names, key order, quoting per TOON 4.4), the `ErrorCode` labels, and the reserved list type names (`totalCount`, `help`, `recovery`, `truncated`).
 
@@ -168,7 +167,7 @@ Benchmarks live in `crates/michi-core/benches/` and run via `divan`; CI builds t
 - Hints: empty, single, multiple, long strings
 - Empty state: with and without hints
 - Recovery: single, multiple, with/without params and reason
-- Error: every `ErrorCode` variant — render, exit code, `Display`
+- Error: every `ErrorCode` variant — render, `Display`
 - Idempotency: the already-done report's format, `PartialSuccess` with mixed results
 - Resilience: `parse_retry_after` (integer seconds, HTTP-date, malformed); `next_retry_delay` (backoff progression, jitter bounds, `Retry-After` respect); `is_retryable_status` (covered and uncovered codes)
 - Status: every health state, degraded rendering, error rendering
