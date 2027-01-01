@@ -1,0 +1,53 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MB9EW2GZM91CCAVX0TY0PBRQ",
+  "strategy": "manual-commit",
+  "branch": "ci/actionlint",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".github/workflows/ci.yml",
+    "AGENTS.md",
+    "justfile"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 52,
+    "cache_creation_tokens": 249663,
+    "cache_read_tokens": 6326037,
+    "output_tokens": 13538,
+    "api_call_count": 26,
+    "subagent_tokens": {
+      "input_tokens": 58,
+      "cache_creation_tokens": 151809,
+      "cache_read_tokens": 1749666,
+      "output_tokens": 7777,
+      "api_call_count": 29
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 597,
+    "layers": {
+      "betterleaks": 27,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 564,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "8959ba09ab67d9ac57bc81efcf3d1113dcd843e3"
+  ]
+}

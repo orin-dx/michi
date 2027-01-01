@@ -1,0 +1,7 @@
+{
+  "tool_use_id": "toolu_01DTUU3ENG8WKK8srs8uX2Lq",
+  "agent_id": "abd23a91b807178b2",
+  "subagent_type": "general-purpose",
+  "task_description": "Audit 1.0 readiness per ADR 9",
+  "started_at": "2027-01-01T12:24:35.880502-08:00"
+}
