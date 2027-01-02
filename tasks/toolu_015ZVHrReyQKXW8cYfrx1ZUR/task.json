@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_015ZVHrReyQKXW8cYfrx1ZUR",
+  "agent_id": "ad9d551afb146620e",
+  "task_description": "Consolidate stability list and mark unused surface",
+  "token_usage": {
+    "input_tokens": 90,
+    "cache_creation_tokens": 124094,
+    "cache_read_tokens": 4597518,
+    "output_tokens": 45067,
+    "api_call_count": 45
+  },
+  "started_at": "2027-01-01T20:50:41.645078-08:00",
+  "completed_at": "2027-01-01T21:01:41.324157-08:00"
+}

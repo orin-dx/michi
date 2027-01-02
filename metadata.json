@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBAJBR7CXHGM9DX49BSC130Y",
+  "strategy": "manual-commit",
+  "branch": "docs/mark-unstable-surface",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "crates/michi-core/src/response.rs",
+    "docs/spec/01-overview-and-setup.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 128032,
+    "cache_read_tokens": 1774879,
+    "output_tokens": 7762,
+    "api_call_count": 15,
+    "subagent_tokens": {
+      "input_tokens": 16,
+      "cache_creation_tokens": 8684,
+      "cache_read_tokens": 1079935,
+      "output_tokens": 5919,
+      "api_call_count": 8
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 973,
+    "layers": {
+      "betterleaks": 101,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 904,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "1c2c84862cd9a7feb9b5493c42af009d0410ad75"
+  ]
+}
