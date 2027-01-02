@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBA3S4KY593R5TKEMNMZ9ET9",
+  "strategy": "manual-commit",
+  "branch": "fix/redact-pgp-private-key",
+  "checkpoints_count": 2,
+  "files_touched": [
+    ".changeset/redact-pgp-private-key.md",
+    "crates/michi-core/src/redact.rs",
+    "crates/michi-core/tests/redact_shapes.rs",
+    "docs/spec/03-rust-api.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 34,
+    "cache_creation_tokens": 171426,
+    "cache_read_tokens": 2755227,
+    "output_tokens": 10298,
+    "api_call_count": 17,
+    "subagent_tokens": {
+      "input_tokens": 26,
+      "cache_creation_tokens": 65703,
+      "cache_read_tokens": 794192,
+      "output_tokens": 10018,
+      "api_call_count": 13
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 874,
+    "layers": {
+      "betterleaks": 101,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 805,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "f5d392c03c3fa0474ea1743033a4b74932e2e9e5"
+  ]
+}
