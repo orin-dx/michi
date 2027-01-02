@@ -1,0 +1,57 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBA9C9TF7G8H0CGSM99CEZCA",
+  "strategy": "manual-commit",
+  "branch": "docs/v1-criteria-and-unstable",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "crates/michi-core/tests/stability_list.rs",
+    "crates/michi-pipeline/src/lib.rs",
+    "crates/michi-pipeline/src/record.rs",
+    "docs/adr/0009-v1-positioning-and-criteria.md",
+    "docs/adr/README.md",
+    "docs/spec/01-overview-and-setup.md",
+    "docs/spec/06-decisions.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 25860,
+    "cache_read_tokens": 3996767,
+    "output_tokens": 12695,
+    "api_call_count": 15,
+    "subagent_tokens": {
+      "input_tokens": 18,
+      "cache_creation_tokens": 62915,
+      "cache_read_tokens": 510638,
+      "output_tokens": 5039,
+      "api_call_count": 9
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 910,
+    "layers": {
+      "betterleaks": 101,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 841,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "239a1deafc33081506d3a7713225abb8276a7211"
+  ]
+}
