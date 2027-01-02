@@ -100,7 +100,7 @@ pub enum Value {
     UInt(u64),  // From<u64>/From<usize> above i64::MAX; always an exact unquoted number
     Float(f64), // shortest round-trip digits; NaN/±Infinity render as null; serde writes them as "NaN"/"Infinity"/"-Infinity"
     Fixed { value: f64, places: u8 }, // rounded to `places`, then canonical form, never padded: fixed(1.5, 3) is 1.5
-    Duration(std::time::Duration),    // the string 1.5s (`{secs:.1}s`) in TOON and JSON alike; never cut
+    Duration(std::time::Duration),    // the string 1.5s (exact seconds to one decimal, ties to even) in TOON and JSON alike; never cut
     Bool(bool),
     Null,
 }

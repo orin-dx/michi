@@ -170,3 +170,27 @@ fn list_renders_f32_fields_with_f32_shortest_digits() {
     let out = michi_core::toon::list("row", &[Row { ratio: 0.1 }, Row { ratio: 2.5 }]).unwrap();
     assert_eq!(out, "row[2]{ratio}:\n  0.1\n  2.5");
 }
+
+#[test]
+fn a_duration_rounds_its_exact_value_to_tenths_of_a_second() {
+    use michi_core::kv::{render_kv, KvItem};
+    use std::time::Duration;
+    // The exact decimal value decides, not the nearest `f64`: 0.15 s as an f64 is 0.1499…, which printed as 0.1 s. An
+    // exact tie rounds to the even digit, as `Value::Fixed` does.
+    for (duration, expected) in [
+        (Duration::from_millis(150), "0.2s"),
+        (Duration::from_millis(350), "0.4s"),
+        (Duration::from_millis(250), "0.2s"),
+        (Duration::from_millis(1049), "1.0s"),
+        (Duration::from_millis(1051), "1.1s"),
+        (Duration::from_nanos(9_950_000_000), "10.0s"),
+        (Duration::from_nanos(50_000_001), "0.1s"),
+        (Duration::ZERO, "0.0s"),
+        // Past 2^53 s an `f64` can't hold the whole seconds.
+        (Duration::new(9_007_199_254_740_993, 0), "9007199254740993.0s"),
+        (Duration::new(u64::MAX, 999_999_999), "18446744073709551616.0s"),
+    ] {
+        let out = render_kv(&[KvItem::new("t", duration)]).expect("one valid key");
+        assert_eq!(out.trim_end(), format!("t: {expected}"), "{duration:?}");
+    }
+}
