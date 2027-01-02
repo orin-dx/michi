@@ -1,0 +1,318 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBAB3VQKP3T6VB88629NSRJY",
+  "session_id": "84db4720-8fca-4eeb-9a5a-7154eaa237d5",
+  "strategy": "manual-commit",
+  "created_at": "2027-01-02T04:39:45.050597Z",
+  "branch": "chore/check-feature-isolation",
+  "checkpoints_count": 2,
+  "save_step_count": 1,
+  "files_touched": [
+    "AGENTS.md",
+    "crates/michi-core/tests/feature_isolation_in_step.rs",
+    "justfile"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "c87befd333a0",
+  "previous_checkpoint_id": "01MBAAHWMASA1QNGY17P013WRK",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 20,
+    "cache_creation_tokens": 13488,
+    "cache_read_tokens": 3117344,
+    "output_tokens": 6532,
+    "api_call_count": 10,
+    "subagent_tokens": {
+      "input_tokens": 66,
+      "cache_creation_tokens": 112878,
+      "cache_read_tokens": 2421908,
+      "output_tokens": 16620,
+      "api_call_count": 32
+    },
+    "subagent_tokens_complete": true
+  },
+  "session_token_usage": {
+    "input_tokens": 2512,
+    "cache_creation_tokens": 4358297,
+    "cache_read_tokens": 290223390,
+    "output_tokens": 761094,
+    "api_call_count": 1256,
+    "subagent_tokens": {
+      "input_tokens": 2446,
+      "cache_creation_tokens": 3602691,
+      "cache_read_tokens": 143079636,
+      "output_tokens": 748775,
+      "api_call_count": 1180
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 938,
+    "layers": {
+      "betterleaks": 101,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 869,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "claude-skill-toolu_019KcbuinDmURAYP2NvUAtuX",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp-packs:list"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6688,
+        "end": 6689,
+        "entry_ids": [
+          "954ce898-4f44-4e24-a60c-5c0e20bc1b2c"
+        ],
+        "tool_use_id": "toolu_019KcbuinDmURAYP2NvUAtuX"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_019KcbuinDmURAYP2NvUAtuX"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp-packs:list",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01YacTgwEZpagbYR2hsWqrvS",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp-packs:load"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6733,
+        "end": 6734,
+        "entry_ids": [
+          "9c60fd7d-1de4-4c6a-a364-596f0a8ce450"
+        ],
+        "tool_use_id": "toolu_01YacTgwEZpagbYR2hsWqrvS"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01YacTgwEZpagbYR2hsWqrvS"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp-packs:load",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01BorNBeugeePNqn46YoA9ea",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:build"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6815,
+        "end": 6816,
+        "entry_ids": [
+          "f6f110e2-52e0-4234-a546-8209b598544b"
+        ],
+        "tool_use_id": "toolu_01BorNBeugeePNqn46YoA9ea"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01BorNBeugeePNqn46YoA9ea"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:build",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01AQ98TqAzegHZbNyXqwvRGN",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "wisp:work"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "5d81c12910a1",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 6827,
+        "end": 6828,
+        "entry_ids": [
+          "519e95d9-5bc1-40a8-9541-9dfa03ae20b3"
+        ],
+        "tool_use_id": "toolu_01AQ98TqAzegHZbNyXqwvRGN"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01AQ98TqAzegHZbNyXqwvRGN"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: wisp:work",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_01JLL94AKsuM9uRPhJqfKLDi",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "courier:changeset"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "051dc4002d13",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 8208,
+        "end": 8209,
+        "entry_ids": [
+          "c49b2562-fc3c-4a69-9a1b-526e47039628"
+        ],
+        "tool_use_id": "toolu_01JLL94AKsuM9uRPhJqfKLDi"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_01JLL94AKsuM9uRPhJqfKLDi"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: courier:changeset",
+        "default_collapsed": true
+      }
+    },
+    {
+      "id": "claude-skill-toolu_016cRnyLKvszJqpSeier13Va",
+      "event_type": "tool_invocation",
+      "skill": {
+        "name": "muse:sketch"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "skill_tool_use",
+        "confidence": "explicit"
+      },
+      "turn_id": "4c092334c072",
+      "transcript_anchor": {
+        "unit": "line",
+        "start": 14958,
+        "end": 14959,
+        "entry_ids": [
+          "d14f32ec-4785-489c-a920-ccc03034bfc8"
+        ],
+        "tool_use_id": "toolu_016cRnyLKvszJqpSeier13Va"
+      },
+      "native": {
+        "tool_name": "Skill",
+        "tool_use_id": "toolu_016cRnyLKvszJqpSeier13Va"
+      },
+      "collapse": {
+        "target": "tool_pair",
+        "label": "Skill: muse:sketch",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 124
+  },
+  "summary": {
+    "intent": "Pick up Gemini's interrupted michi work (after an Antigravity quota limit) and drive it to completion: finish Wave 1 PRs, fix Entire findings, do Wave 2 tracks, release 0.15.x, then start 1.0-readiness work.",
+    "outcome": "Wave 1 and Wave 2 work landed and was pushed; 0.15.0 and 0.15.1 were released (after tag and smoke-test recovery); ADR 9 was accepted, and PRs #203 (stability docs), #204 (Text replaces CompactString) and #202 (smoke retry) were opened. A feature-isolation check was being added to `just check` when the transcript ended.",
+    "learnings": {
+      "repo": [
+        "Local cargo/rustc go through mise shims pinned to 1.98.1 and ignore RUSTUP_TOOLCHAIN; put ~/.cargo/bin first on PATH with 1.101.0 to match CI, otherwise doc-check and ui_fail/toon_ui_fail fail falsely.",
+        "`just check` runs clippy with all features, so it misses CI's Feature isolation job (miette, serde, schemars each alone), where dead-code lints on feature-gated helpers fail.",
+        "`just check` needs to run outside the sandbox (cargo-deny lock, moon writes .git/config, GPG signing); `just test` needs CI=true to avoid pnpm TTY aborts.",
+        "Scaling tests are flaky under high load average; re-run at lower load before treating as a real failure.",
+        "Running checks rewrites fuzz/Cargo.lock and pnpm files; revert them before committing.",
+        "Repo pins oxfmt ^0.83.0; the stale local 0.60.0 gives false passes, so install the pinned version via pnpm exec.",
+        "Callisto E180: the release token can't push tags on a commit whose workflow files differ from branch tips; fix by pushing annotated release tags manually and re-running failed jobs. Avoid merging workflow changes before the version-PR release run finishes.",
+        "npm tarballs for x64 Linux platform packages can 404 for ~5 min after publish, failing smoke tests; a retry helper was added.",
+        "Project rules: merge main into branches and never force-push; no session links or Claude-Session trailers in commits; agents cannot use the gh org PR-bot token helper, so user must run gh pr create for agent branches."
+      ],
+      "code": [
+        {
+          "path": "crates/michi-core/src/response.rs",
+          "line": 538,
+          "end_line": 547,
+          "finding": "root_collision uniqueness check rejected valid status()/already_done() after kv_items(); fixed with a Label enum and a name-count map, and status/already_done now rename earlier auto-named KV sections."
+        },
+        {
+          "path": "crates/michi-core/src/response.rs",
+          "line": 166,
+          "end_line": 188,
+          "finding": "pick_kv_sugar_name scanned all sections per kv_items call (O(N^2)); replaced with tracked name counts and a remembered name holder."
+        },
+        {
+          "path": "crates/michi-core/src/napi/response.rs",
+          "line": 530,
+          "finding": "Rebase conflict in hint(): main made Hint's field private (into_inner()), so the branch's add_hint call `h.0` at line 178 had to become `h.into_inner()`."
+        }
+      ],
+      "workflow": [
+        "Mutant-check new tests by deliberately breaking the fix; this caught a surviving inline_schema mutant and a dead filter.",
+        "Check PR and CI state before merging main into stacked branches; merge order matters when PRs stack and edit the same docs.",
+        "Confirm background deletes and release runs actually finished before reporting; a watcher once tracked the wrong release run.",
+        "Subagent hand-backs carry no user authority; verify their claims with a spot-check and independent review for public API changes."
+      ]
+    },
+    "friction": [
+      "Antigravity conversation DBs couldn't be opened in the sandbox, so copies were needed, and job tmp wasn't writable.",
+      "`gh` failed TLS verification inside the sandbox and had to be run outside it.",
+      "Gemini had force-pushed #161 against the no-force-push rule.",
+      "Local toolchain mismatch (1.98.1 vs 1.101.0) caused false failures on check/test runs.",
+      "Track 6 and Track 7 agents could not open PRs because the gh wrapper waits on an off-limits token helper.",
+      "0.15.1 release partly failed with Callisto E180 after #201 merged, then the ubuntu smoke test failed on npm tarball lag.",
+      "I pushed 975c8f0b to #197 before its checks finished, which caused a typos failure and a flaky scaling test.",
+      "The #204 Text change broke CI's Feature isolation clippy (dead code), which local `just check` didn't catch.",
+      "I initially mixed up the #201 and #196 release runs and reported deletion as done before it finished."
+    ],
+    "open_items": [
+      "Open the Track 6 and Track 7 draft PRs manually (later tracks appear merged; verify).",
+      "Merge #203 then #204, then handle the Callisto 0.16.0 version PR (minor bump) on user OK.",
+      "Finish and push the feature-isolation addition to `just check` with its drift test, then check CI.",
+      "Read-only ADR 9 audit agent for legacy/internal public surface is still running.",
+      "Deferred design calls: KvValue to toon::Value unification, keeping reason in to_pipeline (marked unstable for now), merging test binaries one group per PR.",
+      "About 400 GB of other sessions' stale temp dirs in /private/tmp/claude-501 and a detached main-probe worktree with uncommitted changes remain; the main checkout sits on a deleted branch and needs `git switch main`.",
+      "Track 6 consumers (monokl, wisp, callisto) must migrate off as_error/asError, Sensitive<T>, and handle NotRun(DeadlinePassed)."
+    ]
+  }
+}

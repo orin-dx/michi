@@ -1,0 +1,7 @@
+{
+  "tool_use_id": "toolu_01HBT6GutPzksHjfDmPV4BGg",
+  "agent_id": "aadda16c11ad7d1c5",
+  "subagent_type": "Explore",
+  "task_description": "Audit public surface for 1.0 cleanup",
+  "started_at": "2027-01-01T20:38:24.508919-08:00"
+}

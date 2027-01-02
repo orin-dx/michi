@@ -1,0 +1,53 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBAB3VQKP3T6VB88629NSRJY",
+  "strategy": "manual-commit",
+  "branch": "chore/check-feature-isolation",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "AGENTS.md",
+    "crates/michi-core/tests/feature_isolation_in_step.rs",
+    "justfile"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 20,
+    "cache_creation_tokens": 13488,
+    "cache_read_tokens": 3117344,
+    "output_tokens": 6532,
+    "api_call_count": 10,
+    "subagent_tokens": {
+      "input_tokens": 66,
+      "cache_creation_tokens": 112878,
+      "cache_read_tokens": 2421908,
+      "output_tokens": 16620,
+      "api_call_count": 32
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 938,
+    "layers": {
+      "betterleaks": 101,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 869,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "a588a87e0c46d0cfd7d3489d674a88c4c60a2d3f"
+  ]
+}
