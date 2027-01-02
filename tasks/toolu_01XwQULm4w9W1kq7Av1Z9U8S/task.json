@@ -1,0 +1,14 @@
+{
+  "tool_use_id": "toolu_01XwQULm4w9W1kq7Av1Z9U8S",
+  "agent_id": "ae9a8328fdcb679a8",
+  "task_description": "Replace CompactString with Text in Value::Str",
+  "token_usage": {
+    "input_tokens": 122,
+    "cache_creation_tokens": 117961,
+    "cache_read_tokens": 6043923,
+    "output_tokens": 36113,
+    "api_call_count": 61
+  },
+  "started_at": "2027-01-01T20:07:21.265487-08:00",
+  "completed_at": "2027-01-01T20:22:22.974782-08:00"
+}
