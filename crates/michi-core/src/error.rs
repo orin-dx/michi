@@ -81,7 +81,10 @@ impl ErrorCode {
     /// Every code, in declaration order. `FromStr` searches this list, so a label is parsed by the same table that
     /// [`label`](Self::label) writes; a unit test names every variant without a wildcard, so a new one fails to
     /// compile there until it is listed here.
-    pub const ALL: [Self; 9] = [
+    ///
+    /// A slice, not an array: an array's length would change with each new variant, a breaking change this
+    /// `#[non_exhaustive]` enum is meant to avoid.
+    pub const ALL: &'static [Self] = &[
         Self::InvalidInput,
         Self::NotFound,
         Self::Unauthorized,
@@ -98,7 +101,7 @@ impl ErrorCode {
     /// (RFC 9110 §15.6), so retrying is safe only for an idempotent operation, and the caller says so with
     /// [`DomainError::retryable`].
     #[must_use]
-    pub fn is_retryable_by_default(&self) -> bool {
+    pub(crate) fn is_retryable_by_default(&self) -> bool {
         matches!(self, Self::RateLimited | Self::Unavailable)
     }
 
@@ -106,7 +109,7 @@ impl ErrorCode {
     /// answer came back. `ExternalFailure` is too broad to say (a failed local walk, a server error), so the caller
     /// adds a hint when it knows; `RateLimited` and `Unavailable` mean the request was not processed.
     #[must_use]
-    pub fn may_have_taken_effect(&self) -> bool {
+    pub(crate) fn may_have_taken_effect(&self) -> bool {
         matches!(self, Self::Timeout)
     }
 
@@ -116,7 +119,7 @@ impl ErrorCode {
     /// `ExternalFailure` return `Internal`; caller-fault codes return `User`. Used by [`DomainError::class`] when the
     /// error is not marked retryable.
     #[must_use]
-    pub fn default_class(&self) -> ErrorClass {
+    pub(crate) fn default_class(&self) -> ErrorClass {
         match self {
             Self::InvalidInput | Self::NotFound | Self::Unauthorized | Self::Forbidden | Self::Conflict => {
                 ErrorClass::User
@@ -136,7 +139,7 @@ impl std::fmt::Display for ErrorCode {
 
 /// A string that is not an [`ErrorCode`] label.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UnknownErrorCode(pub String);
+pub struct UnknownErrorCode(String);
 
 impl std::fmt::Display for UnknownErrorCode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -156,7 +159,7 @@ impl std::str::FromStr for ErrorCode {
 
     /// The code whose [`label`](ErrorCode::label) is `s`.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Self::ALL.into_iter().find(|code| code.label() == s).ok_or_else(|| UnknownErrorCode(s.to_string()))
+        Self::ALL.iter().copied().find(|code| code.label() == s).ok_or_else(|| UnknownErrorCode(s.to_string()))
     }
 }
 
@@ -877,7 +880,7 @@ mod tests {
     // Codes and classes are map keys (counting failures by code, routing by class).
     #[test]
     fn error_code_and_class_are_hashable_and_errors_compare() {
-        let by_code: std::collections::HashSet<ErrorCode> = ErrorCode::ALL.into_iter().collect();
+        let by_code: std::collections::HashSet<ErrorCode> = ErrorCode::ALL.iter().copied().collect();
         assert_eq!(by_code.len(), ErrorCode::ALL.len());
         let classes: std::collections::HashSet<ErrorClass> =
             ErrorCode::ALL.iter().map(ErrorCode::default_class).collect();
@@ -890,7 +893,7 @@ mod tests {
     // `is_retryable` and `class` cannot disagree: Transient exactly when retryable, for every code either way.
     #[test]
     fn is_retryable_is_exactly_the_transient_class() {
-        for code in ErrorCode::ALL {
+        for code in ErrorCode::ALL.iter().copied() {
             for e in [DomainError::new(code, "m"), DomainError::new(code, "m").retryable(true)] {
                 assert_eq!(e.is_retryable(), e.class() == ErrorClass::Transient, "{code:?}");
             }
@@ -944,7 +947,7 @@ mod tests {
     #[test]
     fn error_code_all_lists_every_variant_once_and_from_str_inverts_label() {
         use ErrorCode::*;
-        for (i, code) in ErrorCode::ALL.into_iter().enumerate() {
+        for (i, code) in ErrorCode::ALL.iter().copied().enumerate() {
             let index = match code {
                 InvalidInput => 0,
                 NotFound => 1,

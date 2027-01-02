@@ -132,7 +132,7 @@ impl ExecStep {
 
     /// The breaker key this step uses: the explicit one, or the step id.
     #[must_use]
-    pub fn effective_breaker_key(&self) -> &str {
+    pub(crate) fn effective_breaker_key(&self) -> &str {
         self.breaker_key.as_deref().unwrap_or(self.id.as_str())
     }
 

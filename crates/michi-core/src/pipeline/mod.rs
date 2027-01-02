@@ -18,8 +18,9 @@ pub enum StepStatus {
     /// Its effect was already in place, so it was not run: it succeeded earlier in the same run (carried over by
     /// resume), the caller verified it as applied, or its precheck found the effect already applied.
     CompletedEarlier,
-    /// Failed definitively, or with an error that is safe to replay. Also covers a step that was never started
-    /// because its deadline group's window had closed (michi-pipeline's `DeadlinePassed`).
+    /// Failed definitively, or with an error that is safe to replay. A poll step that ran out of time is `Failed`
+    /// (michi-pipeline's `DeadlinePassed`); a deadline step that was never invoked is
+    /// [`NotRun`](Self::NotRun)`(DeadlinePassed)`.
     Failed,
     /// Ran, but whether it took effect is unknown. Verify before running it again.
     OutcomeUnknown(UnknownCause),
@@ -132,7 +133,10 @@ impl StepStatus {
     /// Every status with every reason, in declaration order. [`StepStatus::from_labels`] searches this list, so a
     /// label is parsed by the same table that [`label`](Self::label) and [`reason`](Self::reason) write; a unit test
     /// names every variant without a wildcard, so a new one fails to compile there until it is listed here.
-    pub const ALL: [Self; 17] = [
+    ///
+    /// A slice, not an array: an array's length would change with each new variant, a breaking change this
+    /// `#[non_exhaustive]` enum is meant to avoid.
+    pub const ALL: &'static [Self] = &[
         Self::Pending,
         Self::Running,
         Self::Completed,
@@ -160,7 +164,7 @@ impl StepStatus {
     /// reason on a status that takes none.
     pub fn from_labels(status: &str, reason: Option<&str>) -> Result<Self, StepLabelError> {
         let mut known = false;
-        for candidate in Self::ALL {
+        for candidate in Self::ALL.iter().copied() {
             if candidate.label() != status {
                 continue;
             }
@@ -185,7 +189,7 @@ impl StepStatus {
 
     /// The reason labels `status` takes, in declaration order; none for a status without a reason.
     fn reasons_of(status: &str) -> impl Iterator<Item = &'static str> + '_ {
-        Self::ALL.into_iter().filter(move |s| s.label() == status).filter_map(|s| s.reason())
+        Self::ALL.iter().copied().filter(move |s| s.label() == status).filter_map(|s| s.reason())
     }
 }
 
@@ -379,14 +383,14 @@ mod tests {
 
     #[test]
     fn step_status_all_lists_every_variant_once_in_order() {
-        for (i, s) in StepStatus::ALL.into_iter().enumerate() {
+        for (i, s) in StepStatus::ALL.iter().copied().enumerate() {
             assert_eq!(all_index(s), i, "{s:?} is out of place in StepStatus::ALL");
         }
     }
 
     #[test]
     fn from_labels_inverts_label_and_reason_for_every_status() {
-        for status in StepStatus::ALL {
+        for status in StepStatus::ALL.iter().copied() {
             assert_eq!(StepStatus::from_labels(status.label(), status.reason()), Ok(status));
         }
     }
