@@ -1,0 +1,15 @@
+{
+  "tool_use_id": "toolu_01HBT6GutPzksHjfDmPV4BGg",
+  "agent_id": "aadda16c11ad7d1c5",
+  "subagent_type": "Explore",
+  "task_description": "Audit public surface for 1.0 cleanup",
+  "token_usage": {
+    "input_tokens": 132,
+    "cache_creation_tokens": 243546,
+    "cache_read_tokens": 9887594,
+    "output_tokens": 42253,
+    "api_call_count": 66
+  },
+  "started_at": "2027-01-01T20:38:24.508919-08:00",
+  "completed_at": "2027-01-01T20:50:10.743512-08:00"
+}
