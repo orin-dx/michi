@@ -47,7 +47,7 @@ test-node: build-node
     cd packages/michi-node && pnpm test
 
 # ── Lint & Format ───────────────────────────────────────────────────────────
-check: fmt-check clippy doc-check fuzz-check zizmor actionlint deny typos fmt-md-check
+check: fmt-check clippy feature-isolation doc-check fuzz-check zizmor actionlint deny typos fmt-md-check
 
 # Static security audit of the workflows (needs zizmor 1.29.0, the version CI runs).
 zizmor:
@@ -96,6 +96,11 @@ lint-affected:
 
 clippy:
     cargo clippy --workspace --all-features --all-targets -- -D warnings
+
+# CI's Feature isolation job: michi-core with one optional feature at a time, so code only some features use is
+# caught as dead code here and not first in CI. Keep the list equal to that job in .github/workflows/ci.yml.
+feature-isolation:
+    for f in miette serde schemars; do cargo clippy -p michi-core --all-targets --no-default-features --features "$f" -- -D warnings || exit 1; done
 
 fmt:
     moon run :format
