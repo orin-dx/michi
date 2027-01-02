@@ -108,8 +108,8 @@ Each row's first column names items in code, and `crates/michi-core/tests/stabil
 | `michi_core::recovery` | No consumer writes recovery hints yet, and the getter slice shape of `RecoveryHint`'s parameters (`tool()`, `params()`, `get_reason()`) may still change. |
 | `michi_core::resilience` | No consumer retries or derives idempotency keys through michi yet. |
 | `michi_core::pipeline`, `AgentResponse::pipeline` | No consumer renders a pipeline table yet (and `michi-pipeline` has none either). |
-| `michi_core::status` | No consumer renders `StatusResponse`, `StatusItem` or `Health` yet. |
-| `michi_core::partial_success`, `AgentResponse::already_done` | `PartialSuccess`, `CompletedOp`, `FailedOp`, `SkippedOp` and the already-done report (Node `AgentResponse.alreadyDone`) have no caller yet; the op types were widened with the op index per [spec 07](07-wisp-and-monokl-envelope.md) §4 without one. |
+| `michi_core::status`, `AgentResponse::status` | No consumer renders `StatusResponse`, `StatusItem` or `Health` yet. |
+| `michi_core::partial_success`, `AgentResponse::partial_success`, `AgentResponse::already_done` | `PartialSuccess`, `CompletedOp`, `FailedOp`, `SkippedOp` and the already-done report (Node `AgentResponse.alreadyDone`) have no caller yet; the op types were widened with the op index per [spec 07](07-wisp-and-monokl-envelope.md) §4 without one. |
 | `BudgetSummary`, `ProvenanceBlock` | Part of the multi-section envelope, which shipped before a second independent consumer used it ([ADR 10](../adr/0010-response-envelope-accepted.md)). `Section::toon`, `Section::kv` and `Section::total_count` are used, so `Section` is stable. |
 | `SectionBody`, `Section::text`, `Section::text_with_count` | No consumer writes a text section or matches on a section's body yet. |
 | `truncate_by_size` | Consumers cap lists by count (`truncate_by_count`), not by size. |

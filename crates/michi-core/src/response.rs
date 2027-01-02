@@ -385,6 +385,9 @@ impl AgentResponse {
     /// );
     /// # Ok::<(), michi_core::DuplicateOpIndex>(())
     /// ```
+    ///
+    /// **Unstable:** no consumer reports partial success yet. Stable with the
+    /// [`partial_success`](crate::partial_success) module.
     #[must_use]
     pub fn partial_success(mut self, name: impl Into<String>, outcome: PartialSuccess) -> Self {
         self.recovery.extend(outcome.recovery_hints());
@@ -394,6 +397,8 @@ impl AgentResponse {
 
     /// Append a status report as two sections: `tool` and `description` as a KV section named `status`, then the
     /// `items[N]{key,value,health,reason}:` list. Add hints for the agent with [`hint`](Self::hint).
+    ///
+    /// **Unstable:** no consumer renders a status report yet. Stable with the [`status`](crate::status) module.
     #[must_use]
     pub fn status(mut self, status: StatusResponse) -> Self {
         let [head, items] = status.sections();
