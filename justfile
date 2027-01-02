@@ -125,6 +125,9 @@ doc: doc-check
 
 doc-check:
     RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
+    # No public signature may name compact_str: michi's semver must not follow a 0.x crate's.
+    python3 scripts/test_check_public_types.py
+    python3 scripts/check-public-types.py target/doc michi_core michi_pipeline michi_graph
     # Default features alone: intra-doc links to feature-gated items only break here.
     RUSTDOCFLAGS="-D warnings" cargo doc -p michi-core --no-deps
 

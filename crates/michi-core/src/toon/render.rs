@@ -1,6 +1,5 @@
-use compact_str::CompactString;
-
 use super::escape::{push_escaped_key, push_escaped_value, push_f64};
+use super::Text;
 
 /// One value michi renders: a TOON list cell, a KV value, a status value or a recovery parameter.
 ///
@@ -15,10 +14,9 @@ use super::escape::{push_escaped_key, push_escaped_value, push_f64};
 #[cfg_attr(feature = "schemars", derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub enum Value {
-    /// UTF-8 string (stack-inlined for strings <= 24 bytes via `CompactString`), quoted only when §7.2 requires it.
+    /// UTF-8 string, quoted only when §7.2 requires it.
     /// The only variant subject to `max_cell_len` truncation in a list.
-    #[cfg_attr(feature = "schemars", schemars(with = "String"))]
-    Str(CompactString),
+    Str(Text),
     /// Signed integer.
     Int(#[cfg_attr(feature = "schemars", schemars(schema_with = "crate::int_schema::i64"))] i64),
     /// Unsigned integer, used by `From<u64>`/`From<usize>` (and `toon::list()`) for values above `i64::MAX`, so they
@@ -157,31 +155,31 @@ impl From<std::time::Duration> for Value {
 
 impl From<&str> for Value {
     fn from(s: &str) -> Self {
-        Self::Str(CompactString::new(s))
+        Self::Str(Text::from(s))
     }
 }
 
 impl From<&String> for Value {
     fn from(s: &String) -> Self {
-        Self::Str(CompactString::new(s))
+        Self::Str(Text::from(s))
     }
 }
 
 impl From<String> for Value {
     fn from(s: String) -> Self {
-        Self::Str(CompactString::new(s))
+        Self::Str(Text::from(s))
     }
 }
 
-impl From<CompactString> for Value {
-    fn from(s: CompactString) -> Self {
+impl From<Text> for Value {
+    fn from(s: Text) -> Self {
         Self::Str(s)
     }
 }
 
 impl From<std::borrow::Cow<'_, str>> for Value {
     fn from(s: std::borrow::Cow<'_, str>) -> Self {
-        Self::Str(CompactString::new(s))
+        Self::Str(Text::from(s))
     }
 }
 
@@ -218,7 +216,7 @@ impl From<usize> for Value {
             (Ok(i), _) => Self::Int(i),
             (Err(_), Ok(u)) => Self::UInt(u),
             // Not reachable on any platform Rust supports (usize is at most 64 bits); keeps the exact digits.
-            (Err(_), Err(_)) => Self::Str(compact_str::format_compact!("{n}")),
+            (Err(_), Err(_)) => Self::Str(Text::from_compact(compact_str::format_compact!("{n}"))),
         }
     }
 }
@@ -252,7 +250,7 @@ impl From<bool> for Value {
 impl From<Option<String>> for Value {
     fn from(s: Option<String>) -> Self {
         match s {
-            Some(s) => Self::Str(CompactString::new(s)),
+            Some(s) => Self::Str(Text::from(s)),
             None => Self::Null,
         }
     }
@@ -548,8 +546,8 @@ mod tests {
         assert_eq!(super::round_to_places(f64::INFINITY, 2), f64::INFINITY);
     }
 
+    use super::Text;
     use super::Value;
-    use compact_str::CompactString;
 
     fn render(type_name: &str, fields: &[String], rows: &[Vec<Value>], max_cell_len: usize) -> String {
         let opts = crate::toon::ToonOptions {
@@ -576,7 +574,7 @@ mod tests {
     #[test]
     fn from_str_slice() {
         let v: Value = "hello".into();
-        assert_eq!(v, Value::Str(CompactString::new("hello")));
+        assert_eq!(v, Value::Str(Text::from("hello")));
     }
 
     #[test]
