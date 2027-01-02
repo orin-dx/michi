@@ -539,6 +539,40 @@ impl JwtSegments {
     }
 }
 
+/// Length of the JWT at offset `at` of `text`, `len` long, extended over every JWT glued inside it.
+///
+/// A segment runs over `_`, `-` and letters, so in `<jwt>_<jwt>` the first token's last segment swallows the second
+/// token's header and the match stops at its `.`, and the second token's payload and signature would be kept. The same
+/// happens inside any segment after the first (`<jwt>_<encrypted jwt>` reads as one five-segment token whose third
+/// segment holds the second header). So an `eyJ` inside a later segment, but not at its start (`<jwt>.<jwt>` and
+/// `<jwt>.txt` keep their `.`), extends the match over the JWT it starts. Every `eyJ` in one segment ends where that
+/// segment ends and shares the segments after it, so the first one (the longest header) decides for its segment: one
+/// check per segment, and the search only moves forward.
+fn jwt_chain_len(text: &str, at: usize, len: usize) -> usize {
+    let bytes = text.as_bytes();
+    let mut end = at + len;
+    // Search from the second segment of the latest JWT in the chain.
+    let mut from = text[at..end].find('.').map_or(end, |dot| at + dot + 1);
+    while let Some(inner) = text[from..end].find("eyJ").map(|k| from + k) {
+        let next_segment = || text[inner..].find('.').map_or(text.len(), |dot| inner + dot + 1);
+        if bytes[inner - 1] == b'.' {
+            from = inner + 1;
+            continue;
+        }
+        match JwtSegments::new().jwt_len(text, inner) {
+            Some(n) if inner + n > end => {
+                end = inner + n;
+                from = next_segment();
+            }
+            _ => from = next_segment(),
+        }
+        if from >= end {
+            break;
+        }
+    }
+    end - at
+}
+
 /// Length of a PEM private key block at the start of `rest`: from `-----BEGIN <label>PRIVATE KEY-----` through the
 /// closing `-----END ...-----`, or to the end of the text when the block is not closed, so a message cut short still
 /// hides the key. Certificates and public keys are not secret and are kept.
@@ -603,7 +637,7 @@ fn redact_token_shapes(text: &str) -> Cow<'_, str> {
                     })
                     .or_else(|| {
                         aws_key_id_len(rest)
-                            .or_else(|| jwt.jwt_len(text, i))
+                            .or_else(|| jwt.jwt_len(text, i).map(|len| jwt_chain_len(text, i, len)))
                             .map(|len| (i, cut_before_next_shape(text, i, i + len)))
                     })
             })
