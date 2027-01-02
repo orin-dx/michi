@@ -521,6 +521,10 @@ impl RunRecord {
 
     /// The michi-core [`Pipeline`] view: each step's id, name and status. The run id is not part of it; read it with
     /// [`RunRecord::run_id`].
+    ///
+    /// **Unstable:** a step's free-text reason ([`StepRecord::reason`]) is not carried over. The table's `reason` column
+    /// holds a status label (`timeout`, `circuit_open`), so the record's text does not fit it, and a new column would
+    /// change every pipeline table. The shape is decided once a consumer needs the reason.
     #[must_use]
     pub fn to_pipeline(&self) -> Pipeline {
         Pipeline::new(

@@ -83,6 +83,15 @@ Any TypeScript MCP server
   Assembles MCP content[] from the returned string
 ```
 
+## Stability
+
+michi is 0.x: any release may break the API, and the changelog says how to move. At 1.0 ([ADR 9](../adr/0009-v1-positioning-and-criteria.md)) the promise covers what consumers use. Items that are intended design but that no consumer has run yet carry a rustdoc line starting `**Unstable:**`, and are listed here; they may still change after 1.0.
+
+| Item | Why it is unstable |
+| --- | --- |
+| `michi-pipeline` (the whole crate) | No consumer has run a pipeline yet, so the cost of its shape (untyped step outputs, owned steps) is unknown. |
+| `michi_pipeline::RunRecord::to_pipeline` | Drops each step's free-text reason: the table's `reason` column holds a status label (`timeout`, `circuit_open`), and a new column would change every pipeline table. Decided once a consumer needs the reason. |
+
 ## Cargo.toml
 
 `michi` is a Cargo **workspace** with a virtual root manifest — there is no root package and no `michi` facade crate (the `michi` name on crates.io belongs to an unrelated project). It publishes three crates, `michi-core`, `michi-pipeline` and `michi-graph`, plus the npm package built from `packages/michi-node` (see [ARCHITECTURE.md](../../ARCHITECTURE.md) for the full component table, and [06-decisions.md](06-decisions.md) for why they share one version). The root `Cargo.toml`:
