@@ -421,7 +421,7 @@ impl DomainError {
     }
 
     /// Classify this error for routing: [`ErrorClass::Transient`] when it is retryable, otherwise the code's
-    /// [`default_class`](ErrorCode::default_class).
+    /// default: `User` for caller-fault codes, `Ambiguous` for `Timeout`, `Internal` for the rest.
     #[must_use]
     pub fn class(&self) -> ErrorClass {
         if self.retryable {
