@@ -28,7 +28,8 @@ pub struct JsToonValue {
     /// Decimal places when `type` is `"float"`, in a list cell, a KV value or a status value alike. Rejected if
     /// outside [0, 20]. Omitted, the value keeps every digit it needs, so `1e-7` renders `1e-7` and `5e-324` renders
     /// `5e-324`. Given, it rounds as asked and never pads: `3.14159` with `decimalsVal: 2` renders `3.14`, `1e-7` with
-    /// `decimalsVal: 2` renders `0`.
+    /// `decimalsVal: 2` renders `0`. An exact tie rounds to the even digit, unlike `Number.prototype.toFixed`: `0.125`
+    /// with `decimalsVal: 2` renders `0.12` and `2.5` with `decimalsVal: 0` renders `2`.
     #[napi(js_name = "decimalsVal", ts_type = "number")]
     pub decimals_val: Option<JsDecimals>,
 }

@@ -73,14 +73,26 @@ fn values_the_model_cannot_represent_are_rejected_not_rewritten() {
 #[test]
 fn numbers_outside_i64_and_tiny_floats_keep_their_value() {
     for (json, expected) in [
-        (r#"{"tool":"t","params":{"x":9223372036854775808}}"#, 9_223_372_036_854_775_808.0_f64),
-        (r#"{"tool":"t","params":{"x":-9223372036854775809}}"#, -9_223_372_036_854_775_808.0),
+        (r#"{"tool":"t","params":{"x":-9223372036854775809}}"#, -9_223_372_036_854_775_808.0_f64),
         (r#"{"tool":"t","params":{"x":1e-300}}"#, 1e-300),
         (r#"{"tool":"t","params":{"x":5e-324}}"#, 5e-324),
     ] {
         let hint: RecoveryHint = serde_json::from_str(json).unwrap_or_else(|e| panic!("{json}: {e}"));
         let Value::Float(f) = hint.params()[0].1 else { panic!("{json} read as {:?}", hint.params()[0].1) };
         assert_eq!(f.to_bits(), expected.to_bits(), "{json}");
+    }
+}
+
+#[test]
+fn integers_past_i64_read_back_as_exact_unsigned_values() {
+    // A hint that holds a `UInt` writes its digits; reading them back must give the same value, not an error or a
+    // rounded float.
+    for u in [9_223_372_036_854_775_808_u64, 9_223_372_036_854_775_809, u64::MAX] {
+        let hint = RecoveryHint::new("t").param("id", Value::UInt(u));
+        let json = serde_json::to_string(&hint).expect("serializes");
+        let back: RecoveryHint = serde_json::from_str(&json).unwrap_or_else(|e| panic!("{json}: {e}"));
+        assert_eq!(back.params()[0].1, Value::UInt(u), "{json}");
+        assert_eq!(serde_json::to_string(&back).expect("serializes"), json, "a second round trip changes nothing");
     }
 }
 

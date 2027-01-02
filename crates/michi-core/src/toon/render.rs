@@ -39,6 +39,10 @@ pub enum Value {
     /// the places bound the precision but never pad (`Value::fixed(1.5, 3)` renders `1.5`), and a value too small
     /// for them rounds to `0` (`Value::fixed(1e-300, 2)`). Build it with [`Value::fixed`]. NaN and ±Infinity render as
     /// `null`, and `value` has the same serde wire form as [`Value::Float`].
+    ///
+    /// Rounding is of the exact binary value, and an exact tie goes to the even digit: `Value::fixed(0.125, 2)` renders
+    /// `0.12` and `Value::fixed(2.5, 0)` renders `2`, unlike JavaScript's `toFixed`. `0.135` is not a tie in binary (it is
+    /// slightly above), so it renders `0.14`.
     Fixed {
         /// The number before rounding.
         #[cfg_attr(feature = "serde", serde(with = "crate::float_wire"))]
@@ -50,7 +54,9 @@ pub enum Value {
     },
     /// Elapsed time, rendered as the string of fractional seconds with one decimal, e.g. `1.5s`, in TOON (never
     /// quoted, never truncated) and as the JSON string `"1.5s"` in the JSON companions.
-    Duration(std::time::Duration),
+    Duration(
+        #[cfg_attr(feature = "schemars", schemars(schema_with = "crate::int_schema::duration"))] std::time::Duration,
+    ),
     /// Boolean renders as `true` or `false`.
     Bool(bool),
     /// Null renders as the `null` literal.
@@ -480,6 +486,20 @@ pub use proof::ToonDocument;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn fixed_rounds_exact_binary_ties_to_even() {
+        let one = |v: f64, places: u8| {
+            let mut out = String::new();
+            super::push_value(&mut out, &super::Value::fixed(v, places));
+            out
+        };
+        assert_eq!(one(0.125, 2), "0.12", "0.125 is an exact tie in binary");
+        assert_eq!(one(0.375, 2), "0.38", "and so is 0.375, which rounds up to the even digit");
+        assert_eq!(one(2.5, 0), "2");
+        assert_eq!(one(3.5, 0), "4");
+        assert_eq!(one(0.135, 2), "0.14", "0.135 is slightly above the tie in binary");
+    }
+
     #[test]
     fn round_to_places_matches_heap_formatting_on_both_sides_of_the_stack_buffer() {
         let reference = |f: f64, places: u8| -> f64 {
