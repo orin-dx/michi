@@ -39,6 +39,7 @@ impl Text {
     }
 
     /// Whether the string lives on the heap rather than inline: what it costs beyond its own size.
+    #[cfg(any(feature = "napi", test))]
     pub(crate) fn is_heap_allocated(&self) -> bool {
         self.0.is_heap_allocated()
     }
