@@ -108,18 +108,7 @@ Format changes are major versions. Treat the rendered string as a contract — t
 
 Until 1.0, any public item or rendered string can change in a minor release, and the changeset says how to migrate. The "format changes are major" rule above applies from 1.0. This section says where change is most likely and what we intend to hold still, so nobody builds on sand by accident. See [ADR 9](../adr/0009-v1-positioning-and-criteria.md).
 
-**Intended design that may still change.** These are part of what michi is for, but nothing has used them yet, so their shape is not settled:
-
-| Item | Why it may change |
-| --- | --- |
-| `status` (`StatusResponse`, `StatusItem`, `Health`) | No consumer has used it |
-| `PartialSuccess`, `FailedOp`, `CompletedOp`, `SkippedOp` | Widened with the op index per [Spec 07](07-wisp-and-monokl-envelope.md) §4; still no consumer |
-| `AgentResponse::already_done` (Node `AgentResponse.alreadyDone`) | The report half of the idempotency design; no caller yet |
-| `Dag::ready_by_edge` and edge kinds | New in 0.7; the argument order has changed once already |
-| The `schemars` feature | JSON Schemas for MCP `outputSchema`; no consumer yet |
-| `michi-pipeline`: `ExecutionError` variants, `StepObserver`, `DurableObserver`, `ExecOptions` defaults | Nothing runs pipelines yet |
-| `michi-pipeline` `serde` shape of `RunRecord` | Callers persist it, so any change is called out in the changeset and old records are reported, never misread |
-| `RecoveryHint` parameter storage | Fields are now private (`tool()`, `params()`, `get_reason()`) so keys stay unique by construction; the getter slice shape may still evolve before 1.0 |
+**Intended design that may still change** is marked `**Unstable:**` in its rustdoc and listed in one place, the [Stability list in spec 01](01-overview-and-setup.md#stability): parts of what michi is for that no consumer has used yet, so their shape is not settled.
 
 **What we try to hold still** (an intention, not a promise until 1.0): the TOON structure of each block (entry names, key order, quoting per TOON 4.4), the `ErrorCode` labels, and the reserved list type names (`totalCount`, `help`, `recovery`, `truncated`).
 

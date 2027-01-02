@@ -2,6 +2,8 @@
 
 TypeScript/JavaScript bindings for [`michi`](https://github.com/orin-dx/michi) — AXI response primitives for agent-ergonomic tools. Native binary via NAPI-RS: no WASM, no JS reimplementation of the rendering logic.
 
+**Unstable:** no tool uses the npm package yet, so its API may change even after michi 1.0. It becomes stable once a Node tool ships on it.
+
 ## Install
 
 ```bash

@@ -10,10 +10,8 @@
 /// line is the one a freshness check compares, and only [`fingerprint`](Self::fingerprint) writes it. A response with
 /// a repeated or reserved label renders the `toon_validation_failed` error naming it, never invalid TOON.
 ///
-/// # Stability
-///
-/// Part of the multi-section envelope, which is unstable until a second independent consumer has used it (ADR 10).
-/// Its shape may change before 1.0.
+/// **Unstable:** part of the multi-section envelope, which shipped before a second independent consumer used it
+/// (ADR 10). Stable once a second consumer renders it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]

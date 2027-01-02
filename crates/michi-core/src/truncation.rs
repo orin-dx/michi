@@ -124,6 +124,9 @@ pub fn truncate_by_count<T>(mut items: Vec<T>, max: usize) -> TruncationOutcome<
 /// Keep items in order while their summed `size_of` stays within `budget`, stopping at the first item that does not
 /// fit.
 ///
+/// **Unstable:** no consumer caps a list by size yet; they cap by count. Stable once a tool caps by bytes or tokens
+/// through it.
+///
 /// `size_of` is the caller's measure (bytes, LLM tokens, rendered lines), so michi never guesses what a budget
 /// counts. The walk stops at the first item that would overflow the budget, even if a later, smaller item would fit:
 /// `kept` is always a prefix of `items`, so the order says exactly what was dropped. A tool that prefers to skip and

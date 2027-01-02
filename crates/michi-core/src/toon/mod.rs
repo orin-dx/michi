@@ -285,6 +285,8 @@ fn json_value_to_toon_value(v: Option<&serde_json::Value>) -> Value {
 
 /// Build and render a TOON document from a slice of `Serialize`-able items.
 ///
+/// **Unstable:** no consumer renders `Serialize` types through it yet. Stable once a tool builds its lists with it.
+///
 /// Returns the rendered TOON string on success. Returns `Err` if any item
 /// does not serialize to a JSON object (e.g. a bare integer or string slice)
 /// — use only with homogeneous struct slices.

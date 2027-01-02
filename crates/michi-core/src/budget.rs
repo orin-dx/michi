@@ -17,10 +17,8 @@ use crate::toon::table::{self, Cell};
 ///
 /// `#[non_exhaustive]`: start from [`BudgetSummary::new`] or `Default` and use the builder methods.
 ///
-/// # Stability
-///
-/// Part of the multi-section envelope, which is unstable until a second independent consumer has used it (ADR 10).
-/// Its shape may change before 1.0.
+/// **Unstable:** part of the multi-section envelope, which shipped before a second independent consumer used it
+/// (ADR 10). Stable once a second consumer renders it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]

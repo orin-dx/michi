@@ -55,13 +55,15 @@
 //! | Feature | Adds |
 //! | --- | --- |
 //! | `serde` | `Serialize`/`Deserialize` on the data types, and `toon::list()` |
-//! | `schemars` | `JsonSchema` on the DTO types, for MCP `outputSchema` (implies `serde`) |
-//! | `miette` | `miette::Diagnostic` for [`DomainError`] |
+//! | `schemars` | `JsonSchema` on the DTO types, for MCP `outputSchema` (implies `serde`). **Unstable:** no consumer uses the schemas yet |
+//! | `miette` | `miette::Diagnostic` for [`DomainError`]. **Unstable:** no consumer reports through miette yet |
 //! | `napi` | Internal: builds the Node.js export surface for the unpublished `@orin-dx/michi` shim crate (needs a Node toolchain). It adds no public Rust API and is not for direct use. |
 //!
 //! No features are on by default.
 
 /// Audience routing (`assistant` vs `user`).
+///
+/// **Unstable:** no consumer routes output by audience yet. Stable once a tool sends user-facing content through it.
 pub mod audience;
 /// Response-level budget summary.
 pub mod budget;
@@ -80,27 +82,42 @@ mod json;
 /// Key-value single-item rendering (`key: value`).
 pub mod kv;
 /// MCP `CallToolResult` mapping.
+///
+/// **Unstable:** no consumer builds an MCP `CallToolResult` with michi yet. Stable once an MCP server ships on it.
 pub mod mcp;
 /// NAPI export surface for the `@orin-dx/michi` npm package.
 #[cfg(feature = "napi")]
 mod napi;
 /// Partial-success state for multi-step operations.
+///
+/// **Unstable:** no consumer reports partial success yet; the op types gained the op index without a caller. Stable
+/// once a batch command reports through it.
 pub mod partial_success;
 /// Pipeline step definitions and run state.
+///
+/// **Unstable:** no consumer renders a pipeline table yet. Stable once a tool renders its pipeline through it.
 pub mod pipeline;
 /// Response-level provenance block.
 pub mod provenance;
 /// Structured recovery hints (`recovery[]`).
+///
+/// **Unstable:** no consumer writes recovery hints yet, and the shape of the parameter accessors may still change.
+/// Stable once a tool ships `recovery` blocks.
 pub mod recovery;
 /// Best-effort redaction of known secrets and URL userinfo.
 pub mod redact;
 /// Retry delay calculation, `Retry-After` parsing, retry budgets and idempotency keys.
+///
+/// **Unstable:** no consumer retries or derives idempotency keys through michi yet. Stable once a tool's retries run on
+/// it.
 pub mod resilience;
 /// `AgentResponse` builder.
 pub mod response;
 /// Repeatable response sections.
 pub mod section;
 /// Health and status response rendering.
+///
+/// **Unstable:** no consumer renders a status response yet. Stable once a health or status command ships on it.
 pub mod status;
 /// TOON list rendering, the token-optimized list format.
 pub mod toon;

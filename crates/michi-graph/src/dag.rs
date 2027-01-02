@@ -27,6 +27,8 @@ pub struct Dag<K, E = ()> {
 
 /// The layers of a [`Dag`]: layer 0 holds nodes without prerequisites, and a node's layer is one more than its deepest
 /// prerequisite's. Nodes in one layer do not depend on each other.
+///
+/// **Unstable:** no consumer walks a dag by layers yet. Stable once a scheduler or renderer uses them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Layers {
     nodes: Vec<NodeIx>,
@@ -158,6 +160,8 @@ impl<K: Ord + Clone, E> Dag<K, E> {
     }
 
     /// The dag's layers. See [`Layers`].
+    ///
+    /// **Unstable:** no consumer walks a dag by layers yet. Stable once a scheduler or renderer uses them.
     #[must_use]
     pub fn layers(&self) -> Layers {
         let n = self.len();
@@ -218,6 +222,8 @@ impl<K: Ord + Clone, E> Dag<K, E> {
     /// Every kept edge from `ix` to a prerequisite, with its kind, in the dag's [`Order`] (then by kind). A pair joined
     /// by several kinds appears once per kind; [`Dag::prerequisites`] lists each prerequisite once. Empty for an index
     /// the dag does not have.
+    ///
+    /// **Unstable:** no consumer reads edge kinds yet. Stable once a consumer schedules by edge kind.
     #[must_use]
     pub fn prerequisite_edges(&self, ix: NodeIx) -> &[(NodeIx, E)] {
         self.edges.of(ix.u())
@@ -227,6 +233,9 @@ impl<K: Ord + Clone, E> Dag<K, E> {
     /// edge is judged with its kind: a node is ready when `eligible(key)` holds and `satisfied(prerequisite, kind)`
     /// holds for every kept edge. Use it when some kinds are met earlier than others, such as a publish that only
     /// needs its prerequisite's publish issued while a tag needs it confirmed. One pass over the graph.
+    ///
+    /// **Unstable:** no consumer schedules by edge kind yet, and the argument order has changed once. Stable once a
+    /// consumer does.
     ///
     /// The closures differ in shape (`satisfied` takes the kind too), so the 0.7.0 order, `eligible` first, no longer
     /// compiles:
@@ -314,6 +323,8 @@ impl<K: Ord + Clone, E> Dag<K, E> {
     /// Each node's key with its kept prerequisite edges (`(prerequisite, kind)`), nodes sorted by key and edges sorted
     /// by prerequisite key then kind, isolated nodes included: a canonical form of a kinded dag for callers that hash
     /// it with their own hasher.
+    ///
+    /// **Unstable:** no consumer hashes a kinded dag yet. Stable once a consumer does.
     pub fn canonical_edges(&self) -> impl Iterator<Item = (&K, Vec<(&K, &E)>)> + '_
     where
         E: Ord,

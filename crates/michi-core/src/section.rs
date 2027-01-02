@@ -15,12 +15,6 @@ use crate::toon::Value;
 /// body's rows or items, [`total`](Self::total) is the one number the caller sets, and
 /// [`truncated`](Self::truncated) is derived from those two. No section can print `totalCount: 5` while its JSON says
 /// it was not cut.
-///
-/// # Stability
-///
-/// The multi-section envelope (this type, [`crate::BudgetSummary`], [`crate::ProvenanceBlock`]) is unstable. It
-/// shipped ahead of a second independent consumer (ADR 10), so its shape may change before 1.0, and 1.0 promises only
-/// what consumers have used by then.
 #[derive(Debug, Clone)]
 pub struct Section {
     name: String,
@@ -43,6 +37,9 @@ enum Label {
 }
 
 /// What a [`Section`] holds.
+///
+/// **Unstable:** no consumer matches on a section's body yet, and the `Text` body has no caller. Stable once a consumer
+/// reads bodies back.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub enum SectionBody {
@@ -81,6 +78,8 @@ impl Section {
 
     /// A text section: a single string value, rendered as `name: <escaped body>`. Its count is 1 for non-empty text
     /// and 0 for empty; use [`text_with_count`](Self::text_with_count) when the prose stands for more items.
+    ///
+    /// **Unstable:** no consumer writes a text section yet. Stable once a tool renders prose through it.
     #[must_use]
     pub fn text(name: impl Into<String>, body: impl Into<String>) -> Self {
         let text = body.into();
@@ -89,6 +88,8 @@ impl Section {
     }
 
     /// A text section that stands for `count` items, such as a summary of `count` matches.
+    ///
+    /// **Unstable:** no consumer writes a text section yet. Stable once a tool renders prose through it.
     #[must_use]
     pub fn text_with_count(name: impl Into<String>, body: impl Into<String>, count: usize) -> Self {
         Self::with(name, SectionBody::Text { text: body.into(), count })
