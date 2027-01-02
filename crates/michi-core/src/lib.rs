@@ -57,7 +57,7 @@
 //! | `serde` | `Serialize`/`Deserialize` on the data types, and `toon::list()` |
 //! | `schemars` | `JsonSchema` on the DTO types, for MCP `outputSchema` (implies `serde`). **Unstable:** no consumer uses the schemas yet |
 //! | `miette` | `miette::Diagnostic` for [`DomainError`]. **Unstable:** no consumer reports through miette yet |
-//! | `napi` | The Node.js export surface used by `@orin-dx/michi` (needs a Node toolchain) |
+//! | `napi` | Internal: builds the Node.js export surface for the unpublished `@orin-dx/michi` shim crate (needs a Node toolchain). It adds no public Rust API and is not for direct use. |
 //!
 //! No features are on by default.
 
@@ -87,8 +87,7 @@ pub mod kv;
 pub mod mcp;
 /// NAPI export surface for the `@orin-dx/michi` npm package.
 #[cfg(feature = "napi")]
-#[cfg_attr(docsrs, doc(cfg(feature = "napi")))]
-pub mod napi;
+mod napi;
 /// Partial-success state for multi-step operations.
 ///
 /// **Unstable:** no consumer reports partial success yet; the op types gained the op index without a caller. Stable

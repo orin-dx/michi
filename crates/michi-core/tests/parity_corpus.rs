@@ -97,7 +97,7 @@ fn apply(r: AgentResponse, type_name: &str, step: &Json) -> AgentResponse {
         }
         "error" => {
             let code = str_of(step, "code");
-            let code = ErrorCode::ALL.into_iter().find(|c| c.label() == code).expect("a known error code");
+            let code = ErrorCode::ALL.iter().copied().find(|c| c.label() == code).expect("a known error code");
             let mut e = DomainError::new(code, str_of(step, "message"));
             for cause in strings(step, "causes") {
                 e = e.cause(cause);

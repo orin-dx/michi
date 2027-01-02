@@ -627,7 +627,7 @@ fn domain_error_and_recovery_hint_validate_against_their_schemas() {
             assert_valid(&hint_schema, hint);
         }
     }
-    for code in ErrorCode::ALL {
+    for code in ErrorCode::ALL.iter().copied() {
         assert_valid(&code_schema, &serde_json::json!(code.label()));
         let err: serde_json::Value =
             serde_json::from_str(&DomainError::new(code, "m").render(michi_core::OutputFormat::Json)).expect("JSON");
@@ -693,7 +693,7 @@ fn step_status_and_its_reasons_validate_against_their_schemas() {
     let status = validator::<StepStatus>();
     let (skip, not_run, unknown) =
         (validator::<SkipReason>(), validator::<NotRunReason>(), validator::<UnknownCause>());
-    for s in StepStatus::ALL {
+    for s in StepStatus::ALL.iter().copied() {
         assert_valid(&status, &json(&s));
         match s {
             StepStatus::Skipped(r) => assert_valid(&skip, &json(&r)),

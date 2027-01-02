@@ -16,7 +16,7 @@ fn every_status_renders_a_conformant_status_and_reason_cell() {
     let Some(Node::Table { fields, rows }) = doc.get("step") else { panic!("expected a step table, got {out}") };
     assert_eq!(fields, &["id", "name", "status", "reason"]);
     assert_eq!(rows.len(), statuses.len());
-    for (row, status) in rows.iter().zip(&statuses) {
+    for (row, status) in rows.iter().zip(statuses.iter()) {
         assert_eq!(row[2], Prim::str(status.label()));
         match status.reason() {
             Some(reason) => assert_eq!(row[3], Prim::str(reason)),
@@ -43,7 +43,7 @@ fn status_labels_and_reasons_are_distinct_snake_case_words() {
 
 #[test]
 fn only_completed_and_completed_earlier_are_success() {
-    for status in StepStatus::ALL {
+    for status in StepStatus::ALL.iter().copied() {
         let expected = matches!(status, StepStatus::Completed | StepStatus::CompletedEarlier);
         assert_eq!(status.is_success(), expected, "{status:?}");
     }

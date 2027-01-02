@@ -196,7 +196,7 @@ impl DomainError {
     pub fn get_retry_after(&self) -> Option<Duration>;
     /// Calling again is expected to help without repeating an effect; see below.
     pub fn is_retryable(&self) -> bool;
-    /// Transient when retryable, otherwise `code().default_class()`.
+    /// Transient when retryable, otherwise the code's default class (User, Internal, or Ambiguous for Timeout).
     pub fn class(&self) -> ErrorClass;
     pub fn render(&self, format: OutputFormat) -> String;
     pub fn render_github_annotation(&self) -> String;
@@ -212,16 +212,13 @@ pub enum ErrorCode {
     RateLimited, Unavailable, Timeout, ExternalFailure,
 }
 impl ErrorCode {
-    pub const ALL: [Self; 9] = [ ... ];            // every variant, in declaration order
+    pub const ALL: &'static [Self] = &[ ... ];     // every variant, in declaration order (a slice: adding a variant is not breaking)
     pub fn label(&self) -> &'static str;           // snake_case: "invalid_input", "not_found", …
-    pub fn is_retryable_by_default(&self) -> bool; // RateLimited, Unavailable
-    pub fn may_have_taken_effect(&self) -> bool;   // Timeout
-    pub fn default_class(&self) -> ErrorClass;     // User / Internal / Ambiguous (Timeout)
 }
 
 /// Returned by `ErrorCode::from_str` for an unknown label (`michi_core::error::UnknownErrorCode`, not at the root).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UnknownErrorCode(pub String);
+pub struct UnknownErrorCode(/* private */);      // Display names the label it got
 
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -233,7 +230,7 @@ pub const MAY_HAVE_TAKEN_EFFECT_HINT: &str =
 
 - `render(OutputFormat::Text)` outputs a TOON 4.4 document: `error: <code>`, `message: …` (quoted per §7.2), `causes[N]: …` when there are causes, then `help[N]: …` and `recovery[1]{tool,params,reason}:` when set. See [02-toon-format.md](02-toon-format.md#agent-facing-blocks).
 - `render_github_annotation()` outputs a GitHub Actions annotation (`::error title=code::message`). The message is encoded as workflow command data (`%` → `%25` first, then CR → `%0D`, LF → `%0A`); the title also encodes `:` and `,`.
-- `retryable` means calling again is expected to help without repeating an effect. `DomainError::new` sets it from `ErrorCode::is_retryable_by_default()`: `true` for `RateLimited` and `Unavailable` (the request was not processed), `false` for every other code. A `Timeout` or `ExternalFailure` may have taken effect, so mark it `.retryable(true)` only when the operation is idempotent. `is_retryable()` and `class() == ErrorClass::Transient` always agree.
+- `retryable` means calling again is expected to help without repeating an effect. `DomainError::new` sets it from the code: `true` for `RateLimited` and `Unavailable` (the request was not processed), `false` for every other code. A `Timeout` or `ExternalFailure` may have taken effect, so mark it `.retryable(true)` only when the operation is idempotent. `is_retryable()` and `class() == ErrorClass::Transient` always agree.
 - A `Timeout` that is not marked retryable is `ErrorClass::Ambiguous` (no answer came back, so the operation may or may not have taken effect: not the caller's fault and not an internal error), and `DomainError::new` gives it the hint `MAY_HAVE_TAKEN_EFFECT_HINT` ("the operation may have taken effect; verify whether it completed before retrying, unless it is idempotent"). `.retryable(true)` makes it `Transient` and removes that hint; `.retryable(false)` puts it back. `ExternalFailure` covers too much (a failed local walk, a server error) to say, so it stays `Internal` with no automatic hint; add your own when you know the operation may have applied.
 - `render(format)` and `to_call_tool_result` are those of `AgentResponse::empty().error(self)`: an error alone and an error inside a larger response are written by one writer (see "Outcomes compose into one response" in [06-decisions.md](06-decisions.md)).
 - `render(OutputFormat::Json)` outputs the response's JSON object: `{"body":"error: …\nmessage: …","error":{"code":"...","message":"...","causes":[...],"retryable":bool},"hints":[...],"recovery":[...],"isError":true}`. `body` is the text before `help` and `recovery`, as in every response; `causes`, `hints` and `recovery` are always arrays, `[]` when empty. It is the one error shape: a response with sections and an error has the same `error` object. serde and the `schemars` schema match it.
@@ -572,7 +569,7 @@ pub enum SkipReason { PrerequisiteFailed, Cancelled }
 #[non_exhaustive]
 pub enum NotRunReason { CircuitOpen, Unverified, StartNotRecorded, DeadlinePassed }
 impl StepStatus {
-    pub const ALL: [Self; 16] = [ ... ];           // every status with every reason, in declaration order
+    pub const ALL: &'static [Self] = &[ ... ];     // every status with every reason, in declaration order
     pub fn label(&self) -> &'static str;           // "pending", …, "outcome_unknown", "not_run", "panicked"
     pub fn reason(&self) -> Option<&'static str>;  // "timeout", "prerequisite_failed", "circuit_open", …
     pub fn is_success(&self) -> bool;              // Completed or CompletedEarlier
