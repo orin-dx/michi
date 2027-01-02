@@ -1,5 +1,11 @@
 # michi-graph
 
+## 0.15.1
+
+_2027-01-02 · [compare](https://github.com/orin-dx/michi/compare/michi-graph@0.15.0...michi-graph@0.15.1)_
+
+- Released together with the `michi` fixed group.
+
 ## 0.15.0
 
 _2027-01-01 · [compare](https://github.com/orin-dx/michi/compare/michi-graph@0.14.0...michi-graph@0.15.0)_

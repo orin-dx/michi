@@ -1,5 +1,24 @@
 # michi-core
 
+## 0.15.1
+
+_2027-01-02 · [compare](https://github.com/orin-dx/michi/compare/michi@0.15.0...michi@0.15.1)_
+
+### Patch Changes
+
+- **A `Value::Duration` now rounds its exact value to tenths of a second.** Before, it was printed from an `f64`, which holds most tenths slightly low, so `150ms` rendered `0.1s` and `350ms` rendered `0.3s`. They now render `0.2s` and `0.4s`; an exact tie still rounds to the even digit (`250ms` is `0.2s`), as `Value::Fixed` does. Durations past 2^53 seconds also keep their whole seconds. ([#200](https://github.com/orin-dx/michi/pull/200))
+- **Secret redaction now catches AWS key ids, JWTs, GitHub and npm tokens and PEM private keys that sit right after a JSON escape, a non-ASCII letter or a JWT-style prefix.** Before, these passed through unchanged. ([#195](https://github.com/orin-dx/michi/pull/195))
+
+  - JSON-escaped text is covered: a shape right after `\n`, `\t`, `\r` or `\u003c` (as in `{"msg":"bad creds\nAKIA…"}`, or a private key block after a certificate in the same JSON string) is redacted. A PEM private key block is redacted wherever it starts.
+  - A shape right next to a non-ASCII letter (`密钥AKIA…`, `令牌eyJ…`) is redacted. A shape glued to an ASCII word (`myAKIA…`) is still kept.
+  - A JWT after `-`, `_` or `.` (`id-eyJ…`) is redacted, a `.txt` after one is kept (`saved to [REDACTED].txt`), and two tokens joined by `.` are both redacted.
+- **Secret redaction now hides PGP private keys.** A `-----BEGIN PGP PRIVATE KEY BLOCK-----` block is redacted through its `-----END` line, or to the end of the text when it is cut short, like other private key blocks. PGP public keys, signatures and messages are kept. ([#199](https://github.com/orin-dx/michi/pull/199))
+- **A recovery hint with an unsigned parameter above `i64::MAX` now reads back from its own JSON, and the `Value::Duration` schema matches what deserializing accepts.** ([#194](https://github.com/orin-dx/michi/pull/194))
+
+  - A JSON integer that fits `u64` now deserializes as the exact `Value::UInt`. Before, a `RecoveryHint` param above `i64::MAX` serialized to JSON that did not read back as the same value.
+  - With the `schemars` feature, the `Value::Duration` schema requires `secs` (a `u64`) and `nanos` (below 1,000,000,000) and allows no other field, so it no longer accepts values deserializing rejects.
+  - Documented: `Value::Fixed` (and JS `decimalsVal`) rounds an exact tie to the even digit, unlike JavaScript's `toFixed`. `0.125` at 2 places renders `0.12`.
+
 ## 0.15.0
 
 _2027-01-01 · [compare](https://github.com/orin-dx/michi/compare/michi@0.14.0...michi@0.15.0)_
