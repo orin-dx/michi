@@ -67,7 +67,9 @@ expected_platform_package() {
     *) fail "unsupported host CPU $(uname -m)" ;;
   esac
   if [[ "$os" == linux ]]; then
-    if (ldd --version 2>&1 || true) | grep -qi musl; then libc=-musl; else libc=-gnu; fi
+    local ldd_out
+    ldd_out="$(ldd --version 2>&1 || true)"
+    if grep -qi musl <<< "$ldd_out"; then libc=-musl; else libc=-gnu; fi
   fi
   echo "@orin-dx/michi-$os-$arch$libc"
 }
@@ -81,10 +83,16 @@ smoke_npm() {
   (
     cd "$dir"
     printf '{"name":"michi-smoke","version":"0.0.0","private":true}\n' > package.json
-    retry "npm install" npm install "@orin-dx/michi@$version" --cache "$dir/cache" --no-audit --no-fund --no-save \
-      --save-exact --loglevel error
-    [[ -d "node_modules/$platform_package" ]] ||
-      fail "npm did not install $platform_package for this host (installed: $(ls node_modules/@orin-dx | tr '\n' ' '))"
+    # npm skips an optional dependency whose tarball the registry does not serve yet and still exits 0, so retry until
+    # the platform package is installed, not only until `npm install` succeeds. The tarballs can trail the version
+    # listing by minutes (0.15.1's x64 Linux tarballs 404ed for about five).
+    # shellcheck disable=SC2329 # called through retry
+    install_with_platform_package() {
+      rm -rf node_modules
+      npm install "@orin-dx/michi@$version" --cache "$dir/cache" --no-audit --no-fund --no-save --save-exact \
+        --loglevel error && [[ -d "node_modules/$platform_package" ]]
+    }
+    retry "npm install with $platform_package" install_with_platform_package
     # Run from the project directory so require() resolves from its node_modules.
     cp "$smoke/npm/smoke.cjs" ./smoke.cjs
     node ./smoke.cjs "$version" "$platform_package" || fail "npm smoke script failed"
