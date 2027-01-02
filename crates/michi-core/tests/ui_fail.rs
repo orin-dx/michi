@@ -13,6 +13,7 @@
 //! without a wildcard arm (E0004).
 //! Envelope integrity: `Section` has no assignable count, total or cut flag and no `truncated(bool)` setter, and
 //! `BudgetSummary` has no hand-typed per-section roll-up (`SectionCost` is gone).
+//! Implementation details stay private: `ErrorCode`'s policy helpers, `UnknownErrorCode`'s field, and `ALL` as an array.
 
 #[test]
 fn non_exhaustive_and_no_serde_types_reject_the_forbidden_construction() {
@@ -28,4 +29,5 @@ fn non_exhaustive_and_no_serde_types_reject_the_forbidden_construction() {
     t.compile_fail("tests/ui-fail/api_hygiene_struct_literals.rs");
     t.compile_fail("tests/ui-fail/api_hygiene_exhaustive_match.rs");
     t.compile_fail("tests/ui-fail/section_facts_are_derived.rs");
+    t.compile_fail("tests/ui-fail/internal_items_are_private.rs");
 }

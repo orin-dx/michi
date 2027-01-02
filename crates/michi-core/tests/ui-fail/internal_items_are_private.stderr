@@ -1,0 +1,56 @@
+error[E0624]: method `default_class` is private
+ --> tests/ui-fail/internal_items_are_private.rs:6:32
+  |
+6 |     let _ = ErrorCode::Timeout.default_class();
+  |                                ^^^^^^^^^^^^^ private method
+  |
+ ::: src/error.rs
+  |
+  |     pub(crate) fn default_class(&self) -> ErrorClass {
+  |     ------------------------------------------------ private method defined here
+
+error[E0624]: method `is_retryable_by_default` is private
+ --> tests/ui-fail/internal_items_are_private.rs:7:32
+  |
+7 |     let _ = ErrorCode::Timeout.is_retryable_by_default();
+  |                                ^^^^^^^^^^^^^^^^^^^^^^^ private method
+  |
+ ::: src/error.rs
+  |
+  |     pub(crate) fn is_retryable_by_default(&self) -> bool {
+  |     ---------------------------------------------------- private method defined here
+
+error[E0624]: method `may_have_taken_effect` is private
+ --> tests/ui-fail/internal_items_are_private.rs:8:32
+  |
+8 |     let _ = ErrorCode::Timeout.may_have_taken_effect();
+  |                                ^^^^^^^^^^^^^^^^^^^^^ private method
+  |
+ ::: src/error.rs
+  |
+  |     pub(crate) fn may_have_taken_effect(&self) -> bool {
+  |     -------------------------------------------------- private method defined here
+
+error[E0423]: cannot initialize a tuple struct which contains private fields
+ --> tests/ui-fail/internal_items_are_private.rs:9:13
+  |
+9 |     let _ = UnknownErrorCode("nope".to_owned());
+  |             ^^^^^^^^^^^^^^^^
+  |
+  = note: a struct named `UnknownErrorCode` exists in another namespace
+note: constructor is not visible here due to private fields
+ --> src/error.rs
+  |
+  | pub struct UnknownErrorCode(String);
+  |                             ^^^^^^ private field
+
+error[E0308]: mismatched types
+  --> tests/ui-fail/internal_items_are_private.rs:10:29
+   |
+10 |     let _: [ErrorCode; 9] = ErrorCode::ALL;
+   |            --------------   ^^^^^^^^^^^^^^ expected `[ErrorCode; 9]`, found `&[ErrorCode]`
+   |            |
+   |            expected due to this
+   |
+   = note:  expected array `[ErrorCode; 9]`
+           found reference `&'static [ErrorCode]`

@@ -222,7 +222,7 @@ mod tests {
 
     #[test]
     fn pipeline_parses_every_status_through_the_core_table() {
-        for status in crate::pipeline::StepStatus::ALL {
+        for status in crate::pipeline::StepStatus::ALL.iter().copied() {
             let step = JsPipelineStep {
                 id: "a".into(),
                 name: "n".into(),
