@@ -86,6 +86,9 @@ jobs:
           persist-credentials: false
       - uses: orin-dx/actions/setup-rust@2521888266780dabc7f5fd4c32b02d6ab82849db # v1.1
       - run: cargo doc --workspace --no-deps --all-features
+      # No public signature may name compact_str: michi's semver must not follow a 0.x crate's.
+      - run: python3 scripts/test_check_public_types.py
+      - run: python3 scripts/check-public-types.py target/doc michi_core michi_pipeline michi_graph
       # Default features on their own: intra-doc links to feature-gated items only break here.
       - run: cargo doc -p michi-core --no-deps
 

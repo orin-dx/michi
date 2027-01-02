@@ -15,10 +15,12 @@
 mod escape;
 pub(crate) mod render;
 pub(crate) mod table;
+mod text;
 
 pub use escape::{escape_key, escape_value, escape_value_quoted};
 pub(crate) use escape::{push_escaped_key, push_escaped_quoted, push_escaped_value, push_f64};
 pub use render::{ToonDocument, Value};
+pub use text::Text;
 
 /// Every root key michi writes itself, the one list each writer and the response's collision check share. No caller
 /// name may take one: not a TOON type name, not a KV key, not a section name. `truncated`, `totalCount`, `help` and
@@ -273,11 +275,11 @@ fn json_value_to_toon_value(v: Option<&serde_json::Value>) -> Value {
             } else if let Some(f) = n.as_f64() {
                 Value::Float(f)
             } else {
-                Value::Str(compact_str::CompactString::new(n.to_string()))
+                Value::Str(Text::from(n.to_string()))
             }
         }
-        Some(serde_json::Value::String(s)) => Value::Str(compact_str::CompactString::new(s)),
-        Some(other) => Value::Str(compact_str::CompactString::new(other.to_string())),
+        Some(serde_json::Value::String(s)) => Value::Str(Text::from(s)),
+        Some(other) => Value::Str(Text::from(other.to_string())),
     }
 }
 

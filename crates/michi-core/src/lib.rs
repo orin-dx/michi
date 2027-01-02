@@ -125,7 +125,7 @@ pub use recovery::{append_recovery, render_recovery, RecoveryHint};
 pub use response::{AgentResponse, OutputFormat};
 pub use section::{Section, SectionBody};
 pub use status::{Health, StatusItem, StatusResponse};
-pub use toon::Value;
+pub use toon::{Text, Value};
 
 // Explicit lists, not globs: a glob would silently re-export every item later added to these modules at the crate
 // root, and could shadow or clash with another root name in a minor release.

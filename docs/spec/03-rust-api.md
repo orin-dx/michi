@@ -43,7 +43,7 @@ The root re-exports are explicit lists (0.4.0 replaced the `resilience::*` and `
 
 ## `toon` — List Rendering
 
-`michi_core::toon` formats tabular lists using Token-Oriented Object Notation (**AXI P1**). Small cell strings (≤ 24 bytes) are stack-inlined via `compact_str::CompactString`.
+`michi_core::toon` formats tabular lists using Token-Oriented Object Notation (**AXI P1**). A string cell is a michi-owned `Text`, which stores strings of up to 24 bytes inline, with no heap allocation.
 
 `ToonOptions` and `render_toon` write one list: the entry and the `truncated` block for any cut cell. `totalCount`, `help[]` and the truncation hint are the composer's (`AgentResponse`), which places each once however many sections a response has, so the standalone renderer takes none of them. To add hints to a standalone list, use `append_hints`.
 
@@ -95,7 +95,7 @@ pub const MAX_TRUNCATION_HINT_CHARS: usize = 256;
 /// The one value type: a list cell, a KV value, a status value and a recovery parameter. Also `michi_core::Value`.
 #[non_exhaustive]
 pub enum Value {
-    Str(compact_str::CompactString),
+    Str(Text),
     Int(i64),
     UInt(u64),  // From<u64>/From<usize> above i64::MAX; always an exact unquoted number
     Float(f64), // shortest round-trip digits; NaN/±Infinity render as null; serde writes them as "NaN"/"Infinity"/"-Infinity"
@@ -106,7 +106,7 @@ pub enum Value {
 }
 
 impl Value { pub const fn fixed(value: f64, places: u8) -> Self; }
-impl From<&str> for Value { ... }    // also &String, String, CompactString, Cow<str>
+impl From<&str> for Value { ... }    // also &String, String, Text, Cow<str>
 impl From<Option<String>> for Value { ... } // None is Null
 impl From<i32> for Value { ... }     // also u32, i64
 impl From<u64> for Value { ... }     // also usize: Int when it fits i64, otherwise UInt
@@ -115,6 +115,20 @@ impl From<f64> for Value { ... }
 impl From<bool> for Value { ... }
 impl From<std::time::Duration> for Value { ... }
 impl Display for Value { ... }       // content without TOON quoting; numbers in canonical form
+
+/// An immutable string, the content of `Value::Str`. Also `michi_core::Text`. Reads like a `&str`; the storage is
+/// private (strings of up to 24 bytes are inline), so no third-party type is part of the API.
+#[derive(Clone, Default)]
+pub struct Text { /* private */ }
+impl Text {
+    pub fn as_str(&self) -> &str;
+    pub fn into_string(self) -> String; // reuses the heap buffer when there is one
+}
+impl Deref<Target = str> for Text { ... } // also AsRef<str>, Borrow<str>
+impl Display for Text { ... }             // Display and Debug write what the str would
+impl From<&str> for Text { ... }          // also &String, String, Box<str>, Cow<str>; From<Text> for String
+impl PartialEq<str> for Text { ... }      // also &str and String, both ways for str and &str; Eq, Hash, Ord as str
+// serde: a plain JSON string. schemars: an inline {"type": "string"}.
 
 #[non_exhaustive]
 pub enum ToonError {

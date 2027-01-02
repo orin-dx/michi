@@ -146,8 +146,8 @@ fn kv_value_bounds(v: &Value) -> (usize, usize, usize, usize) {
     }
 }
 
-/// Heap bytes a string value holds beyond the `Value` itself: none when `CompactString` keeps it inline.
-fn str_held(s: &compact_str::CompactString) -> usize {
+/// Heap bytes a string value holds beyond the `Value` itself: none when the string is stored inline.
+fn str_held(s: &crate::toon::Text) -> usize {
     if s.is_heap_allocated() {
         s.len()
     } else {

@@ -194,3 +194,23 @@ fn a_duration_rounds_its_exact_value_to_tenths_of_a_second() {
         assert_eq!(out.trim_end(), format!("t: {expected}"), "{duration:?}");
     }
 }
+
+/// `Value::Str` holds a michi `Text`; its wire form is the plain JSON string it had before, in both directions.
+#[cfg(feature = "serde")]
+#[test]
+fn str_serializes_as_a_plain_string_and_round_trips() {
+    for s in ["", "open", "a string well past the twenty-four inline bytes"] {
+        let (json, back) = round_trip(&Value::from(s));
+        assert_eq!(json, serde_json::json!({ "Str": s }).to_string());
+        assert_eq!(back, Value::Str(michi_core::Text::from(s)));
+    }
+}
+
+/// The `Str` variant's schema is an inline `{"type": "string"}`, not a `$ref` to a `Text` definition.
+#[cfg(feature = "schemars")]
+#[test]
+fn str_schema_is_an_inline_string() {
+    let root = serde_json::to_value(schemars::schema_for!(Value)).expect("schema serializes");
+    assert_eq!(variant_schema(&root, "Str"), &serde_json::json!({ "type": "string" }), "{root:#}");
+    assert!(root.get("$defs").is_none(), "{root:#}");
+}
