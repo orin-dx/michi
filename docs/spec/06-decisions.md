@@ -946,6 +946,13 @@ Before 1.0, one way to say each thing. Pre-1.0, so the removed items go rather t
 - **Not done: `RunRecord::to_pipeline()` keeping `StepRecord::reason`.** The `reason` column holds a status's reason label (`timeout`, `circuit_open`), the vocabulary `StepStatus::from_labels` and the Node `pipeline()` input parse. A record's reason is free text (`HTTP 500: …`). Putting it in that column mixes the two; a new column changes every pipeline table. Left for a decision on the table's shape.
 - **`michi-core` no longer depends on `thiserror`.** Its two derived errors, `KvError` and `StructuredContentError`, have hand-written `Display` and `Error` impls with the same messages; every other michi-core error was already hand-written. The default build now depends on `compact_str` alone, with no proc-macro. `michi-pipeline` keeps `thiserror`. Updates gate 2 of [`PRINCIPLES.md`](../../PRINCIPLES.md) and the dependency note in "Dependencies" above.
 
+### Resolved 2027-01-02 — ADR 9 accepted, with how its 1.0 criteria are read
+
+- **Change:** [ADR 9](../adr/0009-v1-positioning-and-criteria.md) is accepted. Independent consumers are orin-dx tools by different people; consumer use is judged across the family; "several weeks" is 4 weeks on a published release with no breaking change.
+- **Unstable marking:** a rustdoc line starting `**Unstable:**` plus the Stability list in [spec 01](01-overview-and-setup.md#stability). No cargo feature, which 1.0 would have to promise too. `michi-pipeline` and `RunRecord::to_pipeline` are the first entries.
+- **`to_pipeline` keeps dropping `StepRecord::reason`.** Supersedes the "Not done" bullet of "Pre-1.0 API unification": the table stays as it is and the method is marked unstable until a consumer needs the reason.
+- **`Value::Str` stops exposing `CompactString`** (a 0.x dependency in a 1.0 API); michi's own `Text` type takes its place. Recorded with that change.
+
 ### Resolved 2026-12-31 — Every michi package is MIT
 
 Supersedes "Resolved 2026-09-04 — License changed from AGPL-3.0-or-later to FSL-1.1-MIT" and the license-containment reason in "Resolved 2026-10-22 — michi-graph: an MIT leaf crate". The record is [ADR 11](../adr/0011-mit-license.md).

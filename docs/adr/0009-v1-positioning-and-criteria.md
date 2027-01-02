@@ -1,6 +1,6 @@
 # 9. Position michi as a response contract, and earn 1.0 by use
 
-Status: Proposed; the deferred envelope bullet is superseded by ADR 10
+Status: Accepted 2027-01-02; the deferred envelope bullet is superseded by ADR 10
 
 ## Context
 
@@ -23,6 +23,13 @@ TOON 4.4 is one encoder for the body, and today the only one. It is the right ch
 2. What 1.0 promises is what those consumers use. Intended design that no consumer has used yet stays, marked unstable in the docs. Legacy, duplicate and implementation-detail surface is removed or hidden before 1.0.
 
 "Independent" means different tools by different authors, as in [PRINCIPLES.md](../../PRINCIPLES.md) gate 3. Passing tests, completeness and a long feature list are not criteria.
+
+**How the criteria are read (decided 2027-01-02).**
+
+- orin-dx tools written by different people count as independent consumers (monokl, firkin, callisto).
+- Consumer use is judged across the family, since all four packages reach 1.0 together: a crate no consumer runs yet (`michi-pipeline` today) does not hold 1.0 back, but what it offers is marked unstable.
+- "Several weeks" is 4 weeks on a published release with no breaking change in that time.
+- "Marked unstable" means a line starting `**Unstable:**` in the item's rustdoc (or crate docs), saying what evidence would make it stable, plus an entry in the Stability list in [spec 01](../spec/01-overview-and-setup.md#stability). No cargo feature gates it: a feature is one more thing 1.0 would promise.
 
 **Versions (decided).** All four packages stay in the `michi` fixed group on one version through 1.0 ([ADR 5](0005-two-crates-one-version.md)), so they reach 1.0 together. A split was considered and rejected by the maintainer, who prefers one version for the whole family. Intended design with no caller yet stays in and is marked unstable in the docs, not removed.
 
