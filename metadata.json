@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.14.2-nightly.202612300615.dfdbf256a",
+  "checkpoint_id": "01MBAC6TDEW60R2HY0599SJE84",
+  "strategy": "manual-commit",
+  "branch": "refactor/hide-impl-details",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "crates/michi-core/src/error.rs",
+    "fuzz/Cargo.lock"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 8,
+    "cache_creation_tokens": 89070,
+    "cache_read_tokens": 868520,
+    "output_tokens": 1349,
+    "api_call_count": 4,
+    "subagent_tokens": {
+      "input_tokens": 26,
+      "cache_creation_tokens": 15051,
+      "cache_read_tokens": 1586545,
+      "output_tokens": 11000,
+      "api_call_count": 13
+    },
+    "subagent_tokens_complete": true
+  },
+  "redaction": {
+    "replacements": 972,
+    "layers": {
+      "betterleaks": 101,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 903,
+      "key_context": 0,
+      "provider_token": 4,
+      "shell_stdin": 0
+    }
+  },
+  "written_by_commits": [
+    "78f505221e39a329c348ece1ca2406172f8d5110"
+  ]
+}
