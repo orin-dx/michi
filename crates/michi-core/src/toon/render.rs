@@ -53,7 +53,8 @@ pub enum Value {
         places: u8,
     },
     /// Elapsed time, rendered as the string of fractional seconds with one decimal, e.g. `1.5s`, in TOON (never
-    /// quoted, never truncated) and as the JSON string `"1.5s"` in the JSON companions.
+    /// quoted, never truncated) and as the JSON string `"1.5s"` in the JSON companions. The exact value is rounded, an
+    /// exact tie to the even digit: `150ms` is `0.2s`, `250ms` is `0.2s`.
     Duration(
         #[cfg_attr(feature = "schemars", schemars(schema_with = "crate::int_schema::duration"))] std::time::Duration,
     ),
@@ -110,11 +111,22 @@ impl std::fmt::Write for StackBuf {
     }
 }
 
-/// Append a duration as `{secs:.1}s`. It always starts with an ASCII digit and ends with `s`, so it never needs TOON
-/// quoting; the JSON writer wraps the same text in quotes.
+/// Append a duration as seconds to one decimal place (`1.5s`). It always starts with an ASCII digit and ends with `s`,
+/// so it never needs TOON quoting; the JSON writer wraps the same text in quotes.
+///
+/// The rounding is done on the exact whole nanoseconds, not on an `f64`: an `f64` misses most tenths (0.15 s is
+/// 0.1499…, which printed `0.1s`) and cannot hold whole seconds past 2^53. An exact tie rounds to the even digit, as
+/// `Value::Fixed` does. `u128` holds `u64::MAX` seconds rounded up.
 pub(crate) fn push_duration(out: &mut String, d: std::time::Duration) {
     use std::fmt::Write as _;
-    let _ = write!(out, "{:.1}s", d.as_secs_f64());
+    const NANOS_PER_TENTH: u128 = 100_000_000;
+    let nanos = d.as_nanos();
+    let (mut tenths, rest) = (nanos / NANOS_PER_TENTH, nanos % NANOS_PER_TENTH);
+    let half = NANOS_PER_TENTH / 2;
+    if rest > half || (rest == half && tenths % 2 == 1) {
+        tenths += 1;
+    }
+    let _ = write!(out, "{}.{}s", tenths / 10, tenths % 10);
 }
 
 /// Append `value` as a TOON 4.4 primitive token (§2, §3, §7.2), the token a KV line, the status head and a list cell
