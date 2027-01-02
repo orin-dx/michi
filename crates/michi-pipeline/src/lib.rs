@@ -1,5 +1,8 @@
 //! # michi-pipeline
 //!
+//! **Unstable:** no consumer has run a pipeline yet, so this crate's shape may change even after michi 1.0 (see the
+//! Stability section of the overview spec). It becomes stable once consumers have used it.
+//!
 //! Runs a validated graph of async steps on Tokio and returns a [`RunRecord`] saying what happened to each one.
 //!
 //! 1. Define steps with [`ExecStep`] (a [`StepId`], a display name, prerequisites, a [`Step`] runner) and validate
