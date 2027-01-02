@@ -364,10 +364,9 @@ fn is_url_end(c: char) -> bool {
 ///   characters, and `Bearer` (any ASCII case) followed by spaces or tabs and at least 16. A short lookalike
 ///   (`pypi-mirror`) is kept.
 /// - AWS access key ids (`AKIA` or `ASIA` and 16 uppercase letters or digits), JWTs (three or five dot-joined base64url
-///   segments starting `eyJ`; a `.txt` after one is kept) and PEM private key blocks (`-----BEGIN ... PRIVATE
-///   KEY-----` through its `-----END` line, or to the end of the text when unclosed), wherever they appear.
-///   Certificates and public keys are kept, and so is PGP armor (`-----BEGIN PGP PRIVATE KEY BLOCK-----`), which is
-///   not covered.
+///   segments starting `eyJ`; a `.txt` after one is kept) and private key blocks (`-----BEGIN ... PRIVATE
+///   KEY-----` or `-----BEGIN PGP PRIVATE KEY BLOCK-----` through its `-----END` line, or to the end of the text when
+///   unclosed), wherever they appear. Certificates, public keys and PGP signatures and messages are kept.
 /// - Where a token starts. Every shape but the PEM block must not start inside an ASCII word, so `xAKIA…` in an
 ///   identifier is kept. Right after a non-ASCII letter (`密钥AKIA…`) or a JSON escape (`\nAKIA…`, `\t`, `\u003c`)
 ///   it is redacted: in the decoded text that is a new word.
@@ -573,9 +572,10 @@ fn jwt_chain_len(text: &str, at: usize, len: usize) -> usize {
     end - at
 }
 
-/// Length of a PEM private key block at the start of `rest`: from `-----BEGIN <label>PRIVATE KEY-----` through the
-/// closing `-----END ...-----`, or to the end of the text when the block is not closed, so a message cut short still
-/// hides the key. Certificates and public keys are not secret and are kept.
+/// Length of a PEM private key block at the start of `rest`: from `-----BEGIN <label>PRIVATE KEY-----` (or the PGP
+/// armor header `-----BEGIN PGP PRIVATE KEY BLOCK-----`) through the closing `-----END ...-----`, or to the end of the
+/// text when the block is not closed, so a message cut short still hides the key. Certificates, public keys and PGP
+/// signatures and messages are not secret and are kept.
 fn pem_private_key_len(rest: &str) -> Option<usize> {
     const BEGIN: &str = "-----BEGIN ";
     const END: &str = "-----END ";
@@ -587,7 +587,7 @@ fn pem_private_key_len(rest: &str) -> Option<usize> {
     let label_len = window.windows(DASHES.len()).position(|w| w == DASHES.as_bytes())?;
     // `label_len` is the offset of an ASCII `-`, so it is a char boundary.
     let label = &after_begin[..label_len];
-    if label.contains(['\n', '\r']) || !label.ends_with("PRIVATE KEY") {
+    if label.contains(['\n', '\r']) || !(label.ends_with("PRIVATE KEY") || label == "PGP PRIVATE KEY BLOCK") {
         return None;
     }
     let body_start = BEGIN.len() + label_len + DASHES.len();

@@ -491,3 +491,25 @@ fn a_jwt_glued_to_an_encrypted_jwt_or_inside_a_middle_segment_is_redacted_whole(
         assert_eq!(michi_core::redact::redact_common_shapes(&input), expected, "{input:?}");
     }
 }
+
+#[test]
+fn a_pgp_private_key_block_is_redacted() {
+    let block =
+        "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlQOYBGXsecretBODY\n=abcd\n-----END PGP PRIVATE KEY BLOCK-----";
+    for (input, expected) in [
+        (format!("key: {block} done"), "key: [REDACTED] done".to_owned()),
+        (format!("blob{block}"), "blob[REDACTED]".to_owned()),
+        // Cut short: the key is hidden to the end of the text.
+        ("x -----BEGIN PGP PRIVATE KEY BLOCK-----\nlQOYBGXsecretBODY".to_owned(), "x [REDACTED]".to_owned()),
+    ] {
+        assert_eq!(michi_core::redact::redact_common_shapes(&input), expected, "{input:?}");
+    }
+    // A public key or a signature is not secret.
+    for kept in [
+        "-----BEGIN PGP PUBLIC KEY BLOCK-----\nmQINBGXpublic\n-----END PGP PUBLIC KEY BLOCK-----",
+        "-----BEGIN PGP SIGNATURE-----\niQIzBAEBCgAd\n-----END PGP SIGNATURE-----",
+        "-----BEGIN PGP MESSAGE-----\nhQEMA\n-----END PGP MESSAGE-----",
+    ] {
+        assert_eq!(michi_core::redact::redact_common_shapes(kept), kept);
+    }
+}
