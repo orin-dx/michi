@@ -19,6 +19,9 @@ pub enum OutputFormat {
     #[default]
     Text,
     /// Compact JSON object.
+    ///
+    /// **Unstable:** no consumer reads the JSON rendering yet, so its shape may change; [`OutputFormat::Text`] is
+    /// stable. Stable once a tool's callers parse it.
     Json,
 }
 
@@ -402,6 +405,8 @@ impl AgentResponse {
     /// Append a pipeline's state as a TOON list section named `name`: `{id,name,status,reason}`, one row per step in
     /// declaration order, `status` the [`StepStatus::label`](crate::pipeline::StepStatus::label) and `reason` its
     /// reason or `null`. A `michi-pipeline` run record composes through its `to_pipeline()`.
+    ///
+    /// **Unstable:** no consumer renders a pipeline yet. Stable with the [`pipeline`](crate::pipeline) module.
     #[must_use]
     pub fn pipeline(self, name: impl Into<String>, pipeline: Pipeline) -> Self {
         let fields = crate::pipeline::FIELDS.map(String::from).to_vec();
@@ -410,6 +415,9 @@ impl AgentResponse {
 
     /// Append an already-done report as a KV section named `already_done`: `operation: …`, `status: already_done`,
     /// `summary: …`. Use it when an idempotency check found the operation completed in an earlier call.
+    ///
+    /// **Unstable:** no consumer reports an already-done operation yet. Stable once an idempotent command reports
+    /// through it.
     #[must_use]
     pub fn already_done(mut self, operation: impl Into<String>, summary: impl Into<String>) -> Self {
         self.commit_report_section(crate::resilience::already_done_section(operation.into(), summary.into()));
@@ -477,6 +485,8 @@ impl AgentResponse {
     }
 
     /// Attach a human-facing companion block (`audience: user`).
+    ///
+    /// **Unstable:** no consumer sends user-facing content yet. Stable with the [`audience`](crate::audience) module.
     #[must_use]
     pub fn human_content(mut self, text: impl Into<String>) -> Self {
         self.set_human_content(text.into());
@@ -801,6 +811,8 @@ impl AgentResponse {
     }
 
     /// Render for the given audience.
+    ///
+    /// **Unstable:** no consumer renders per audience yet. Stable with the [`audience`](crate::audience) module.
     #[must_use]
     pub fn render_for(&self, audience: crate::audience::Audience) -> String {
         match audience {
@@ -810,6 +822,8 @@ impl AgentResponse {
     }
 
     /// Whether `.human_content()` was set on this builder.
+    ///
+    /// **Unstable:** no consumer sends user-facing content yet. Stable with the [`audience`](crate::audience) module.
     #[must_use]
     pub fn has_human_content(&self) -> bool {
         self.human_content.is_some()
@@ -873,6 +887,8 @@ impl AgentResponse {
 
     /// Build the MCP `CallToolResult` for this response: the TOON text for the assistant, the human content (when set)
     /// for the user, and `structuredContent` only when `structured` is [`StructuredContent::Include`].
+    ///
+    /// **Unstable:** no consumer builds an MCP result yet. Stable with the [`mcp`](crate::mcp) module.
     ///
     /// [`StructuredContent::Include`]: crate::mcp::StructuredContent::Include
     #[must_use]

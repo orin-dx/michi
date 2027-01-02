@@ -128,12 +128,17 @@ impl<K: Ord + Clone, E: Ord> Graph<K, E> {
     }
 
     /// Edges whose prerequisite no node has, in declaration order.
+    ///
+    /// **Unstable:** no consumer reads dangling edges yet. Stable once a consumer reports or resolves them.
     #[must_use]
     pub fn dangling(&self) -> &[Dangling<K, E>] {
         &self.dangling
     }
 
     /// Keys declared more than once, one entry per later declaration, in declaration order.
+    ///
+    /// **Unstable:** no consumer reads duplicate keys from the graph yet; validation reports them. Stable once a
+    /// consumer needs them here.
     #[must_use]
     pub fn duplicates(&self) -> &[K] {
         &self.duplicates

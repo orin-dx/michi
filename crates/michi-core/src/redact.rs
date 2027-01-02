@@ -28,6 +28,8 @@ pub const REDACTED: &str = "[REDACTED]";
 
 /// Replaces every occurrence of each secret in `text` with [`REDACTED`].
 ///
+/// **Unstable:** no consumer redacts known secrets through michi yet. Stable once a tool passes its secrets to it.
+///
 /// Empty secrets are ignored. When one secret contains another, the longer one wins, so no part of it is left behind.
 ///
 /// The text is scanned once, left to right. At each position a known secret that matches there is replaced, longest
@@ -104,6 +106,8 @@ pub fn redact_secrets(text: &str, secrets: &[&str]) -> String {
 }
 
 /// Replaces the `user:password@` part of every `scheme://…` URL in `text` with [`REDACTED`], keeping the rest.
+///
+/// **Unstable:** no consumer calls it directly yet. Stable once a tool does.
 ///
 /// A URL runs from its `://` to the next whitespace, quote, backtick, `<` or `>`. Inside it, everything up to the
 /// **last** `@` counts as userinfo, so a password that contains `@` or `/` is removed whole. The cost is that a URL

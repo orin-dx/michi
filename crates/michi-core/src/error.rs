@@ -234,6 +234,9 @@ impl DomainError {
 
     /// Build a domain error from an existing error, keeping only its own `Display` as `message`.
     ///
+    /// **Unstable:** no consumer converts errors through it yet, so what it redacts and keeps may change. Stable once a
+    /// tool reports its errors through it.
+    ///
     /// The `source()` chain is **not** copied: underlying errors often carry URLs with tokens, file paths and other
     /// internals that should not reach an agent. Use [`DomainError::from_error_with_causes`] to opt in to the chain.
     /// The top-level `Display` is still agent-visible, so make sure it is safe to show; if it is not, build the
@@ -452,6 +455,8 @@ impl DomainError {
 
     /// Render formatted for GitHub Actions workflow annotations (`::error title=code::message`).
     ///
+    /// **Unstable:** no consumer writes GitHub annotations with it yet. Stable once a tool running in Actions uses it.
+    ///
     /// The message is encoded as GitHub workflow command data: `%` becomes `%25` first, then CR and LF become `%0D`
     /// and `%0A`, so the annotation stays on one line and a literal `%0A` in the message cannot decode to a line
     /// break. The `title` property is encoded the same way plus `:` → `%3A` and `,` → `%2C`.
@@ -466,6 +471,8 @@ impl DomainError {
 
     /// Build an MCP [`CallToolResult`](crate::mcp::CallToolResult) representing this error: the result of
     /// `AgentResponse::empty().error(self)`.
+    ///
+    /// **Unstable:** no consumer builds an MCP result yet. Stable with the [`mcp`](crate::mcp) module.
     ///
     /// Sets `is_error: true`. Text content is `render(OutputFormat::Text)`; with [`StructuredContent::Include`],
     /// `structured_content` is `render(OutputFormat::Json)`. To report the error next to data (a batch where some operations answered), add

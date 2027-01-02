@@ -100,5 +100,8 @@ pub enum UnknownTargets {
     #[default]
     Error,
     /// Leave it out of the dag without a violation, for prerequisites that live outside the graph on purpose.
+    ///
+    /// **Unstable:** no consumer ignores unknown prerequisites yet. Stable once a consumer keeps prerequisites outside
+    /// the graph.
     Ignore,
 }

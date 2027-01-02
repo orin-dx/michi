@@ -87,9 +87,51 @@ Any TypeScript MCP server
 
 michi is 0.x: any release may break the API, and the changelog says how to move. At 1.0 ([ADR 9](../adr/0009-v1-positioning-and-criteria.md)) the promise covers what consumers use. Items that are intended design but that no consumer has run yet carry a rustdoc line starting `**Unstable:**`, and are listed here; they may still change after 1.0.
 
+Each row's first column names items in code, and `crates/michi-core/tests/stability_list.rs` checks it against the markers both ways: a marker with no row, or a row with no marker, fails the test. The marker says what evidence would make the item stable.
+
+**The npm package**
+
 | Item | Why it is unstable |
 | --- | --- |
-| `michi-pipeline` (the whole crate) | No consumer has run a pipeline yet, so the cost of its shape (untyped step outputs, owned steps) is unknown. |
+| `@orin-dx/michi` | No tool uses the npm package yet. The marker is the `**Unstable:**` line in `packages/michi-node/README.md`. |
+
+**`michi-core`**
+
+| Item | Why it is unstable |
+| --- | --- |
+| `michi-core/schemars` | The feature's JSON Schemas (for MCP `outputSchema`) have no consumer yet. The marker is in the features table of the crate docs. |
+| `michi-core/miette` | No consumer reports a `DomainError` through miette yet. The marker is in the features table of the crate docs. |
+| `michi_core::mcp` | No consumer builds an MCP `CallToolResult` with michi yet. |
+| `AgentResponse::to_call_tool_result`, `DomainError::to_call_tool_result` | The MCP result builders; stable with `mcp`. |
+| `OutputFormat::Json` | No consumer reads the JSON rendering yet. `OutputFormat::Text` is stable. |
+| `michi_core::audience`, `AgentResponse::render_for`, `AgentResponse::human_content`, `AgentResponse::has_human_content` | No consumer sends user-facing content or renders per audience yet. |
+| `michi_core::recovery` | No consumer writes recovery hints yet, and the getter slice shape of `RecoveryHint`'s parameters (`tool()`, `params()`, `get_reason()`) may still change. |
+| `michi_core::resilience` | No consumer retries or derives idempotency keys through michi yet. |
+| `michi_core::pipeline`, `AgentResponse::pipeline` | No consumer renders a pipeline table yet (and `michi-pipeline` has none either). |
+| `michi_core::status` | No consumer renders `StatusResponse`, `StatusItem` or `Health` yet. |
+| `michi_core::partial_success`, `AgentResponse::already_done` | `PartialSuccess`, `CompletedOp`, `FailedOp`, `SkippedOp` and the already-done report (Node `AgentResponse.alreadyDone`) have no caller yet; the op types were widened with the op index per [spec 07](07-wisp-and-monokl-envelope.md) §4 without one. |
+| `BudgetSummary`, `ProvenanceBlock` | Part of the multi-section envelope, which shipped before a second independent consumer used it ([ADR 10](../adr/0010-response-envelope-accepted.md)). `Section::toon`, `Section::kv` and `Section::total_count` are used, so `Section` is stable. |
+| `SectionBody`, `Section::text`, `Section::text_with_count` | No consumer writes a text section or matches on a section's body yet. |
+| `truncate_by_size` | Consumers cap lists by count (`truncate_by_count`), not by size. |
+| `redact_secrets`, `redact_url_userinfo` | No consumer calls them directly yet. |
+| `DomainError::from_error`, `DomainError::render_github_annotation` | No consumer converts errors or writes GitHub annotations through them yet. |
+| `michi_core::toon::list` | No consumer renders `Serialize` types through it yet. |
+
+**`michi-graph`**
+
+| Item | Why it is unstable |
+| --- | --- |
+| `Dag::ready_by_edge`, `Dag::prerequisite_edges`, `Dag::canonical_edges` | No consumer uses edge kinds yet, and `ready_by_edge`'s argument order changed once already (0.7). |
+| `Dag::layers`, `Layers` | No consumer walks a dag by layers yet. |
+| `Graph::dangling`, `Graph::duplicates` | No consumer reads these from the graph yet; validation reports both. |
+| `Violations::display_with` | No consumer renders violations for a key type without `Display` yet. |
+| `UnknownTargets::Ignore` | No consumer keeps prerequisites outside the graph yet. `UnknownTargets::Error` is stable. |
+
+**`michi-pipeline`**
+
+| Item | Why it is unstable |
+| --- | --- |
+| `michi-pipeline` | No consumer has run a pipeline yet, so the cost of its shape (untyped step outputs, owned steps) is unknown. That covers `ExecutionError`'s variants, `StepObserver`, `DurableObserver`, the `ExecOptions` defaults and `RunRecord`'s `serde` shape (callers persist it, so any change is called out in the changeset and old records are reported, never misread). |
 | `michi_pipeline::RunRecord::to_pipeline` | Drops each step's free-text reason: the table's `reason` column holds a status label (`timeout`, `circuit_open`), and a new column would change every pipeline table. Decided once a consumer needs the reason. |
 
 ## Cargo.toml

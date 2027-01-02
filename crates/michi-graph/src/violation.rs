@@ -160,6 +160,8 @@ impl<K> Violations<K> {
     }
 
     /// Renders with `key` writing each key, for key types without `Display`.
+    ///
+    /// **Unstable:** no consumer renders violations for a key type without `Display` yet. Stable once one does.
     pub fn display_with<'a, F>(&'a self, key: F) -> impl fmt::Display + 'a
     where
         F: Fn(&K, &mut fmt::Formatter<'_>) -> fmt::Result + 'a,

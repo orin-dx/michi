@@ -34,7 +34,7 @@ Task-focused walkthroughs live in [`../guides/`](../guides/):
 
 **TOON retrieval accuracy is measured on Claude and one OpenAI model.** On Claude Haiku, Sonnet and Opus 5.5 and GPT-6 Sol TOON matches JSON and Markdown; Gemini and open-weight models, much longer lists and open-ended tasks are untested. See [TOON benchmarks](../toon-benchmarks.md) and [the research note](../research/toon-retrieval-accuracy.md).
 
-**Pre-1.0 stability.** Until 1.0, public types and rendered formats can still evolve in minor releases; see [ADR 9](../adr/0009-v1-positioning-and-criteria.md) and the stability table in [05-scope-and-quality.md](05-scope-and-quality.md#stability-before-10). The multi-section envelope in [07](07-wisp-and-monokl-envelope.md) is marked unstable until more independent consumers adopt it.
+**Pre-1.0 stability.** Until 1.0, public types and rendered formats can still evolve in minor releases; see [ADR 9](../adr/0009-v1-positioning-and-criteria.md) and the [Stability list](01-overview-and-setup.md#stability) in spec 01, which names every item marked unstable, including parts of the multi-section envelope in [07](07-wisp-and-monokl-envelope.md).
 
 **Execution layers are separate crates, not Cargo features.** `michi-core` holds all sync primitives, including the `Pipeline` data model and `render()`. Async pipeline execution lives in `michi-pipeline` ([08-pipeline-execution.md](08-pipeline-execution.md)), and dependency graph validation and ordering live in `michi-graph` ([09-graph.md](09-graph.md)). Future layers (`cli`, `fuzzy`, `cache`) will ship as separate crates if built, never as features on `michi-core`.
 

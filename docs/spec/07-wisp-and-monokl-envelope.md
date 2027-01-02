@@ -1,6 +1,6 @@
 # Multi-Section Response Envelope
 
-> **Status: Implemented in `michi-core` ([ADR 10](../adr/0010-response-envelope-accepted.md)).** `Section`, `SectionBody`, `BudgetSummary`, `ProvenanceBlock`, `ProvenanceEntry`, index-bearing `PartialSuccess`, and `schemars::JsonSchema` on `AgentResponse` are all compiled into `michi-core` by default (with `serde` and `schemars` derives behind their optional features). The envelope is marked unstable until more independent consumers adopt it before 1.0.
+> **Status: Implemented in `michi-core` ([ADR 10](../adr/0010-response-envelope-accepted.md)).** `Section`, `SectionBody`, `BudgetSummary`, `ProvenanceBlock`, `ProvenanceEntry`, index-bearing `PartialSuccess`, and `schemars::JsonSchema` on `AgentResponse` are all compiled into `michi-core` by default (with `serde` and `schemars` derives behind their optional features). `BudgetSummary`, `ProvenanceBlock`, `SectionBody`, text sections and `PartialSuccess` are marked unstable until a consumer uses them; `Section` with TOON and KV bodies is stable (see the [Stability list](01-overview-and-setup.md#stability)).
 
 This specification describes how one `AgentResponse` carries multiple named result sections, a response-level budget summary, a provenance block, and index-aligned batch operation outcomes in one TOON document, one JSON object, and one MCP `CallToolResult`.
 
